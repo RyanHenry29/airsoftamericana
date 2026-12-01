@@ -1,0 +1,543 @@
+{
+  "gerado_em": "2026-11-30T22:16:42.253Z",
+  "produtos_variaveis": 67,
+  "variacoes_extraidas": 321,
+  "por_produto": [
+    {
+      "woo_id": "15131",
+      "slug": "bbs-airsoft-premium-hta-5300un",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 2,
+      "atributos": "pa_bbs"
+    },
+    {
+      "woo_id": "14856",
+      "slug": "bbs-assault-tango-down-0-25-0-28",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 2,
+      "atributos": "pa_bbs"
+    },
+    {
+      "woo_id": "9259",
+      "slug": "colete-plate-carrier-couraca-br-force",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 4,
+      "atributos": "pa_cor"
+    },
+    {
+      "woo_id": "8505",
+      "slug": "calca-multiforce-belica",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 24,
+      "atributos": "pa_cor | pa_tamanho"
+    },
+    {
+      "woo_id": "8427",
+      "slug": "calca-combat-belica",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 0,
+      "atributos": "pa_cor | pa_tamanho"
+    },
+    {
+      "woo_id": "8374",
+      "slug": "gandola-assault-multicam-belica",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 5,
+      "atributos": "pa_tamanho"
+    },
+    {
+      "woo_id": "8326",
+      "slug": "bermuda-tatica-hunter-belica",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 0,
+      "atributos": "pa_tamanho | pa_cor"
+    },
+    {
+      "woo_id": "8310",
+      "slug": "camiseta-ranger-camuflada-belica",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 12,
+      "atributos": "pa_cor | pa_tamanho"
+    },
+    {
+      "woo_id": "8285",
+      "slug": "camiseta-ranger-lisa-belica",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 10,
+      "atributos": "pa_cor | pa_tamanho"
+    },
+    {
+      "woo_id": "8267",
+      "slug": "camiseta-infantry-2-0-invictus-verde-oliva-p",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 10,
+      "atributos": "pa_tamanho | pa_cor"
+    },
+    {
+      "woo_id": "8204",
+      "slug": "fiel-retratil-belica",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 3,
+      "atributos": "pa_cor"
+    },
+    {
+      "woo_id": "8183",
+      "slug": "coldre-hammer-ii-belica",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 2,
+      "atributos": "pa_cor"
+    },
+    {
+      "woo_id": "8174",
+      "slug": "coldre-hunter-i-belica",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 2,
+      "atributos": "pa_cor"
+    },
+    {
+      "woo_id": "5397",
+      "slug": "porta-carregador-invictus-reload-pistola",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 2,
+      "atributos": "pa_cor"
+    },
+    {
+      "woo_id": "5346",
+      "slug": "porta-carregador-reload-invictus-5-56",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 2,
+      "atributos": "pa_cor"
+    },
+    {
+      "woo_id": "5270",
+      "slug": "luva-mechanix-fast-fit-covert-preta",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 2,
+      "atributos": "pa_cor | pa_tamanho"
+    },
+    {
+      "woo_id": "5246",
+      "slug": "luva-tatica-patrol",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 9,
+      "atributos": "pa_tamanho | pa_cor"
+    },
+    {
+      "woo_id": "5199",
+      "slug": "bandoleira-tatica-invictus-strap-1-ponta",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 2,
+      "atributos": "pa_cor"
+    },
+    {
+      "woo_id": "4275",
+      "slug": "fiel-retratil-liso-belica",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 2,
+      "atributos": "pa_cor"
+    },
+    {
+      "woo_id": "4215",
+      "slug": "porta-carregador-simples-em-polimero-belica",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 2,
+      "atributos": "pa_cor"
+    },
+    {
+      "woo_id": "4211",
+      "slug": "coldre-hammer-pro-i",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 2,
+      "atributos": "pa_cor"
+    },
+    {
+      "woo_id": "2610",
+      "slug": "coldre-pro-sr1-cintura-destro",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 2,
+      "atributos": "pa_cor"
+    },
+    {
+      "woo_id": "2596",
+      "slug": "glock-r17-army-armament",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 2,
+      "atributos": "pa_cor"
+    },
+    {
+      "woo_id": "2395",
+      "slug": "calca-invictus-war",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 16,
+      "atributos": "pa_cor | pa_tamanho"
+    },
+    {
+      "woo_id": "1541",
+      "slug": "bota-invictus-havoc-8-2-0",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 2,
+      "atributos": "pa_cor | pa_tamanho"
+    },
+    {
+      "woo_id": "1538",
+      "slug": "bota-invictus-tractor-hiking",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 1,
+      "atributos": "pa_cor | pa_tamanho"
+    },
+    {
+      "woo_id": "1526",
+      "slug": "bota-havoc-8",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 1,
+      "atributos": "pa_cor | pa_tamanho"
+    },
+    {
+      "woo_id": "1515",
+      "slug": "camiseta-invictus-concept-artilharia",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 2,
+      "atributos": "pa_tamanho"
+    },
+    {
+      "woo_id": "1497",
+      "slug": "camiseta-de-combate",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 3,
+      "atributos": "pa_cor | pa_tamanho"
+    },
+    {
+      "woo_id": "1488",
+      "slug": "calca-cover",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 2,
+      "atributos": "pa_cor | pa_tamanho"
+    },
+    {
+      "woo_id": "1459",
+      "slug": "calca-combat-invictus",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 8,
+      "atributos": "pa_cor | pa_tamanho"
+    },
+    {
+      "woo_id": "1298",
+      "slug": "canos-de-precisao-precision-shot",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 6,
+      "atributos": "pa_cano"
+    },
+    {
+      "woo_id": "1280",
+      "slug": "canos-de-precisao-kpp",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 11,
+      "atributos": "pa_cano"
+    },
+    {
+      "woo_id": "1272",
+      "slug": "cano-de-precisao-610-airsoft-americana-precision-shot",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 2,
+      "atributos": "pa_cano"
+    },
+    {
+      "woo_id": "1202",
+      "slug": "calca-invictus-sabre",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 4,
+      "atributos": "pa_cor | pa_tamanho"
+    },
+    {
+      "woo_id": "1232",
+      "slug": "refil-de-hidratacao-advanced-invictus",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 2,
+      "atributos": "pa_cor"
+    },
+    {
+      "woo_id": "1223",
+      "slug": "refil-de-hidratacao-viper-invictus",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 2,
+      "atributos": "pa_cor"
+    },
+    {
+      "woo_id": "1204",
+      "slug": "mochila-assalt-invictus",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 7,
+      "atributos": "pa_cor"
+    },
+    {
+      "woo_id": "1180",
+      "slug": "bandoleira-attach-invictus",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 2,
+      "atributos": "pa_cor"
+    },
+    {
+      "woo_id": "1170",
+      "slug": "bandoleira-ms3-belica",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 2,
+      "atributos": "pa_cor"
+    },
+    {
+      "woo_id": "1158",
+      "slug": "bandoleira-1-ponta",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 3,
+      "atributos": "pa_cor"
+    },
+    {
+      "woo_id": "1145",
+      "slug": "front-grip-45o-moe",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 2,
+      "atributos": "pa_cor"
+    },
+    {
+      "woo_id": "1135",
+      "slug": "front-grip-45o",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 2,
+      "atributos": "pa_cor"
+    },
+    {
+      "woo_id": "1114",
+      "slug": "front-grip-90o",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 2,
+      "atributos": "pa_cor"
+    },
+    {
+      "woo_id": "1072",
+      "slug": "gandola-armor-invictus",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 13,
+      "atributos": "pa_cor | pa_tamanho"
+    },
+    {
+      "woo_id": "1051",
+      "slug": "capa-de-capacete",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 8,
+      "atributos": "pa_cor"
+    },
+    {
+      "woo_id": "1013",
+      "slug": "combat-shirt-raptor-invictus",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 3,
+      "atributos": "pa_cor | pa_tamanho"
+    },
+    {
+      "woo_id": "1000",
+      "slug": "headset-bowman-elite-ii-ptt",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 3,
+      "atributos": "pa_cor"
+    },
+    {
+      "woo_id": "962",
+      "slug": "camisa-de-combate-hawk",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 12,
+      "atributos": "pa_cor | pa_tamanho"
+    },
+    {
+      "woo_id": "846",
+      "slug": "camisa-de-combate-operator-invictus",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 6,
+      "atributos": "pa_cor | pa_tamanho"
+    },
+    {
+      "woo_id": "915",
+      "slug": "boonie-hat-tropic-invictus",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 3,
+      "atributos": "pa_cor | pa_tamanho"
+    },
+    {
+      "woo_id": "891",
+      "slug": "shemagh-camuflado",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 8,
+      "atributos": "pa_cor"
+    },
+    {
+      "woo_id": "877",
+      "slug": "shemagh-poliester",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 5,
+      "atributos": "pa_cor"
+    },
+    {
+      "woo_id": "849",
+      "slug": "boonie-hat",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 12,
+      "atributos": "pa_cor"
+    },
+    {
+      "woo_id": "809",
+      "slug": "cap-camuflado",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 6,
+      "atributos": "pa_cor"
+    },
+    {
+      "woo_id": "807",
+      "slug": "bone-operator-belica",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 2,
+      "atributos": "pa_cor"
+    },
+    {
+      "woo_id": "776",
+      "slug": "mascara-meia-face-c-protetor-de-orelha",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 5,
+      "atributos": "pa_cor"
+    },
+    {
+      "woo_id": "738",
+      "slug": "bone-trigger",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 7,
+      "atributos": "pa_cor"
+    },
+    {
+      "woo_id": "742",
+      "slug": "mascara-meia-face",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 14,
+      "atributos": "pa_cor"
+    },
+    {
+      "woo_id": "725",
+      "slug": "oculos-x800",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 3,
+      "atributos": "pa_cor"
+    },
+    {
+      "woo_id": "713",
+      "slug": "joelheira-ares-invictus",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 3,
+      "atributos": "pa_cor"
+    },
+    {
+      "woo_id": "703",
+      "slug": "mascara-telada-feasso",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 3,
+      "atributos": "pa_cor"
+    },
+    {
+      "woo_id": "684",
+      "slug": "joelheira-protec-invictus",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 3,
+      "atributos": "pa_cor"
+    },
+    {
+      "woo_id": "658",
+      "slug": "joelheira-feasso",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 3,
+      "atributos": "pa_cor"
+    },
+    {
+      "woo_id": "627",
+      "slug": "bbs-bls",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 4,
+      "atributos": "pa_bbs"
+    },
+    {
+      "woo_id": "598",
+      "slug": "bbs-bio-attack-sniper-2000un",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 6,
+      "atributos": "pa_bbs"
+    },
+    {
+      "woo_id": "579",
+      "slug": "bbs-target",
+      "http": 200,
+      "marcador": true,
+      "variaveis_extraidas": 4,
+      "atributos": "pa_bbs"
+    }
+  ]
+}

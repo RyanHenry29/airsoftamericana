@@ -1,0 +1,45 @@
+{
+  "gerado_em": "2026-11-30T22:25:37.161Z",
+  "csv_importacao": {
+    "arquivo": "catalogo-import.csv",
+    "linhas": 310,
+    "colunas": 20,
+    "bytes": 459272,
+    "limite_importador_bytes": 2097152,
+    "dentro_do_limite": true,
+    "alinhamento": "todas as linhas com exatamente o mesmo numero de campos do cabecalho",
+    "preco_em_reais": "o importador aplica parseMoneyCents (x100) - por isso o CSV traz REAIS, nao centavos",
+    "estoque": "sempre 0 - preserva a indisponibilidade do legado sem inventar saldo",
+    "marca": "preenchida so em match exato; parcial/nenhum ficam vazias para curadoria",
+    "publicado": "1 no CSV, mas o importador implantado ignora a coluna e cria com published=false",
+    "preenchimento": {
+      "linhas_com_imagens": 310,
+      "linhas_com_variacoes": 65,
+      "variacoes_no_csv": 321,
+      "linhas_com_tags": 304,
+      "linhas_com_promocao": 16,
+      "linhas_com_18plus": 154
+    }
+  },
+  "estatisticas": {
+    "total": 313,
+    "incluidos": 310,
+    "sem_preco": 3,
+    "sem_categoria": 0,
+    "slug_normalizado": 1,
+    "marca_exata": 137,
+    "marca_parcial": 8,
+    "marca_nenhuma": 168,
+    "com_variacoes": 65,
+    "em_promocao": 16
+  },
+  "pendentes": 3,
+  "marcas_sistema": 52,
+  "tags": {
+    "total": 1537,
+    "semTermo": 0,
+    "tokenCurto": 3,
+    "preciso": 1534,
+    "urls_marcadas_404": 0
+  }
+}

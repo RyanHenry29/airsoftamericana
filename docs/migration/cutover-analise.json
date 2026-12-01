@@ -1,0 +1,44 @@
+{
+  "gerado_em": "2026-11-30T21:45:32.437Z",
+  "slugs": {
+    "produtos": 313,
+    "sem_slug": 0,
+    "duplicados_no_legado": [],
+    "fora_do_padrao_slug": [
+      "pistola-airsoft-1911-aw-custom-ne2002-%ce%bc%ce%bf%ce%bb%cf%89%ce%bd-%ce%bb%ce%b1%ce%b2%ce%b5"
+    ],
+    "colide_com_rota_da_loja": [],
+    "colide_com_nome_reservado": [],
+    "rotas_da_loja_consideradas": 28
+  },
+  "tags": {
+    "total": 1537,
+    "com_zero_produtos": 0,
+    "com_um_produto": 1267,
+    "com_dois_ou_mais": 270,
+    "tags_com_pelo_menos_um_produto": 1537
+  },
+  "midia": {
+    "urls_unicas": 628,
+    "head_ok": 617,
+    "head_falha": 11,
+    "bytes_estimados": 39471927,
+    "mb_estimados": 37.6,
+    "por_content_type": {
+      "image/jpeg": 579,
+      "image/png": 38
+    },
+    "falhas_exemplo": [
+      "https://airsoftamericana.com.br/wploja20/wp-content/uploads/2020/10/AM083.jpg :: fetch failed",
+      "https://airsoftamericana.com.br/wploja20/wp-content/uploads/2020/10/SWAT.jpg :: fetch failed",
+      "https://airsoftamericana.com.br/wploja20/wp-content/uploads/2020/10/SWAT3.jpg :: fetch failed",
+      "https://airsoftamericana.com.br/wploja20/wp-content/uploads/2020/08/km13b.jpg :: fetch failed",
+      "https://airsoftamericana.com.br/wploja20/wp-content/uploads/2020/08/7x32.jpg :: fetch failed",
+      "https://airsoftamericana.com.br/wploja20/wp-content/uploads/2020/08/013b.jpg :: fetch failed",
+      "https://airsoftamericana.com.br/wploja20/wp-content/uploads/2020/08/013a.jpg :: fetch failed",
+      "https://airsoftamericana.com.br/wploja20/wp-content/uploads/2020/08/ares-013.jpg :: fetch failed",
+      "https://airsoftamericana.com.br/wploja20/wp-content/uploads/2020/08/016c.jpg :: fetch failed",
+      "https://airsoftamericana.com.br/wploja20/wp-content/uploads/2020/08/016b.jpg :: fetch failed"
+    ]
+  }
+}
