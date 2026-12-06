@@ -98,6 +98,8 @@ beforeAll(async () => {
   await insertProduct({ name: `${TAG} Só Marca`, categoryId: catComumId, brandId: brandAcaoId });
   // P8: casa só pelas tags.
   await insertProduct({ name: `${TAG} Custom`, categoryId: catComumId, brandId: brandComumId, tags: "sniper, precisao" });
+  // P9: o texto usa espaço onde a tag legada usa hífen (slug de tag).
+  await insertProduct({ name: `${TAG} Zarelho Sling Keymod`, categoryId: catComumId, brandId: brandComumId });
 });
 
 afterAll(async () => {
@@ -166,6 +168,24 @@ describe("tags", () => {
   it("'sniper' encontra apenas o produto marcado", async () => {
     const r = await listProducts(db, { page: 1, limit: 50, sort: "featured_first", q: "sniper", ids: productIds });
     expect(ids(r)).toEqual([byName.get(`${TAG} Custom`)]);
+  });
+});
+
+describe("consulta no formato de slug (redirect de tag legada)", () => {
+  it("separador vira espaço: o slug da tag acha o produto pelas palavras", async () => {
+    // slug legado "zarelho-sling-keymod" x texto "zarelho sling keymod"
+    const r = await listProducts(db, { page: 1, limit: 50, sort: "featured_first", q: `${TAG}-zarelho-sling-keymod`, ids: productIds });
+    expect(ids(r)).toContain(byName.get(`${TAG} Zarelho Sling Keymod`));
+  });
+
+  it("AND entre as partes do slug continua valendo", async () => {
+    const r = await listProducts(db, { page: 1, limit: 50, sort: "featured_first", q: `${TAG}-zarelho-inexistente`, ids: productIds });
+    expect(r.total).toBe(0);
+  });
+
+  it("termo com ponto-e-vírgula/ponto continua inteiro quando não tem separador", async () => {
+    const r = await listProducts(db, { page: 1, limit: 50, sort: "featured_first", q: "g&g", ids: productIds });
+    expect(r.total).toBe(0); // nenhum produto do teste tem "g&g"
   });
 });
 
