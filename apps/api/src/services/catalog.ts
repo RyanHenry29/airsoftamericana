@@ -37,11 +37,19 @@ export function folded(column: SQLWrapper): SQL {
 }
 
 /**
+ * Separadores que viram espaço na consulta: o slug de uma tag legada
+ * ("zarelho-sling-keymod") precisa casar com o texto do produto, que grava
+ * as palavras separadas por espaço ("zarelho sling keymod").
+ */
+const SEPARADORES_CONSULTA = /[-_/.]+/g;
+
+/**
  * Divide a consulta em termos: um por espaço, minúsculos, sem acento,
  * pontuação só nas bordas — "g&g" e "m4a1" ficam inteiros.
  */
 export function searchTokens(q: string): string[] {
   return fold(q)
+    .replace(SEPARADORES_CONSULTA, " ")
     .split(/\s+/)
     .map((token) => token.replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, ""))
     .filter((token) => token.length > 0);
@@ -319,7 +327,7 @@ export async function listProducts(db: Db, input: CatalogQuery) {
   // a ordem pedida pelo usuário pesa mais que a correspondência.
   const rankSql =
     tokens.length > 0 && (input.sort ?? "featured_first") === "featured_first"
-      ? rankExpression(fold(rawQuery).replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, ""))
+      ? rankExpression(fold(rawQuery).replace(SEPARADORES_CONSULTA, " ").replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, "").trim())
       : undefined;
   const orderList: SQL[] = rankSql ? [rankSql, sortExpr, sortExpr2] : [sortExpr, sortExpr2];
 
