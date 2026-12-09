@@ -1,10 +1,12 @@
 import { eq, sql, and, gte, lt, count, sum, inArray } from "drizzle-orm";
+import { config } from "../config.js";
 import { canTransition, type OrderStatus, RESERVED_STATUSES } from "@airsoft/shared";
 import type { Db } from "../db/index.js";
 import { schema } from "../db/index.js";
 import { badRequest, conflict, notFound } from "../lib/errors.js";
 import { audit } from "../lib/audit.js";
 import { releaseStock } from "./inventory.js";
+import { notifyCustomerOrderStatus, CUSTOMER_ALERT_STATUSES } from "./customer-notifications.js";
 
 function today(): string {
   return new Date().toISOString().slice(0, 10);
@@ -166,6 +168,23 @@ export async function transitionOrderInTx(
         reason: `Pedido ${input.to}`,
       });
     }
+  }
+
+  // Fase 6 (auditoria): transição que entra num status de alerta ao cliente
+  // grava o alerta no outbox e envia o e-mail — no MESMO tx do lock FOR UPDATE,
+  // então estado e aviso concorrem ou se revertem juntos.
+  if ((CUSTOMER_ALERT_STATUSES as readonly string[]).includes(input.to)) {
+    await notifyCustomerOrderStatus(tx as unknown as Db, config, {
+      order: {
+        id: order.id,
+        number: order.number,
+        customerId: order.customerId,
+        status: input.to,
+        totalCents: order.totalCents,
+      },
+      toStatus: input.to,
+      reason: input.reason,
+    });
   }
 
   return { transitioned: true, from };
