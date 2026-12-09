@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { appendProductHistory, canSeeCost } from "../services/product-history.js";
 import { createHash, randomUUID } from "node:crypto";
 import type { Db } from "../db/index.js";
@@ -15,8 +15,9 @@ import { validateAndPreview, confirmAndApply } from "../services/catalog-import.
 import { encryptCredentials, decryptCredentials, clearCredentialFailure } from "../services/payments/types.js";
 import { initAdapters } from "../services/payments/index.js";
 import { listChargebacks, getChargebackWithEvidence, updateChargebackStatus, addEvidence, exportEvidencePdf } from "../services/chargebacks.js";
-import { transitionOrder } from "../services/orders.js";
-import { canTransition, type OrderStatus } from "@airsoft/shared";
+import { transitionOrder, transitionOrderInTx } from "../services/orders.js";
+import { getDashboard } from "../services/dashboard.js";
+import { canTransition, decodeHtmlEntities, maskCpf, maskPhone, ORDER_TRANSITIONS, type OrderStatus } from "@airsoft/shared";
 import { sniffImageMime } from "../services/ai-assistant.js";
 import { badRequest } from "../lib/errors.js";
 
@@ -37,6 +38,9 @@ type BannerInput = {
   ctaLabel?: string;
   imageDesktop?: string | null;
   imageMobile?: string | null;
+  imageUploadId?: string | null;
+  imageMobileUploadId?: string | null;
+  imageAlt?: string | null;
   link?: string | null;
   kind?: string;
   startsAt?: string | null;
@@ -44,6 +48,24 @@ type BannerInput = {
   active?: boolean;
   position?: number;
 };
+
+/** Link de banner: só caminho interno ou URL https — nada de javascript:/data:. */
+function bannerLinkOk(link: string): boolean {
+  return link.startsWith("/") || link.startsWith("https://") || link.startsWith("http://");
+}
+
+/**
+ * Texto alternativo é obrigatório sempre que o banner tem imagem: sem alt a
+ * loja não tem o que anunciar para leitor de tela nem quebra de imagem.
+ * Devolve a mensagem de erro ou null quando está válido.
+ */
+function bannerAltError(hasImage: boolean, alt: string | null | undefined): string | null {
+  if (!hasImage) return null;
+  if (!alt || alt.trim().length < 3) {
+    return "Texto alternativo é obrigatório: descreva a imagem do banner (mín. 3 caracteres).";
+  }
+  return null;
+}
 
 type SectionInput = {
   kind: string;
@@ -77,6 +99,18 @@ type BrandInput = {
   active?: boolean;
   position?: number;
 };
+
+/**
+ * brands.name e brands.slug são varchar(80) no banco. Sem esta checagem, um
+ * slug de 81+ caracteres chega ao Postgres e volta como 22001 (500) — erro de
+ * banco exposto como falha de servidor. Aqui vira 400 antes da escrita.
+ */
+function brandFieldError(field: "name" | "slug", value: unknown): string | null {
+  const text = String(value ?? "").trim();
+  if (!text) return `${field} é obrigatório`;
+  if (text.length > 80) return `${field} deve ter no máximo 80 caracteres`;
+  return null;
+}
 
 function actorOf(request: FastifyRequest): string | null {
   const user = (request as AdminRequest).user;
@@ -117,6 +151,12 @@ export function registerAdminRoutes(app: FastifyInstance, db: Db): void {
   app.get("/api/admin/me", { preHandler: [A, adminGuard("dashboard", "read")] }, async (request, reply) => {
     const u = (request as any).user as { sub?: string; role?: string; email?: string } | undefined;
     reply.send({ user: u ? { sub: u.sub, role: u.role, email: u.email } : null });
+  });
+
+  // Painel "Início": fila do dia, funil, vendas, estoque e prontidão do catálogo.
+  // Uma chamada só — a tela não dispara 10 consultas independentes.
+  app.get("/api/admin/dashboard", { preHandler: [A, adminGuard("dashboard", "read")] }, async (_request, reply) => {
+    reply.send(await getDashboard(db));
   });
 
   // ---------------------------------------------------------------- Sessões (B.1)
@@ -260,7 +300,15 @@ export function registerAdminRoutes(app: FastifyInstance, db: Db): void {
   });
   app.get("/api/admin/banners", { preHandler: [A, adminGuard("banners","read")] }, async (_request, reply) => {
     const rows = await db.select().from(schema.banners).orderBy(asc(schema.banners.position));
-    reply.send({ items: rows });
+    reply.send({
+      items: rows.map((b) => ({
+        ...b,
+        title: decodeHtmlEntities(b.title),
+        subtitle: b.subtitle ? decodeHtmlEntities(b.subtitle) : b.subtitle,
+        eyebrow: b.eyebrow ? decodeHtmlEntities(b.eyebrow) : b.eyebrow,
+        ctaLabel: b.ctaLabel ? decodeHtmlEntities(b.ctaLabel) : b.ctaLabel,
+      })),
+    });
   });
 
   app.post("/api/admin/banners", { preHandler: [A, adminGuard("banners","create")] }, async (request, reply) => {
@@ -268,6 +316,26 @@ export function registerAdminRoutes(app: FastifyInstance, db: Db): void {
     if (!body?.title) {
       reply.status(400);
       reply.send({ error: { code: "invalid_input", message: "Título é obrigatório" } });
+      return;
+    }
+    const kind = body.kind ?? "hero";
+    // Banner hero É a imagem: sem imagem ele não entra no ar (a loja nunca
+    // inventa foto por conta própria quando o banner vem sem).
+    if (kind === "hero" && !body.imageUploadId && !body.imageDesktop) {
+      reply.status(400);
+      reply.send({ error: { code: "image_required", message: "Banner hero precisa de imagem. Envie a arte do banner antes de criar." } });
+      return;
+    }
+    if (body.link && !bannerLinkOk(body.link)) {
+      reply.status(400);
+      reply.send({ error: { code: "invalid_input", message: "Link do banner inválido: use caminho interno (/catalogo) ou URL http(s)." } });
+      return;
+    }
+    const hasImage = Boolean(body.imageUploadId || body.imageDesktop);
+    const altError = bannerAltError(hasImage, body.imageAlt);
+    if (altError) {
+      reply.status(400);
+      reply.send({ error: { code: "alt_required", message: altError } });
       return;
     }
     const [row] = await db
@@ -279,8 +347,11 @@ export function registerAdminRoutes(app: FastifyInstance, db: Db): void {
         ctaLabel: body.ctaLabel ?? "",
         imageDesktop: body.imageDesktop ?? null,
         imageMobile: body.imageMobile ?? null,
+        imageUploadId: body.imageUploadId ?? null,
+        imageMobileUploadId: body.imageMobileUploadId ?? null,
+        imageAlt: body.imageAlt?.trim() ? body.imageAlt.trim() : null,
         link: body.link ?? null,
-        kind: body.kind ?? "hero",
+        kind,
         startsAt: body.startsAt ? new Date(body.startsAt) : null,
         endsAt: body.endsAt ? new Date(body.endsAt) : null,
         active: body.active ?? true,
@@ -295,6 +366,32 @@ export function registerAdminRoutes(app: FastifyInstance, db: Db): void {
   app.patch("/api/admin/banners/:id", { preHandler: [A, adminGuard("banners","update")] }, async (request, reply) => {
     const { id } = request.params as { id: string };
     const body = request.body as Partial<BannerInput>;
+    const [current] = await db.select().from(schema.banners).where(eq(schema.banners.id, id)).limit(1);
+    if (!current) {
+      reply.status(404);
+      reply.send({ error: { code: "not_found", message: "Banner não encontrado" } });
+      return;
+    }
+    const nextKind = body.kind ?? current.kind;
+    const nextImage = body.imageUploadId !== undefined ? body.imageUploadId : current.imageUploadId;
+    const nextDesktop = body.imageDesktop !== undefined ? body.imageDesktop : current.imageDesktop;
+    if (nextKind === "hero" && !nextImage && !nextDesktop) {
+      reply.status(400);
+      reply.send({ error: { code: "image_required", message: "Banner hero precisa de imagem. Envie a arte do banner antes de salvar." } });
+      return;
+    }
+    if (body.link && !bannerLinkOk(body.link)) {
+      reply.status(400);
+      reply.send({ error: { code: "invalid_input", message: "Link do banner inválido: use caminho interno (/catalogo) ou URL http(s)." } });
+      return;
+    }
+    const nextAlt = body.imageAlt !== undefined ? body.imageAlt : current.imageAlt;
+    const patchAltError = bannerAltError(Boolean(nextImage || nextDesktop), nextAlt);
+    if (patchAltError) {
+      reply.status(400);
+      reply.send({ error: { code: "alt_required", message: patchAltError } });
+      return;
+    }
     const [row] = await db
       .update(schema.banners)
       .set({
@@ -304,6 +401,9 @@ export function registerAdminRoutes(app: FastifyInstance, db: Db): void {
         ...(body.ctaLabel !== undefined ? { ctaLabel: body.ctaLabel } : {}),
         ...(body.imageDesktop !== undefined ? { imageDesktop: body.imageDesktop } : {}),
         ...(body.imageMobile !== undefined ? { imageMobile: body.imageMobile } : {}),
+        ...(body.imageUploadId !== undefined ? { imageUploadId: body.imageUploadId } : {}),
+        ...(body.imageMobileUploadId !== undefined ? { imageMobileUploadId: body.imageMobileUploadId } : {}),
+        ...(body.imageAlt !== undefined ? { imageAlt: body.imageAlt?.trim() ? body.imageAlt.trim() : null } : {}),
         ...(body.link !== undefined ? { link: body.link } : {}),
         ...(body.kind !== undefined ? { kind: body.kind } : {}),
         ...(body.startsAt !== undefined ? { startsAt: body.startsAt ? new Date(body.startsAt) : null } : {}),
@@ -380,13 +480,54 @@ export function registerAdminRoutes(app: FastifyInstance, db: Db): void {
     reply.send({ uploadId: row?.id, mime: row?.mime, sizeBytes: row?.sizeBytes });
   });
 
+  // Arte pública do banner: a loja carrega /api/banners/image/:id direto.
+  // Serve SOMENTE upload vinculado a um banner (desktop ou celular), com
+  // mime da lista permitida — upload órfão, id inválido e SVG viram 404.
+  app.get("/api/banners/image/:id", async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const notFound = () => {
+      reply.status(404);
+      reply.send({ error: { code: "not_found", message: "Imagem não encontrada" } });
+    };
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+      notFound();
+      return;
+    }
+    const [img] = await db.select().from(schema.bannerImages).where(eq(schema.bannerImages.id, id)).limit(1);
+    const SERVABLE_MIME = new Set(["image/jpeg", "image/png", "image/webp"]);
+    if (!img || !SERVABLE_MIME.has(img.mime)) {
+      notFound();
+      return;
+    }
+    const [linked] = await db
+      .select({ id: schema.banners.id })
+      .from(schema.banners)
+      .where(or(eq(schema.banners.imageUploadId, id), eq(schema.banners.imageMobileUploadId, id)))
+      .limit(1);
+    if (!linked) {
+      notFound();
+      return;
+    }
+    reply
+      .header("content-type", img.mime)
+      .header("content-length", String(img.bytes.length))
+      .header("cache-control", "public, max-age=31536000, immutable");
+    reply.send(img.bytes);
+  });
+
   // ---------------------------------------------------------------- Seções da homepage
   app.get("/api/admin/homepage-sections", { preHandler: [A, adminGuard("homepage","read")] }, async (_request, reply) => {
     const rows = await db
       .select()
       .from(schema.homepageSections)
       .orderBy(asc(schema.homepageSections.position));
-    reply.send({ items: rows });
+    reply.send({
+      items: rows.map((s) => ({
+        ...s,
+        title: s.title ? decodeHtmlEntities(s.title) : s.title,
+        subtitle: s.subtitle ? decodeHtmlEntities(s.subtitle) : s.subtitle,
+      })),
+    });
   });
 
   app.post("/api/admin/homepage-sections", { preHandler: [A, adminGuard("homepage","create")] }, async (request, reply) => {
@@ -466,9 +607,14 @@ export function registerAdminRoutes(app: FastifyInstance, db: Db): void {
       .filter((c) => !c.parentId)
       .map((root) => ({
         ...root,
+        name: decodeHtmlEntities(root.name),
         children: rows
           .filter((c) => c.parentId === root.id)
-          .map((c) => ({ ...c, children: rows.filter((g) => g.parentId === c.id) })),
+          .map((c) => ({
+            ...c,
+            name: decodeHtmlEntities(c.name),
+            children: rows.filter((g) => g.parentId === c.id).map((g) => ({ ...g, name: decodeHtmlEntities(g.name) })),
+          })),
       }));
     reply.send({ items: tree, total: rows.length });
   });
@@ -566,14 +712,21 @@ await db.delete(schema.categories).where(eq(schema.categories.id, id));
       .select()
       .from(schema.brands)
       .orderBy(asc(schema.brands.position), asc(schema.brands.name));
-    reply.send({ items: rows });
+    reply.send({
+      items: rows.map((b) => ({
+        ...b,
+        name: decodeHtmlEntities(b.name),
+        description: b.description ? decodeHtmlEntities(b.description) : b.description,
+      })),
+    });
   });
 
   app.post("/api/admin/brands", { preHandler: [A, adminGuard("brands","create")] }, async (request, reply) => {
     const body = request.body as BrandInput;
-    if (!body?.name || !body?.slug) {
+    const invalid = brandFieldError("name", body?.name) ?? brandFieldError("slug", body?.slug);
+    if (invalid) {
       reply.status(400);
-      reply.send({ error: { code: "invalid_input", message: "Nome e slug são obrigatórios" } });
+      reply.send({ error: { code: "invalid_input", message: invalid } });
       return;
     }
     const [row] = await db
@@ -597,6 +750,13 @@ await db.delete(schema.categories).where(eq(schema.categories.id, id));
   app.patch("/api/admin/brands/:id", { preHandler: [A, adminGuard("brands","update")] }, async (request, reply) => {
     const { id } = request.params as { id: string };
     const body = request.body as Partial<BrandInput>;
+    const invalid =
+      body.name !== undefined ? brandFieldError("name", body.name) : body.slug !== undefined ? brandFieldError("slug", body.slug) : null;
+    if (invalid) {
+      reply.status(400);
+      reply.send({ error: { code: "invalid_input", message: invalid } });
+      return;
+    }
     const [row] = await db
       .update(schema.brands)
       .set({
@@ -1015,11 +1175,15 @@ await db.delete(schema.categories).where(eq(schema.categories.id, id));
   app.get("/api/admin/inventory/movements", { preHandler: [A, adminGuard("inventory","read")] }, async (request, reply) => {
     const q = request.query as Record<string, string | undefined>;
     const limit = Math.min(200, Math.max(1, Number(q.limit ?? 100) || 100));
-    const rows = await db
+    const query = db
       .select()
       .from(schema.inventoryMovements)
       .orderBy(desc(schema.inventoryMovements.createdAt))
-      .limit(limit);
+      .$dynamic();
+    if (q.variantId) {
+      query.where(eq(schema.inventoryMovements.variantId, q.variantId));
+    }
+    const rows = await query.limit(limit);
     reply.send({ items: rows });
   });
 
@@ -1039,23 +1203,46 @@ await db.delete(schema.categories).where(eq(schema.categories.id, id));
       reply.send({ error: { code: "invalid_input", message: "Transportadora é obrigatória" } });
       return;
     }
-    const [shipment] = await db
-      .insert(schema.shipments)
-      .values({
-        orderId: id,
-        carrier: body.carrier,
-        trackingCode: body.trackingCode ?? null,
-        shippingCents: body.shippingCents ?? 0,
-        estimatedDays: body.estimatedDays ?? null,
-        shippedAt: new Date(),
-      })
-      .returning();
-    await db.insert(schema.shippingEvents).values({
-      shipmentId: shipment!.id,
-      status: body.status ?? "enviado",
-      description: body.description ?? "Objeto postado",
-    });
+    // Expedição e mudança de status na MESMA transação: registrar a etiqueta
+    // sem mover o pedido (ou mover sem etiqueta) deixava o painel mentindo
+    // sobre o estado. Só vale a partir de preparando_envio (409 fora disso).
+    const carrier = body.carrier;
+    let shipment: typeof schema.shipments.$inferSelect | undefined;
+    try {
+      shipment = await db.transaction(async (tx) => {
+        const [created] = await tx
+          .insert(schema.shipments)
+          .values({
+            orderId: id,
+            carrier,
+            trackingCode: body.trackingCode ?? null,
+            shippingCents: body.shippingCents ?? 0,
+            estimatedDays: body.estimatedDays ?? null,
+            shippedAt: new Date(),
+          })
+          .returning();
+        await tx.insert(schema.shippingEvents).values({
+          shipmentId: created!.id,
+          status: body.status ?? "enviado",
+          description: body.description ?? "Objeto postado",
+        });
+        await transitionOrderInTx(tx as unknown as Db, {
+          orderId: id,
+          to: "enviado",
+          reason: `Expedição registrada (${carrier})`,
+          actorUserId: actorOf(request) ?? undefined,
+          actorLabel: (request as any).user?.email ?? undefined,
+        });
+        return created;
+      });
+    } catch (err: any) {
+      const status = err?.status ?? err?.statusCode ?? 400;
+      reply.status(status);
+      reply.send({ error: { code: err?.code ?? "invalid_transition", message: err?.message || "Falha ao registrar a expedição." } });
+      return;
+    }
     await audit(request, "shipment.created", "shipments", shipment?.id);
+    await audit(request, "order.transition", "orders", id);
     reply.status(201);
     reply.send({ shipment });
   });
@@ -1071,6 +1258,106 @@ await db.delete(schema.categories).where(eq(schema.categories.id, id));
           .orderBy(asc(schema.shippingEvents.createdAt))
       : [];
     reply.send({ shipment: shipments[0] ?? null, events });
+  });
+
+  /**
+   * Detalhe do pedido: itens, cliente (dados pessoais mascarados), pagamento,
+   * histórico interno de status e eventos de expedição. A mesma aba responde
+   * "por que este pedido está parado?" sem abrir o banco.
+   */
+  app.get("/api/admin/orders/:id", { preHandler: [A, adminGuard("orders","read")] }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const [order] = await db.select().from(schema.orders).where(eq(schema.orders.id, id)).limit(1);
+    if (!order) {
+      reply.status(404);
+      reply.send({ error: { code: "not_found", message: "Pedido não encontrado" } });
+      return;
+    }
+    const [customer] = await db
+      .select()
+      .from(schema.customers)
+      .where(eq(schema.customers.id, order.customerId))
+      .limit(1);
+    const [items, history, shipmentRows, paymentRows] = await Promise.all([
+      db.select().from(schema.orderItems).where(eq(schema.orderItems.orderId, id)).orderBy(asc(schema.orderItems.sku)),
+      db
+        .select()
+        .from(schema.orderStatusHistory)
+        .where(eq(schema.orderStatusHistory.orderId, id))
+        .orderBy(asc(schema.orderStatusHistory.createdAt)),
+      db.select().from(schema.shipments).where(eq(schema.shipments.orderId, id)).orderBy(asc(schema.shipments.createdAt)),
+      db.select().from(schema.payments).where(eq(schema.payments.orderId, id)).orderBy(desc(schema.payments.createdAt)).limit(1),
+    ]);
+    const shipment = shipmentRows[shipmentRows.length - 1] ?? null;
+    const shipmentEvents = shipment
+      ? await db
+          .select()
+          .from(schema.shippingEvents)
+          .where(eq(schema.shippingEvents.shipmentId, shipment.id))
+          .orderBy(asc(schema.shippingEvents.createdAt))
+      : [];
+    // Foto de cada item da separação: variante → produto → primeira imagem.
+    let itemsWithImage: Array<(typeof items)[number] & { imageUrl: string | null }> = items.map((i) => ({
+      ...i,
+      imageUrl: null,
+    }));
+    if (items.length > 0) {
+      const variants = await db
+        .select({ id: schema.productVariants.id, productId: schema.productVariants.productId })
+        .from(schema.productVariants)
+        .where(inArray(schema.productVariants.id, items.map((i) => i.variantId)));
+      const productIdByVariant = new Map(variants.map((v) => [v.id, v.productId]));
+      const productIds = [...new Set(variants.map((v) => v.productId))];
+      const images = productIds.length
+        ? await db
+            .select({ productId: schema.productImages.productId, url: schema.productImages.url, position: schema.productImages.position })
+            .from(schema.productImages)
+            .where(inArray(schema.productImages.productId, productIds))
+            .orderBy(asc(schema.productImages.position))
+        : [];
+      const imageByProduct = new Map<string, string>();
+      for (const img of images) {
+        if (!imageByProduct.has(img.productId)) imageByProduct.set(img.productId, img.url);
+      }
+      itemsWithImage = items.map((i) => {
+        const productId = productIdByVariant.get(i.variantId);
+        return { ...i, imageUrl: (productId && imageByProduct.get(productId)) || null };
+      });
+    }
+    const payment = paymentRows[0];
+    const allowed = ORDER_TRANSITIONS[order.status as OrderStatus] ?? [];
+    reply.send({
+      order: {
+        ...order,
+        customerName: customer?.name ?? "Cliente",
+        customerEmail: customer?.email ?? "",
+      },
+      customer: customer
+        ? {
+            id: customer.id,
+            name: customer.name,
+            email: customer.email,
+            cpf: maskCpf(customer.cpf),
+            phone: maskPhone(customer.phone),
+          }
+        : null,
+      items: itemsWithImage,
+      history,
+      shipment,
+      shipmentEvents,
+      payment: payment
+        ? {
+            id: payment.id,
+            provider: payment.provider,
+            method: payment.method,
+            status: payment.status,
+            amountCents: payment.amountCents,
+            capturedAt: payment.capturedAt,
+            createdAt: payment.createdAt,
+          }
+        : null,
+      allowedTransitions: allowed,
+    });
   });
 
   // ---------------------------------------------------------------- Atendimento
@@ -1349,7 +1636,30 @@ await db.delete(schema.categories).where(eq(schema.categories.id, id));
       const order = orderRows[0];
       if (order) {
         const to = action === "approve" ? "pagamento_aprovado" : action === "reject" ? "cancelado" : null;
-        if (to && canTransition(order.status as OrderStatus, to as OrderStatus)) {
+        // "Pago" é FATO FINANCEIRO: aprovar o antifraude NÃO cria pagamento.
+        // O pedido só entra em `pagamento_aprovado` quando o gateway já
+        // confirmou o pagamento (o webhook de aprovação deixa o pedido em
+        // `em_analise_antifraude` justamente para a decisão humana).
+        if (to === "pagamento_aprovado") {
+          const payRows = await db
+            .select()
+            .from(schema.payments)
+            .where(eq(schema.payments.orderId, order.id))
+            .limit(1);
+          const payment = payRows[0];
+          if (!payment || payment.status !== "aprovado") {
+            orderTransition = {
+              attempted: true,
+              to,
+              ok: false,
+              reason: payment
+                ? `pagamento em '${payment.status}' — o provedor ainda não confirmou o pagamento`
+                : "pedido sem pagamento registrado",
+            };
+            await audit(request, "fraud.reviewed_without_payment", "orders", order.id);
+          }
+        }
+        if (to && canTransition(order.status as OrderStatus, to as OrderStatus) && orderTransition.ok !== false) {
           try {
             await transitionOrder(db, {
               orderId: order.id,
@@ -1363,7 +1673,7 @@ await db.delete(schema.categories).where(eq(schema.categories.id, id));
           } catch (e) {
             orderTransition = { attempted: true, to, ok: false, reason: e instanceof Error ? e.message : "falha" };
           }
-        } else if (to) {
+        } else if (to && orderTransition.ok !== false) {
           orderTransition = { attempted: true, to, ok: false, reason: `transição inválida de ${order.status} para ${to}` };
         }
       }
