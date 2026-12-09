@@ -124,7 +124,10 @@ test.describe("FASE 2 — convites e permissões", () => {
     await page.getByLabel(/^Senha$/i).fill("SenhaForte123!");
     await page.getByLabel(/Repetir a senha/i).fill("SenhaForte123!");
     await page.getByRole("button", { name: /criar minha conta/i }).click();
-    await expect(page.getByRole("alert")).toBeVisible();
+    // `getByRole("alert")` sozinho é ambíguo: o Next.js injeta o
+    // `__next-route-announcer__` com role="alert". A asserção precisa mirar o
+    // alerta da APLICAÇÃO (a mensagem de erro), não o announcer do router.
+    await expect(page.getByRole("alert").filter({ hasText: /convite expirou/i })).toBeVisible();
   });
 
   test("usuário sem permissão é barrado (403) em ação restrita", async ({ page }) => {

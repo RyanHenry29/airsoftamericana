@@ -4,7 +4,7 @@
 // seção de compra da PDP (/{slug}#comprar — seletor de opção, quantidade, add).
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { Eye, ShoppingCart } from "lucide-react";
@@ -28,6 +28,9 @@ export function ProductCard({ product, settings, compact = false }: Props) {
   const inst = installmentsFor(price, settings);
   const out = product.available <= 0;
   const [peek, setPeek] = useState(false);
+  // Identidade estável: sem ela, cada render do card re-executa o efeito do
+  // QuickView (listener de teclado e trava de scroll do fundo).
+  const closePeek = useCallback(() => setPeek(false), []);
 
   return (
     <li className="pcard-item">
@@ -106,7 +109,7 @@ export function ProductCard({ product, settings, compact = false }: Props) {
         </div>
       </div>
 
-      {peek && <QuickView product={product} settings={settings} onClose={() => setPeek(false)} />}
+      {peek && <QuickView product={product} settings={settings} onClose={closePeek} />}
     </li>
   );
 }
