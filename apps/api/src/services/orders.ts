@@ -1,11 +1,11 @@
-import { eq, sql, and, gte, lt, count, sum, inArray } from "drizzle-orm";
+import { eq, sql, and, desc, gte, lt, count, sum, inArray } from "drizzle-orm";
 import { config } from "../config.js";
 import { canTransition, type OrderStatus, RESERVED_STATUSES } from "@airsoft/shared";
 import type { Db } from "../db/index.js";
 import { schema } from "../db/index.js";
 import { badRequest, conflict, notFound } from "../lib/errors.js";
 import { audit } from "../lib/audit.js";
-import { releaseStock } from "./inventory.js";
+import { releaseStock, consumeStock } from "./inventory.js";
 import { notifyCustomerOrderStatus, CUSTOMER_ALERT_STATUSES } from "./customer-notifications.js";
 
 function today(): string {
@@ -170,10 +170,45 @@ export async function transitionOrderInTx(
     }
   }
 
+  // Envio é o momento em que a mercadoria sai de fato do estoque: baixa o
+  // físico E libera a reserva. Antes disso nada consumia a reserva do
+  // checkout e ela ficava pendurada para sempre após a entrega (disponível
+  // despencava sem venda concorrente). Cancelamento/reembolso antes do envio
+  // continua devolvendo a reserva (bloco acima); depois do envio não há
+  // retorno automático de estoque.
+  if (input.to === "enviado" && (RESERVED_STATUSES as readonly string[]).includes(from)) {
+    const items = await tx
+      .select()
+      .from(schema.orderItems)
+      .where(eq(schema.orderItems.orderId, input.orderId));
+    for (const item of items) {
+      await consumeStock(tx as unknown as Db, {
+        variantId: item.variantId,
+        quantity: item.quantity,
+        orderId: input.orderId,
+        reason: "Baixa por expedição do pedido",
+        userId: input.actorUserId,
+      });
+    }
+  }
+
   // Fase 6 (auditoria): transição que entra num status de alerta ao cliente
   // grava o alerta no outbox e envia o e-mail — no MESMO tx do lock FOR UPDATE,
   // então estado e aviso concorrem ou se revertem juntos.
   if ((CUSTOMER_ALERT_STATUSES as readonly string[]).includes(input.to)) {
+    // "Enviado" sem transportadora/código manda o cliente procurar um código
+    // que não recebeu. A etiqueta é criada na MESMA transação (endpoint admin
+    // insere antes de mover), então a leitura aqui enxerga carrier/código.
+    let shipment: { carrier: string; trackingCode: string | null } | undefined;
+    if (input.to === "enviado") {
+      const shipmentRows = await tx
+        .select({ carrier: schema.shipments.carrier, trackingCode: schema.shipments.trackingCode })
+        .from(schema.shipments)
+        .where(eq(schema.shipments.orderId, input.orderId))
+        .orderBy(desc(schema.shipments.createdAt))
+        .limit(1);
+      shipment = shipmentRows[0];
+    }
     await notifyCustomerOrderStatus(tx as unknown as Db, config, {
       order: {
         id: order.id,
@@ -184,6 +219,7 @@ export async function transitionOrderInTx(
       },
       toStatus: input.to,
       reason: input.reason,
+      shipment,
     });
   }
 
