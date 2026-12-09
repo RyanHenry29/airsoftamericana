@@ -1,4 +1,5 @@
 import { CredentialDecryptionError, decryptSecret, encryptSecret } from "../../lib/crypto.js";
+import crypto from "node:crypto";
 import type { PaymentMethod } from "@airsoft/shared";
 import type { Db } from "../../db/index.js";
 import { schema } from "../../db/index.js";
@@ -20,8 +21,21 @@ export interface CreatePaymentResult {
   expiresAt?: Date;
 }
 
+/**
+ * Resultado de uma captura.
+ *
+ * `aprovado` SÓ quando o provedor CONFIRMA o pagamento capture (status
+ * "PAID"/"approved"/"PaymentConfirmed"). `autorizado` = capturado não
+ * confirmado (dinheiro reservado, capture pendente). `pendente` = resultado
+ * inconclusivo (análise, timeout, status desconhecido). `recusado` = o
+ * provedor NEGOU a captura de forma definitiva.
+ *
+ * "Desconhecido" NUNCA vira "aprovado": qualquer status não reconhecido cai
+ * em `pendente`, e o checkout mantém o pedido em `pagamento_em_processamento`
+ * para a reconciliação resolver.
+ */
 export interface CaptureResult {
-  status: "aprovado" | "recusado";
+  status: "aprovado" | "recusado" | "autorizado" | "pendente";
   amountCents: number;
 }
 
@@ -30,9 +44,27 @@ export interface RefundResult {
   status: "estornado" | "recusado";
 }
 
+/**
+ * Tipos de evento normalizados.
+ *
+ * `payment.pending` = o provedor comunicou que a transação NÃO tem resultado
+ * definitivo (autorizada, em análise, em processamento). O evento NÃO muda o
+ * estado do pagamento: ele apenas registra que houve uma notificação. O
+ * pipeline resolve o status real consultando o gateway antes de qualquer
+ * escrita financeira.
+ */
+export type NormalizedWebhookEventType =
+  | "payment.approved"
+  | "payment.recused"
+  | "payment.expired"
+  | "payment.refunded"
+  | "payment.pending"
+  | "chargeback.received"
+  | "chargeback.resolved";
+
 export interface NormalizedWebhookEvent {
   eventId: string;
-  type: "payment.approved" | "payment.recused" | "payment.expired" | "payment.refunded" | "chargeback.received" | "chargeback.resolved";
+  type: NormalizedWebhookEventType;
   providerTransactionId?: string;
   amountCents?: number;
   /** Moeda informada pelo provedor (ex.: "BRL") — validada contra a cobrança. */
@@ -55,15 +87,90 @@ export interface QueryPaymentResult {
   raw?: unknown;
 }
 
+/**
+ * Contexto da requisição de webhook — o que a assinatura pode precisar além
+ * do corpo cru.
+ *
+ * O Mercado Pago assina um MANIFESTO (`id:{data.id};request-id:{x-request-id};
+ * ts:{ts};`) que depende da query string e de um header — o corpo sozinho não
+ * basta. A Cielo autentica por headers estáticos (`x-cielo-merchant-id` /
+ * `x-cielo-merchant-key`). A PagBank assina só o corpo.
+ */
+export interface WebhookSignatureContext {
+  headers?: Record<string, string | string[] | undefined>;
+  query?: Record<string, string | string[] | undefined>;
+}
+
+/** Lê um header do contexto (Fastify entrega string ou string[]). */
+export function headerValue(
+  headers: WebhookSignatureContext["headers"],
+  name: string,
+): string | undefined {
+  if (!headers) return undefined;
+  const value = headers[name] ?? headers[name.toLowerCase()];
+  if (value == null) return undefined;
+  const raw = Array.isArray(value) ? value[0] : value;
+  const text = String(raw ?? "").trim();
+  return text ? text : undefined;
+}
+
+/** Lê um parâmetro da query string do contexto. */
+export function queryValue(
+  query: WebhookSignatureContext["query"],
+  name: string,
+): string | undefined {
+  if (!query) return undefined;
+  const value = query[name];
+  if (value == null) return undefined;
+  const raw = Array.isArray(value) ? value[0] : value;
+  const text = String(raw ?? "").trim();
+  return text ? text : undefined;
+}
+
+/**
+ * Comparação de digests hex em tempo constante.
+ *
+ * `timingSafeEqual` exige o mesmo tamanho — um digest de tamanho diferente
+ * significa "não confere", sem vazar nada além do tamanho.
+ */
+export function timingSafeEqualHex(expected: string, received: string): boolean {
+  const a = Buffer.from(expected.toLowerCase(), "utf8");
+  const b = Buffer.from(received.toLowerCase(), "utf8");
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
 export interface PaymentAdapter {
   readonly provider: string;
   /** Cabeçalho HTTP que carrega a assinatura do webhook deste provedor. */
   readonly signatureHeader: string;
+  /**
+   * O webhook deste provedor ECOA o identificador da conta do estabelecimento?
+   *
+   * Quando `true`, a validação financeira exige o `accountId` no evento
+   * (conferido contra as credenciais). Quando `false`/ausente, o provedor
+   * NÃO entrega esse identificador — a vínculo com a conta é feito pela
+   * assinatura (a credencial pertence à conta), e exigir o eco bloquearia
+   * 100% das aprovações de um provedor que simplesmente não tem esse campo.
+   */
+  readonly webhookEchoesAccountId?: boolean;
   isConfigured(): boolean;
+  /**
+   * Este provedor atende ESTE meio de pagamento?
+   *
+   * Consultado ANTES de criar o pedido: um provedor que não faz Pix (ou
+   * boleto) precisa recusar o meio na entrada — depois de reservar estoque e
+   * criar pedido, a recusa vira pedido órfão.
+   */
+  supportsMethod?(method: PaymentMethod): boolean;
   createPayment(input: CreatePaymentInput): Promise<CreatePaymentResult>;
   capture(providerTransactionId: string, amountCents: number): Promise<CaptureResult>;
   refund(providerTransactionId: string, amountCents: number): Promise<RefundResult>;
-  verifyWebhookSignature(rawBody: string, signature: string | undefined): boolean;
+  verifyWebhookSignature(
+    rawBody: string,
+    signature: string | undefined,
+    context?: WebhookSignatureContext,
+  ): boolean;
   parseWebhook(rawBody: string): NormalizedWebhookEvent;
   /** Consulta o estado no provedor — base da reconciliação e da validação de webhook. */
   queryPayment?(providerTransactionId: string): Promise<QueryPaymentResult>;

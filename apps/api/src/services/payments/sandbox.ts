@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import type { PaymentMethod } from "@airsoft/shared";
 import type {
   CaptureResult,
   CreatePaymentInput,
@@ -28,6 +29,8 @@ export function resetSandboxCharges(): void {
 export class SandboxAdapter implements PaymentAdapter {
   readonly provider = "sandbox";
   readonly signatureHeader = "x-signature";
+  /** O sandbox ecoa `data.accountId` no webhook — a exigência de vínculo é real. */
+  readonly webhookEchoesAccountId = true;
   private secret: string;
 
   constructor(secret = "sandbox-secret") {
@@ -35,6 +38,11 @@ export class SandboxAdapter implements PaymentAdapter {
   }
 
   isConfigured(): boolean {
+    return true;
+  }
+
+  /** O sandbox cobre todos os meios. */
+  supportsMethod(_method: PaymentMethod): boolean {
     return true;
   }
 
@@ -137,6 +145,7 @@ export class SandboxAdapter implements PaymentAdapter {
       "payment.recused": "payment.recused",
       "payment.expired": "payment.expired",
       "payment.refunded": "payment.refunded",
+      "payment.pending": "payment.pending",
       "chargeback.received": "chargeback.received",
       "chargeback.resolved": "chargeback.resolved",
     };

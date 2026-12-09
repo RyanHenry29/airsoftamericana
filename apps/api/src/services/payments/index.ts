@@ -29,15 +29,19 @@ export async function initAdapters(db: Db): Promise<void> {
     try {
       const creds = decryptCredentials(mpRow);
       const token = creds.accessToken ?? creds.MERCADOPAGO_ACCESS_TOKEN;
+      // Segredo do WEBHOOK (credencial separada do access token): sem ele a
+      // assinatura das notificações não pode ser conferida — o adapter
+      // recusa toda notificação (falha fechada) até o lojista configurá-lo.
+      const webhookSecret = creds.webhookSecret ?? creds.MERCADOPAGO_WEBHOOK_SECRET ?? "";
       if (token) {
-        registerAdapter(new MercadoPagoAdapter(token));
+        registerAdapter(new MercadoPagoAdapter(token, webhookSecret));
         clearCredentialFailure("mercadopago");
       }
     } catch (error) {
       await recordCredentialFailure(db, "mercadopago", error);
     }
   } else if (config.MERCADOPAGO_ACCESS_TOKEN) {
-    registerAdapter(new MercadoPagoAdapter(config.MERCADOPAGO_ACCESS_TOKEN));
+    registerAdapter(new MercadoPagoAdapter(config.MERCADOPAGO_ACCESS_TOKEN, config.MERCADOPAGO_WEBHOOK_SECRET ?? ""));
   }
 
   const pgRow = await loadGatewayConfig(db, "pagbank");

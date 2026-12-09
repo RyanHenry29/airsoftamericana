@@ -33,7 +33,7 @@ import { getAdapter, loadGatewayConfig, decryptCredentials } from "./types.js";
 import { initAdapters } from "./index.js";
 import { transitionOrderInTx } from "../orders.js";
 import { audit } from "../../lib/audit.js";
-import { PAYMENT_PENDING_STATUSES, type OrderStatus } from "@airsoft/shared";
+import { PAYMENT_PENDING_STATUSES, canTransition, type OrderStatus } from "@airsoft/shared";
 
 /**
  * Fencing (v5): o worker perdeu o lease do evento (expirou e foi
@@ -58,7 +58,13 @@ export interface ApplyEventResult {
 
 type TargetPaymentStatus = "aprovado" | "recusado" | "expirado" | "estornado";
 
-function targetPaymentStatusFor(type: NormalizedWebhookEvent["type"]): TargetPaymentStatus {
+/**
+ * Status do pagamento que o evento impõe.
+ *
+ * `null` = o evento NÃO impõe status (pendente ou chargeback): nada é
+ * gravado no pagamento sem antes resolver o desfecho no gateway.
+ */
+function targetPaymentStatusFor(type: NormalizedWebhookEvent["type"]): TargetPaymentStatus | null {
   switch (type) {
     case "payment.approved":
       return "aprovado";
@@ -66,10 +72,115 @@ function targetPaymentStatusFor(type: NormalizedWebhookEvent["type"]): TargetPay
       return "recusado";
     case "payment.expired":
       return "expirado";
-    default:
+    case "payment.refunded":
       return "estornado";
+    default:
+      return null;
   }
 }
+
+/** Desfecho DEFINITIVO do gateway → evento normalizado. */
+const EVENT_FOR_GATEWAY_STATUS: Record<string, NormalizedWebhookEvent["type"]> = {
+  aprovado: "payment.approved",
+  recusado: "payment.recused",
+  expirado: "payment.expired",
+  estornado: "payment.refunded",
+};
+
+/**
+ * Resolve um evento `payment.pending` consultando o gateway.
+ *
+ * A Cielo notifica "o status mudou" sem dizer QUAL — o desfecho está na
+ * transação (`GET /3.0/sales/{PaymentId}`). Sem essa consulta, o evento
+ * pendente nunca poderia virar aprovação: deduzir resultado financeiro a
+ * partir de uma notificação que não o traz é inventar dinheiro.
+ *
+ * Devolve o evento já resolvido (com o tipo e o valor do gateway) ou o mesmo
+ * evento pendente com o motivo da impossibilidade.
+ */
+async function resolvePendingEvent(
+  provider: string,
+  event: NormalizedWebhookEvent,
+): Promise<{ event: NormalizedWebhookEvent; resolved: boolean; reason?: string }> {
+  if (event.type !== "payment.pending") return { event, resolved: false };
+
+  const adapter = getAdapter(provider);
+  if (!adapter?.queryPayment) {
+    return { event, resolved: false, reason: "gateway_query_unavailable" };
+  }
+  const transactionId = event.providerTransactionId;
+  if (!transactionId) {
+    return { event, resolved: false, reason: "missing_transaction_reference" };
+  }
+
+  let remote: Awaited<ReturnType<NonNullable<typeof adapter.queryPayment>>>;
+  try {
+    remote = await adapter.queryPayment(transactionId);
+  } catch {
+    return { event, resolved: false, reason: "gateway_query_unavailable" };
+  }
+
+  const resolvedType = EVENT_FOR_GATEWAY_STATUS[remote.status];
+  if (!resolvedType) {
+    // Gateway ainda não tem desfecho definitivo (pendente/autorizado).
+    return { event, resolved: false, reason: "gateway_status_pending" };
+  }
+
+  return {
+    event: {
+      ...event,
+      type: resolvedType,
+      amountCents: event.amountCents ?? remote.amountCents,
+      currency: event.currency ?? remote.currency,
+    },
+    resolved: true,
+  };
+}
+
+/** Status que o provedor só informa quando a decisão é DEFINITIVA. */
+const DEFINITIVE_GATEWAY_STATUSES = ["aprovado", "recusado", "expirado", "estornado"] as const;
+
+/**
+ * O provedor afirma um status DEFINITIVO diferente do evento → o evento é
+ * CONTRADITÓRIO e nunca pode ser aplicado (o gateway é a fonte da verdade
+ * do resultado financeiro).
+ *
+ * "pendente"/"autorizado" NÃO são contradição: a confirmação pode ainda
+ * estar em curso no provedor (consistência eventual). O estorno é excluído
+ * porque é assíncrono: o webhook de estorno pode chegar antes de o
+ * provedor refletir o estorno na consulta.
+ */
+function gatewayStatusContradiction(type: NormalizedWebhookEvent["type"], remoteStatus: string): boolean {
+  if (type === "payment.refunded") return false;
+  if (type === "chargeback.received" || type === "chargeback.resolved") return false;
+  const target = targetPaymentStatusFor(type);
+  if (target === null) return false; // evento sem status imposto (pendente)
+  if (!(DEFINITIVE_GATEWAY_STATUSES as readonly string[]).includes(remoteStatus)) return false;
+  return remoteStatus !== target;
+}
+
+/**
+ * Razões de rejeição TERMINAIS do fluxo financeiro: o evento NÃO pode ser
+ * aplicado como está (divergência de dado, vínculo não verificável ou origem
+ * não autenticada).
+ *
+ * TODAS precisam entrar no dead-letter por limite de tentativas. Uma razão
+ * fora desta lista deixa o evento na fila PARA SEMPRE: rejeitado a cada
+ * passada, nunca contabilizado, nunca dead-letter, com as tentativas
+ * crescendo sem limite.
+ */
+const TERMINAL_REJECTION_REASONS = new Set([
+  "amount_mismatch",
+  "currency_mismatch",
+  "external_reference_mismatch",
+  "transaction_mismatch",
+  "account_mismatch",
+  "account_unverified",
+  "account_binding_missing",
+  "gateway_query_unavailable",
+  "gateway_status_mismatch",
+  "event_not_authenticated",
+]);
 
 /**
  * Validação financeira pré-transação (ponto 4 da revisão). Devolve uma
@@ -136,6 +247,10 @@ async function validateFinancialEvent(
     return { ok: false, reason: "event_not_authenticated", detail: { guidance: "assinatura do webhook não verificada — evento não pode aprovar pagamento" } };
   }
 
+  // Adapter do provedor — usado na validação de conta (capacidade de eco) e
+  // na consulta de confirmação do valor/status.
+  const adapter = getAdapter(input.provider);
+
   if (event.accountId) {
     if (!expectedAccount) {
       return {
@@ -148,11 +263,30 @@ async function validateFinancialEvent(
       return { ok: false, reason: "account_mismatch", detail: { event: event.accountId, expected: "***" } };
     }
   } else if (expectedAccount && event.type === "payment.approved") {
-    return {
-      ok: false,
-      reason: "account_binding_missing",
-      detail: { expectedConfigured: true, guidance: "evento aprovado sem identificador de conta em gateway configurado para vincular" },
-    };
+    // O gateway está configurado com accountId. A exigência de eco só é
+    // COBRÁVEL quando o adapter declara que o provedor ecoa esse campo
+    // (`webhookEchoesAccountId`): provedores que não têm esse campo na
+    // notificação jamais conseguiriam aprovação — a assinatura (credencial
+    // da conta) já é o vínculo. Exigir o eco de um provedor que não o
+    // entrega rejeitaria 100% dos eventos válidos.
+    if (adapter?.webhookEchoesAccountId === true) {
+      return {
+        ok: false,
+        reason: "account_binding_missing",
+        detail: { expectedConfigured: true, guidance: "evento aprovado sem identificador de conta em gateway configurado para vincular" },
+      };
+    }
+    await audit(db, {
+      action: "payment.account_binding_unverifiable",
+      entity: "payment",
+      entityId: payment.id,
+      actorLabel: `webhook:${input.provider}`,
+      after: {
+        providerEvent: event.eventId,
+        warning: "gateway configurado com accountId, mas o provedor não ecoa a conta no webhook — vínculo por assinatura (credencial da conta)",
+        provider: input.provider,
+      },
+    });
   } else if (!expectedAccount && event.type === "payment.approved") {
     // Nenhum dos lados informa conta: aprovação NUNCA silenciosa. A origem
     // está autenticada (assinatura verificada — 401 na rota sem assinatura;
@@ -181,7 +315,6 @@ async function validateFinancialEvent(
   // Se o webhook não trouxe valor, confirma com o gateway antes de aprovar.
   let effectiveAmount: number | null | undefined = event.amountCents;
   if (effectiveAmount == null && payment.providerTransactionId) {
-    const adapter = getAdapter(input.provider);
     if (adapter?.queryPayment) {
       try {
         const remote = await adapter.queryPayment(payment.providerTransactionId);
@@ -189,6 +322,15 @@ async function validateFinancialEvent(
         // Moeda da consulta também valida.
         if (remote.currency && remote.currency.toUpperCase() !== "BRL") {
           return { ok: false, reason: "currency_mismatch", detail: { currency: remote.currency, source: "query" } };
+        }
+        // Status DEFINITIVO do gateway contradiz o evento → NUNCA aplica
+        // (estado local não pode divergir do provedor).
+        if (gatewayStatusContradiction(event.type, remote.status)) {
+          return {
+            ok: false,
+            reason: "gateway_status_mismatch",
+            detail: { event: event.type, gateway: remote.status, expected: targetPaymentStatusFor(event.type) },
+          };
         }
       } catch {
         return { ok: false, reason: "gateway_query_unavailable", detail: { provider: input.provider } };
@@ -249,8 +391,27 @@ export async function applyPaymentEvent(
     }
   }
 
+  // ---- Evento PENDENTE: o provedor avisou que houve mudança, mas o
+  // desfecho NÃO veio na notificação. Consulta o gateway — sem desfecho
+  // definitivo, o evento é registrado e NADA muda no pagamento/pedido.
+  const resolution = await resolvePendingEvent(input.provider, event);
+  const resolvedEvent = resolution.event;
+
+  if (resolvedEvent.type === "payment.pending" && resolution.reason === "gateway_query_unavailable") {
+    // Gateway indisponível: o evento fica NA FILA (processed_at NULL) para a
+    // manutenção retentar com backoff. Nenhum estado financeiro é tocado.
+    await audit(db, {
+      action: "payment.event_pending",
+      entity: "payment",
+      entityId: payment.id,
+      actorLabel,
+      after: { reason: resolution.reason, providerEvent: event.eventId },
+    });
+    return { applied: false, reason: "gateway_query_unavailable" };
+  }
+
   // ---- Validação financeira ANTES de qualquer escrita.
-  const validation = await validateFinancialEvent(db, input);
+  const validation = await validateFinancialEvent(db, { ...input, event: resolvedEvent });
   if (!validation.ok) {
     // Evento fica PENDENTE (processed_at NULL) — divergência financeira é
     // investigação humana; reaplicável quando o dado for corrigido.
@@ -264,7 +425,33 @@ export async function applyPaymentEvent(
     return { applied: false, reason: validation.reason };
   }
 
-  const targetPaymentStatus = targetPaymentStatusFor(event.type);
+  const targetPaymentStatus = targetPaymentStatusFor(resolvedEvent.type);
+  if (targetPaymentStatus === null) {
+    // Só chega aqui o evento pendente SEM desfecho definitivo (o gateway
+    // respondeu, mas a transação ainda não é final): registra o evento e
+    // não toca em pagamento nem pedido.
+    return await db.transaction(async (tx) => {
+      const payRows = await tx
+        .select()
+        .from(schema.payments)
+        .where(eq(schema.payments.id, payment.id))
+        .for("update");
+      const fresh = payRows[0];
+      if (!fresh) return { applied: false, reason: "payment_not_found" } as ApplyEventResult;
+      if (input.eventRowId) {
+        await tx
+          .update(schema.paymentEvents)
+          .set({ paymentId: fresh.id, processedAt: new Date() })
+          .where(
+            and(
+              eq(schema.paymentEvents.id, input.eventRowId),
+              isNull(schema.paymentEvents.processedAt),
+            ),
+          );
+      }
+      return { applied: false, reason: "payment_pending", paymentStatus: fresh.status } as ApplyEventResult;
+    });
+  }
 
   // ---- Transação única: pagamento + pedido + histórico + estoque + evento.
   // Ordem de locks (v5, canônica em TODO caminho que transiciona pedido com
@@ -315,6 +502,9 @@ export async function applyPaymentEvent(
     };
 
     // Proteção de regressão: estados financeiros definitivos não regridem.
+    //   aprovado/estornado → recusado/expirado: recusa tardia não desfaz dinheiro.
+    //   estornado → aprovado: um estorno é TERMINAL; reaprovar reabriria um
+    //   pagamento devolvido (o provedor reenviando notificação antiga).
     if (
       (fresh.status === "aprovado" || fresh.status === "estornado") &&
       (targetPaymentStatus === "recusado" || targetPaymentStatus === "expirado")
@@ -335,8 +525,25 @@ export async function applyPaymentEvent(
       return { applied: false, reason: "payment_regression_ignored", paymentStatus: fresh.status } as ApplyEventResult;
     }
 
+    if (fresh.status === "estornado" && targetPaymentStatus === "aprovado") {
+      await audit(tx as unknown as Db, {
+        action: "payment.regression_ignored",
+        entity: "payment",
+        entityId: fresh.id,
+        actorLabel,
+        after: {
+          providerEvent: event.eventId,
+          current: fresh.status,
+          attempted: targetPaymentStatus,
+          detail: "estorno é terminal — aprovação tardia não reabre o pagamento",
+        },
+      });
+      await markProcessed();
+      return { applied: false, reason: "payment_regression_ignored", paymentStatus: fresh.status } as ApplyEventResult;
+    }
+
     // Idempotência financeira: já no estado alvo.
-    if (fresh.status === targetPaymentStatus && event.type !== "payment.refunded") {
+    if (fresh.status === targetPaymentStatus && resolvedEvent.type !== "payment.refunded") {
       await markProcessed();
       return { applied: false, reason: "already_applied", paymentStatus: fresh.status } as ApplyEventResult;
     }
@@ -420,7 +627,7 @@ export async function applyPaymentEvent(
       const outcome = await transitionOrderInTx(tx, {
         orderId: order.id,
         to: targetOrderStatus,
-        reason: `Resultado financeiro ${input.provider}: ${event.type}`,
+        reason: `Resultado financeiro ${input.provider}: ${resolvedEvent.type}`,
         actorLabel,
       });
       if (!outcome.transitioned) {
@@ -443,6 +650,210 @@ export async function applyPaymentEvent(
   });
 
   return result;
+}
+
+/**
+ * Aplicação de um evento de DISPUTA (chargeback) — fonte única para a rota
+ * de webhook e para a manutenção periódica.
+ *
+ * Antes, a disputa só era tratada na rota HTTP: um evento de chargeback
+ * persistido e não aplicado (processo fora do ar entre a persistência e a
+ * transação) ficava NA FILA PARA SEMPRE — a disputa nunca era registrada e o
+ * pedido/pagamento divergiam do provedor. Agora a manutenção aplica o mesmo
+ * caminho transacional.
+ *
+ * Atomicidade: disputa + status do pagamento + transição do pedido +
+ * marcação do evento em UMA transação (o lock do pagamento vem antes do
+ * pedido — ordem canônica).
+ */
+export interface ApplyChargebackResult {
+  applied: boolean;
+  reason?: string;
+  orderTransitioned?: { from: OrderStatus; to: OrderStatus };
+}
+
+/** Upsert da disputa — idempotente por (provider, providerDisputeId). */
+async function upsertChargebackRecord(
+  tx: Db,
+  input: {
+    orderId: string | null;
+    paymentId: string | null;
+    provider: string;
+    providerDisputeId: string;
+    amountCents: number;
+    reason?: string | null;
+    respondBy?: Date | null;
+    status?: "notificado" | "ganho" | "perdido" | "encerrado";
+  },
+): Promise<string | null> {
+  // Serializa o upsert por (provider, providerDisputeId). O banco migrado
+  // NÃO tem índice único nessa chave (defeito de schema — o DDL de correção
+  // está fora deste lote): sem esta serialização, dois workers poderiam
+  // inserir a MESMA disputa. A garantia aqui é de APLICAÇÃO.
+  await tx.execute(
+    sql`SELECT pg_advisory_xact_lock(hashtextextended(${`${input.provider}:${input.providerDisputeId}`}, 0))`,
+  );
+
+  const existing = await tx
+    .select()
+    .from(schema.chargebacks)
+    .where(
+      and(
+        eq(schema.chargebacks.provider, input.provider),
+        eq(schema.chargebacks.providerDisputeId, input.providerDisputeId),
+      ),
+    )
+    .limit(1);
+
+  if (existing[0]) {
+    const patch: Record<string, unknown> = {
+      reason: input.reason ?? existing[0].reason,
+      respondBy: input.respondBy ?? existing[0].respondBy,
+    };
+    if (input.status) {
+      patch.status = input.status;
+      if (input.status === "ganho" || input.status === "perdido" || input.status === "encerrado") {
+        patch.resolvedAt = new Date();
+      }
+    }
+    await tx.update(schema.chargebacks).set(patch).where(eq(schema.chargebacks.id, existing[0].id));
+    return existing[0].id;
+  }
+
+  if (!input.orderId || !input.paymentId) return null;
+  const inserted = await tx
+    .insert(schema.chargebacks)
+    .values({
+      orderId: input.orderId,
+      paymentId: input.paymentId,
+      provider: input.provider,
+      // Coluna legada (passo 009) — NOT NULL no banco migrado. É o MESMO
+      // provedor de `provider`: sem preenchê-la, NENHUMA disputa é registrada.
+      gateway: input.provider,
+      providerDisputeId: input.providerDisputeId,
+      status: input.status ?? "notificado",
+      amountCents: input.amountCents,
+      reason: input.reason ?? null,
+      respondBy: input.respondBy ?? null,
+      notifiedAt: new Date(),
+    })
+    .returning();
+  return (inserted[0] as { id?: string } | undefined)?.id ?? null;
+}
+
+export async function applyChargebackEvent(
+  db: Db,
+  input: {
+    provider: string;
+    event: NormalizedWebhookEvent;
+    payment: typeof schema.payments.$inferSelect;
+    eventRowId?: string;
+    actorLabel?: string;
+    leaseToken?: string;
+  },
+): Promise<ApplyChargebackResult> {
+  const { event, payment } = input;
+  const actorLabel = input.actorLabel ?? `webhook:${input.provider}`;
+  const disputeId = event.disputeId ?? event.eventId;
+  const disputeStatus = event.type === "chargeback.resolved" ? "encerrado" : "notificado";
+
+  return db.transaction(async (tx) => {
+    // Fencing: só o dono do lease aplica a disputa.
+    if (input.eventRowId && input.leaseToken) {
+      const [evt] = await tx.select().from(schema.paymentEvents).where(eq(schema.paymentEvents.id, input.eventRowId));
+      if (!evt || evt.processedAt || evt.deadLetter || (evt.leaseToken && evt.leaseToken !== input.leaseToken)) {
+        return { applied: false, reason: "lease_lost" } as ApplyChargebackResult;
+      }
+    }
+
+    const payRows = await tx
+      .select()
+      .from(schema.payments)
+      .where(eq(schema.payments.id, payment.id))
+      .for("update");
+    const fresh = payRows[0];
+    if (!fresh) return { applied: false, reason: "payment_not_found" } as ApplyChargebackResult;
+
+    await upsertChargebackRecord(tx as unknown as Db, {
+      orderId: fresh.orderId,
+      paymentId: fresh.id,
+      provider: input.provider,
+      providerDisputeId: disputeId,
+      amountCents: event.amountCents ?? fresh.amountCents,
+      reason: event.disputeReason ?? null,
+      respondBy: event.respondBy ?? null,
+      status: disputeStatus,
+    });
+
+    await tx.update(schema.payments).set({ status: "chargeback" }).where(eq(schema.payments.id, fresh.id));
+
+    const orderRows = await tx
+      .select()
+      .from(schema.orders)
+      .where(eq(schema.orders.id, fresh.orderId))
+      .for("update");
+    const order = orderRows[0];
+    let orderTransitioned: { from: OrderStatus; to: OrderStatus } | undefined;
+    if (order) {
+      const from = order.status as OrderStatus;
+      if (from === "em_disputa") {
+        orderTransitioned = { from, to: "em_disputa" };
+      } else if (canTransition(from, "em_disputa")) {
+        await transitionOrderInTx(tx, {
+          orderId: order.id,
+          to: "em_disputa",
+          reason: `Chargeback ${disputeId}`,
+          actorLabel,
+        });
+        orderTransitioned = { from, to: "em_disputa" };
+      } else {
+        // Estado do pedido não aceita a disputa: a divergência fica
+        // registrada para tratamento humano — o pedido NÃO volta atrás.
+        await audit(tx as unknown as Db, {
+          action: "payment.chargeback_order_not_transitionable",
+          entity: "order",
+          entityId: order.id,
+          actorLabel,
+          after: { orderStatus: from, disputeId, provider: input.provider },
+        });
+      }
+    }
+
+    if (input.eventRowId) {
+      await tx
+        .update(schema.paymentEvents)
+        .set({ paymentId: fresh.id, processedAt: new Date() })
+        .where(
+          input.leaseToken
+            ? and(
+                eq(schema.paymentEvents.id, input.eventRowId),
+                eq(schema.paymentEvents.leaseToken, input.leaseToken),
+                isNull(schema.paymentEvents.processedAt),
+                gt(schema.paymentEvents.leaseExpiresAt, sql`clock_timestamp()`),
+              )
+            : and(
+                eq(schema.paymentEvents.id, input.eventRowId),
+                isNull(schema.paymentEvents.processedAt),
+              ),
+        );
+      if (input.leaseToken) {
+        const [after] = await tx.select().from(schema.paymentEvents).where(eq(schema.paymentEvents.id, input.eventRowId));
+        if (!after || !after.processedAt || after.leaseToken !== input.leaseToken || !(after.leaseExpiresAt && after.leaseExpiresAt > new Date())) {
+          throw new LeaseLostError();
+        }
+      }
+    }
+
+    await audit(tx as unknown as Db, {
+      action: "payment.chargeback_applied",
+      entity: "payment",
+      entityId: fresh.id,
+      actorLabel,
+      after: { disputeId, disputeStatus, provider: input.provider, orderStatus: order?.status ?? null },
+    });
+
+    return { applied: true, orderTransitioned } as ApplyChargebackResult;
+  });
 }
 
 /**
@@ -505,6 +916,30 @@ export async function applyPendingEventsForPayment(
  *    estacionado INDEPENDENTE do número de tentativas e só sai por IDADE
  *    (`maxAgeDays`, default 30). Tentativas nunca descartam um parked.
  */
+
+/**
+ * Devolve o lease de um evento que NÃO foi concluído (estacionado ou
+ * rejeitado). O lease protege o PROCESSAMENTO CONCORRENTE — não a
+ * repetição sequencial: enquanto ele estiver ativo, o backoff nunca é
+ * avaliado (a fila reportaria "skip por lease" em vez de "skip por
+ * backoff", e o intervalo real entre tentativas seria o do lease, não o
+ * configurado).
+ *
+ * Guardado pelo token: um worker obsoleto NÃO devolve o lease de quem o
+ * reivindicarou.
+ */
+async function releaseEventLease(db: Db, eventRowId: string, leaseToken: string): Promise<void> {
+  await db
+    .update(schema.paymentEvents)
+    .set({ leaseExpiresAt: null, leaseToken: null })
+    .where(
+      and(
+        eq(schema.paymentEvents.id, eventRowId),
+        eq(schema.paymentEvents.leaseToken, leaseToken),
+        isNull(schema.paymentEvents.processedAt),
+      ),
+    );
+}
 
 /**
  * Dead-letter (v5): transação com lock da linha, guarda de estado e
@@ -653,7 +1088,22 @@ export async function recoverPendingEvents(
     let event: NormalizedWebhookEvent | null = null;
     let adapter = getAdapter(row.provider);
     if (!adapter) {
-      if (await deadLetterEvent(db, row, "unknown_provider", claim.leaseToken, undefined)) deadLettered++;
+      // Adapter ausente NÃO é sempre "provedor desconhecido": pode ser um
+      // gateway CONHECIDO (config existe) com credencial ausente/ilegível.
+      // Descartar o evento nesse caso é perda permanente de um evento de
+      // pagamento válido — o evento fica ESTACIONADO e só sai por idade.
+      const cfg = await loadGatewayConfig(db, row.provider);
+      if (cfg) {
+        const tooOld = Date.now() - row.createdAt.getTime() > maxAgeDays * 24 * 60 * 60 * 1000;
+        if (tooOld) {
+          if (await deadLetterEvent(db, row, "gateway_not_configured", claim.leaseToken, { ageDays: maxAgeDays, attempts: claim.attempts })) deadLettered++;
+        } else {
+          parked++;
+          await releaseEventLease(db, row.id, claim.leaseToken);
+        }
+      } else if (await deadLetterEvent(db, row, "unknown_provider", claim.leaseToken, undefined)) {
+        deadLettered++;
+      }
       continue;
     }
     try {
@@ -680,12 +1130,67 @@ export async function recoverPendingEvents(
       )
       .limit(1);
     const payment = rows[0];
+
+    // ---- Disputa (chargeback): caminho próprio (central de disputas).
+    // A manutenção APLICA a disputa — antes ela era tratada só na rota HTTP:
+    // um evento persistido e não aplicado ficava na fila para sempre e a
+    // disputa nunca era registrada (divergência com o provedor).
+    if (event.type === "chargeback.received" || event.type === "chargeback.resolved") {
+      if (!payment) {
+        const tooOld = Date.now() - row.createdAt.getTime() > maxAgeDays * 24 * 60 * 60 * 1000;
+        if (tooOld) {
+          if (await deadLetterEvent(db, row, "payment_never_arrived", claim.leaseToken, { ageDays: maxAgeDays, attempts: claim.attempts })) deadLettered++;
+        } else {
+          parked++;
+          await releaseEventLease(db, row.id, claim.leaseToken);
+        }
+        continue;
+      }
+      if (row.signatureValid === false) {
+        // Origem não autenticada: a disputa NUNCA é aplicada por esse caminho.
+        rejected++;
+        if (claim.attempts >= maxAttempts) {
+          if (await deadLetterEvent(db, row, "max_attempts_event_not_authenticated", claim.leaseToken, undefined)) deadLettered++;
+        } else {
+          await releaseEventLease(db, row.id, claim.leaseToken);
+        }
+        continue;
+      }
+      let disputeOutcome: ApplyChargebackResult;
+      try {
+        disputeOutcome = await applyChargebackEvent(db, {
+          provider: row.provider,
+          event,
+          payment,
+          eventRowId: row.id,
+          actorLabel: "recovery:boot",
+          leaseToken: claim.leaseToken,
+        });
+      } catch (err) {
+        if (err instanceof LeaseLostError) {
+          leaseLost++;
+          continue;
+        }
+        throw err;
+      }
+      if (disputeOutcome.applied) {
+        applied++;
+      } else if (disputeOutcome.reason === "lease_lost") {
+        leaseLost++;
+      } else {
+        rejected++;
+        await releaseEventLease(db, row.id, claim.leaseToken);
+      }
+      continue;
+    }
+
     if (!payment) {
       const tooOld = Date.now() - row.createdAt.getTime() > maxAgeDays * 24 * 60 * 60 * 1000;
       if (tooOld) {
         if (await deadLetterEvent(db, row, "payment_never_arrived", claim.leaseToken, { ageDays: maxAgeDays, attempts: claim.attempts })) deadLettered++;
       } else {
         parked++;
+        await releaseEventLease(db, row.id, claim.leaseToken);
       }
       continue;
     }
@@ -717,10 +1222,7 @@ export async function recoverPendingEvents(
       // durante a aplicação — este worker NÃO conclui o evento; o dono
       // atual processa. Sem contagem como aplicação nem rejeição.
       leaseLost++;
-    } else if (
-      outcome.reason &&
-      ["amount_mismatch", "currency_mismatch", "account_mismatch", "account_unverified", "transaction_mismatch", "gateway_query_unavailable", "event_not_authenticated"].includes(outcome.reason)
-    ) {
+    } else if (outcome.reason && TERMINAL_REJECTION_REASONS.has(outcome.reason)) {
       rejected++;
       // Divergência financeira exige investigação humana: sai da fila por
       // dead-letter quando o limite de tentativas estourou. Seguro contra a
@@ -729,6 +1231,11 @@ export async function recoverPendingEvents(
       // passada teria pulado em `locked_by_other` antes de processar.
       if (claim.attempts >= maxAttempts) {
         if (await deadLetterEvent(db, row, `max_attempts_${outcome.reason}`, claim.leaseToken, undefined)) deadLettered++;
+      } else {
+        // O evento continua na fila: o lease é devolvido para que o BACKOFF
+        // seja o gate real entre as tentativas (o lease protegeprocessing
+        // concorrente, não a repetição sequencial).
+        await releaseEventLease(db, row.id, claim.leaseToken);
       }
     } else {
       // already_applied / noop: evento saiu da fila (marcado na transação).
