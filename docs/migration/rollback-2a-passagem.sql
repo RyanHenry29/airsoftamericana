@@ -1,10 +1,10 @@
 -- =============================================================================
 -- ROLLBACK DA 2a PASSAGEM DO CATALOGO (310 produtos)
--- Gerado em 2026-12-09T21:53:26.829Z a partir do backup validado
---   backup_id : apply2a-20261209-145106
+-- Gerado em 2026-12-09T23:07:26.549Z a partir do backup validado
+--   backup_id : apply2a-20261209-195447
 --   dump      : catalogo-4tablas.dump (pg_dump -Fc --serializable-deferrable)
---   sha256    : 04a4c4fa9c4ab600f617a043d66b068cc71efa10341b0dd9d0a47de6d5f729e2
---   snapshot  : 2026-12-09T17:51:09Z (producao, Supabase psswdwsvybsqrflhpuqx)
+--   sha256    : 594f1f6d6a7dd68fcaf60e01d2f39d437d641da0dde800aca73fb2ec534aaa86
+--   snapshot  : 2026-12-09T22:54:53.031Z (producao, Supabase psswdwsvybsqrflhpuqx)
 --
 -- O QUE ESTE ARQUIVO FAZ
 --   Devolve products / product_variants / inventory / product_images ao estado
@@ -1489,7 +1489,7 @@ insert into rb_inventory values
   ('fdde0b82-f55b-49ce-a02f-90ebf546ff09', 'c21f2b75-62b2-4b00-9665-91e84c05ff39', 0, 0, '2026-12-01T00:04:03.081812Z'),
   ('fe9c389e-1e87-412f-b87b-b1f2737bad3c', '36f02666-d2eb-4559-9c2c-a602af1c0513', 0, 0, '2026-12-01T00:04:03.081812Z'),
   ('feb059e6-7596-44af-a07b-aa9529bc8a9c', '0ae786e6-532f-4d31-9a65-4c19a78b1c7b', 0, 0, '2026-12-01T00:04:03.081812Z'),
-  ('feb16017-7d52-4177-ad0a-508d4d7204d9', 'bae41e69-7df6-485d-bad5-8657b7463e96', 0, 0, '2026-12-01T00:04:03.081812Z'),
+  ('feb16017-7d52-4177-ad0a-508d4d7204d9', 'bae41e69-7df6-485d-bad5-8657b7463e96', 0, 0, '2026-12-09T22:38:43.536000Z'),
   ('fef229c0-00eb-4777-9897-b3d2df99f6e2', '2b652584-e843-4795-a416-34d3bbb54204', 0, 0, '2026-12-01T00:04:03.081812Z'),
   ('ff2b0db8-3d55-4c58-a602-5738b6bd7f6a', 'eeafdc6b-3847-49eb-a29c-a08cf5bfddcd', 0, 0, '2026-12-01T00:04:03.081812Z');
 

@@ -4,6 +4,7 @@
 // fallback real; vitrines sem seção declarada entram após a última seção de
 // produtos. Zero dado inventado: tudo sai do banco ou da configuração da loja.
 import Link from "next/link";
+import { CreditCard, RefreshCcw, Truck, Zap } from "lucide-react";
 import { Header } from "./components/Header";
 import { HeroCarousel } from "./components/HeroCarousel";
 import { ProductCard } from "./components/ProductCard";
@@ -11,6 +12,7 @@ import { SiteFooter } from "./components/SiteFooter";
 
 import {
   API_URL,
+  formatBRL,
   storeGet,
   type CommercialSettings,
   type StoreHome,
@@ -150,6 +152,7 @@ export default async function HomePage() {
         : b.imageMobile || undefined,
       href: b.link || undefined,
       alt: b.imageAlt || b.title,
+      ctaLabel: b.ctaLabel || undefined,
     }))
     .filter((s) => Boolean(s.image));
   const textBanner = heroSlides.length === 0 ? heroBanners[0] ?? null : null;
@@ -270,12 +273,63 @@ export default async function HomePage() {
     injectAt = sections.findIndex((s) => s.kind === "hero");
   }
 
+  // Faixa de benefícios logo após o hero — valores da mesma fonte das
+  // condições comerciais (settings); item sem regra configurada não aparece.
+  const trustItems = [
+    settings.free_shipping_from_cents > 0
+      ? { icon: Truck, title: "Frete grátis", sub: `acima de ${formatBRL(settings.free_shipping_from_cents)}` }
+      : {
+          icon: Truck,
+          title: "Envio para todo o Brasil",
+          sub: settings.shipping_carriers?.length ? settings.shipping_carriers.join(", ") : "Correios e transportadora",
+        },
+    settings.installments > 1
+      ? {
+          icon: CreditCard,
+          title: `em até ${settings.installments}x${settings.installment_interest_free !== false ? " sem juros" : ""}`,
+          sub:
+            settings.min_installment_cents > 0
+              ? `parcela mínima de ${formatBRL(settings.min_installment_cents)}`
+              : "no cartão de crédito",
+        }
+      : { icon: CreditCard, title: "Cartão de crédito", sub: "parcele sua compra" },
+    ...(settings.pix_discount_percent > 0
+      ? [{ icon: Zap, title: `−${settings.pix_discount_percent}% no PIX`, sub: "desconto à vista" }]
+      : []),
+    { icon: RefreshCcw, title: "Troca garantida", sub: "em até 7 dias corridos" },
+  ];
+  const trustbar = (
+    <section key="trustbar" className="chips" aria-label="Benefícios da compra">
+      <ul className="chips__row">
+        {trustItems.map((item) => {
+          const Icon = item.icon;
+          return (
+            <li key={item.title} className="chip">
+              <Icon size={20} aria-hidden="true" />
+              <span>
+                <strong>{item.title}</strong>
+                <em>{item.sub}</em>
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+
   const rendered: React.ReactNode[] = [];
+  let trustbarPushed = false;
+  const pushTrustbar = () => {
+    if (trustbarPushed) return;
+    trustbarPushed = true;
+    rendered.push(trustbar);
+  };
 
   // Banner com imagem mas sem seção "hero" declarada no CMS: o carrossel
   // entra no topo do mesmo jeito — banner ativo nunca fica invisível.
   if (heroSlides.length > 0 && !sections.some((s) => s.kind === "hero")) {
     rendered.push(<HeroCarousel key="hero-auto" slides={heroSlides} heading={HOME_HEADING} />);
+    pushTrustbar();
   }
 
   // Sem banner ativo no CMS a home ficava sem H1 e sem entrada comercial clara.
@@ -310,8 +364,10 @@ export default async function HomePage() {
   if (injectAt < 0) rendered.push(...extras);
   sections.forEach((section, index) => {
     rendered.push(...renderSection(section, index));
+    if (section.kind === "hero") pushTrustbar();
     if (index === injectAt) rendered.push(...extras);
   });
+  pushTrustbar();
 
   return (
     <main id="conteudo" className="page-shell">

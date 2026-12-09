@@ -93,6 +93,15 @@ const lit = (v: any): string => {
 const vals = (rows: any[], cols: string[]) =>
   rows.map((r) => `(${cols.map((c) => lit(r[c])).join(", ")})`).join(",\n  ");
 
+// ------------------------------------------------------------------ 0. manifesto
+if (!existsSync(MANIFESTO)) throw new Error(`manifesto ausente: ${MANIFESTO}`);
+const manifesto = JSON.parse(readFileSync(MANIFESTO, "utf8"));
+console.log(`=== 0. backup de origem ===`);
+console.log(`  backup_id: ${manifesto.backup_id}`);
+console.log(`  dump sha256: ${manifesto.dump.sha256}`);
+console.log(`  snapshot_em: ${manifesto.snapshot_em}`);
+console.log(`  restore_test: ${manifesto.restore_test?.veredito}`);
+
 // ------------------------------------------------------------------ 1. cluster
 if (existsSync(join(SCRATCH, "data", "postmaster.pid"))) {
   spawnSync(join(PGBIN, "pg_ctl.exe"), ["-D", join(SCRATCH, "data"), "-m", "fast", "-w", "-t", "60", "stop"], { encoding: "utf8", windowsHide: true, stdio: "ignore" });
@@ -397,8 +406,9 @@ await gd.end();
 // -------------------------------------------------------------- 6. evidencia
 const evidencia = {
   gerado_em: new Date().toISOString(),
-  backup_id: "apply2a-20261209-145106",
-  dump_sha256: "04a4c4fa9c4ab600f617a043d66b068cc71efa10341b0dd9d0a47de6d5f729e2",
+  backup_id: BACKUP_ID,
+  dump_sha256: manifesto.dump.sha256,
+  snapshot_em: manifesto.snapshot_em,
   arquivo: "docs/migration/rollback-2a-passagem.sql",
   bytes: Buffer.byteLength(sql),
   metodo: "temp tables com o estado do snapshot + UPDATE por id + delete/insert das imagens, tudo em UMA transacao com guarda de formato",

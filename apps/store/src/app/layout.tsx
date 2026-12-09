@@ -14,6 +14,7 @@ import { cache } from "react";
 import { AutoLayout } from "./components/AutoLayout";
 import { COOKIE_CONSENT_KEY, COOKIE_DISMISSED_CLASS } from "./lib/cookie-consent";
 import { CookieConsent } from "./components/CookieConsent";
+import { WhatsAppFloat } from "./components/WhatsAppFloat";
 import { API_URL, formatBRL, storeGet } from "./lib/store";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://airsoftamericana.vercel.app";
@@ -57,6 +58,8 @@ const fetchSettings = cache(async () => {
     address?: { street?: string; district?: string; city?: string; state?: string; zip?: string };
     service_hours?: string;
     email?: string;
+    whatsapp?: string;
+    social?: { whatsapp?: string };
   } | null>(`${API_URL}/api/store/settings`, null);
 });
 
@@ -149,6 +152,8 @@ export default async function RootLayout({
   children: React.ReactNode;
 }) {
   const org = await orgJsonLd();
+  const settings = await fetchSettings();
+  const waNumber = (settings?.social?.whatsapp || settings?.whatsapp || "").replace(/\D/g, "");
   return (
     <html lang="pt-BR" suppressHydrationWarning>
       <body
@@ -172,6 +177,7 @@ export default async function RootLayout({
         />
         <AutoLayout />
         {children}
+        <WhatsAppFloat number={waNumber} />
         <CookieConsent />
       </body>
     </html>

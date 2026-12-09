@@ -1,14 +1,16 @@
 // language: TSX, file: apps/store/src/app/components/HeroCarousel.tsx, target: Next.js App Router
-// Carrossel do hero em tela cheia (a arte já carrega o texto dela).
-// O palco se adapta ao formato real de cada imagem: a proporção natural
-// medida no carregamento vira o aspect-ratio do viewport (com clamp), e a
-// imagem usa object-fit: contain sobre o fundo borrado da mesma arte —
-// qualquer proporção entra inteira, sem corte de texto ou de laterais.
-// Sem banner com imagem, este componente nem é montado.
+// Carrossel do hero em tela cheia. No desktop o palco tem EXATAMENTE a
+// proporção da arte ativa: a altura é calculada (largura / proporção, com
+// teto), então não sobra faixa lateral — a arte preenche o palco de ponta a
+// ponta. Só quando a janela é mais baixa que a proporção permite o palco usa
+// cover e corta a sobra mínima, em vez de exibir barras.
+// No celular o hero é composto: arte inteira sobre o desfoque dela mesma
+// (sem corte), com título e CTA legíveis embaixo. Com arte 4:5 cadastrada,
+// a arte ocupa o palco inteira e o texto extra sai de cena.
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 
 export type HeroSlide = {
   id: string;
@@ -16,18 +18,27 @@ export type HeroSlide = {
   mobileImage?: string;
   href?: string;
   alt: string;
+  ctaLabel?: string;
 };
 
 const AUTOPLAY_MS = 6000;
 
-// Limites do palco adaptativo: fora desta faixa a arte entra inteira com
-// barras preenchidas pelo fundo borrado, sem esticar nem cortar.
+// Limites de sanidade para artes fora do comum (muito vertical ou muito
+// panorâmica). Dentro da faixa a proporção medida manda.
 const MIN_RATIO = 0.75;
 const MAX_RATIO = 3;
+
+// Teto do palco no desktop: 740px ou 80% da janela, o que for menor.
+const DEFAULT_RATIO = 2.625;
 
 export function HeroCarousel({ slides, heading }: { slides: HeroSlide[]; heading?: string }) {
   const [index, setIndex] = useState(0);
   const [ratios, setRatios] = useState<Record<string, number>>({});
+  const [stage, setStage] = useState<{ height: number | null; cover: boolean }>({
+    height: null,
+    cover: false,
+  });
+  const sectionRef = useRef<HTMLElement | null>(null);
   const touchX = useRef<number | null>(null);
   const count = slides.length;
 
@@ -45,8 +56,8 @@ export function HeroCarousel({ slides, heading }: { slides: HeroSlide[]; heading
     setRatios((prev) => (prev[id] === ratio ? prev : { ...prev, [id]: ratio }));
   }, []);
 
-  // Ao cruzar o breakpoint, a <picture> troca a fonte (arte de celular):
-  // remede as imagens já carregadas para o palco acompanhar a fonte nova.
+  // A <picture> troca a fonte no breakpoint (arte de celular): remede as
+  // imagens já carregadas para o palco acompanhar a fonte nova.
   useEffect(() => {
     const onResize = () => {
       document
@@ -56,6 +67,32 @@ export function HeroCarousel({ slides, heading }: { slides: HeroSlide[]; heading
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, [measure]);
+
+  const activeId = slides[index]?.id ?? "";
+  const measured = ratios[activeId];
+  const viewportRatio = measured ? Math.min(MAX_RATIO, Math.max(MIN_RATIO, measured)) : undefined;
+
+  // Desktop: altura = largura / proporção da arte ativa. Sem teto: o palco é
+  // exatamente a arte, então nunca sobra faixa lateral em nenhuma largura.
+  // O cover só entra quando a proporção medida é extrema e foi presa no
+  // clamp — aí um corte mínimo vale mais que duas barras.
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el) return;
+    const calc = () => {
+      const width = el.clientWidth;
+      if (!width) return;
+      const raw = viewportRatio ?? DEFAULT_RATIO;
+      const ratio = Math.min(MAX_RATIO, Math.max(MIN_RATIO, raw));
+      setStage({
+        height: Math.round(width / ratio),
+        cover: Math.abs(raw - ratio) > 0.01,
+      });
+    };
+    calc();
+    window.addEventListener("resize", calc);
+    return () => window.removeEventListener("resize", calc);
+  }, [viewportRatio]);
 
   // Troca automática contínua: sem pausa no hover/foco (pedido do lojista);
   // só respeita quem pediu menos movimento ao sistema.
@@ -68,14 +105,29 @@ export function HeroCarousel({ slides, heading }: { slides: HeroSlide[]; heading
     return () => window.clearInterval(t);
   }, [count]);
 
-  if (count === 0) return null;
+  const sectionStyle = useMemo(
+    () =>
+      stage.height
+        ? ({ "--hero-stage-h": `${stage.height}px` } as CSSProperties)
+        : undefined,
+    [stage.height],
+  );
 
-  const measuredRatio = ratios[slides[index]?.id ?? ""];
-  const viewportRatio = measuredRatio ? Math.min(MAX_RATIO, Math.max(MIN_RATIO, measuredRatio)) : undefined;
+  // Título da casa: "marca — descrição". A marca vira kicker; o resto vira o
+  // título legível no celular (no desktop a arte já carrega o texto).
+  const fullHeading = heading || slides[0]?.alt || "Destaques da loja";
+  const [brandPart, ...restParts] = fullHeading.split(/\s+—\s+/);
+  const hasSplit = restParts.length > 0;
+  const brandLine = hasSplit ? brandPart : "Airsoft Americana";
+  const titleLine = hasSplit ? restParts.join(" — ") : fullHeading;
+
+  if (count === 0) return null;
 
   return (
     <section
-      className="hero-carousel"
+      ref={sectionRef}
+      className={`hero-carousel${slides[index]?.mobileImage ? " hero-carousel--art-only" : ""}`}
+      style={sectionStyle}
       aria-roledescription="carrossel"
       aria-label="Banner em destaque"
       onTouchStart={(e) => {
@@ -88,57 +140,82 @@ export function HeroCarousel({ slides, heading }: { slides: HeroSlide[]; heading
         if (Math.abs(dx) > 40) go(index + (dx < 0 ? 1 : -1));
       }}
     >
-      <h1 className="sr-only">{heading || slides[0]?.alt || "Destaques da loja"}</h1>
-      <div
-        className="hero-carousel__viewport"
-        style={viewportRatio ? { aspectRatio: String(viewportRatio) } : undefined}
-      >
+      <div className="hero-carousel__head">
+        <h1 className="hero-carousel__title">
+          <span className="hero-carousel__title-kicker">{brandLine}</span>
+          <span className="hero-carousel__title-main">{titleLine}</span>
+        </h1>
+        <Link
+          href={slides[index]?.href || "/catalogo"}
+          className="btn-primary hero-carousel__cta"
+          tabIndex={0}
+        >
+          {slides[index]?.ctaLabel || "Ver catálogo"}
+        </Link>
+      </div>
+      <div className="hero-carousel__viewport" data-fit={stage.cover ? "cover" : "exact"}>
         <div className="hero-carousel__track" style={{ transform: `translateX(-${index * 100}%)` }}>
-        {slides.map((slide, i) => {
-          const active = i === index;
-          // <picture>: celular usa a arte própria (4:5) quando cadastrada;
-          // sem ela, cai para a imagem principal (recorte por object-fit).
-          const img = (
-            <picture className="hero-carousel__picture">
-              {slide.mobileImage ? <source media="(max-width: 767px)" srcSet={slide.mobileImage} /> : null}
-              <img
-                src={slide.image}
-                alt={active ? slide.alt : ""}
-                className="hero-carousel__img"
-                loading="eager"
-                fetchPriority={i === 0 ? "high" : undefined}
-                decoding="async"
-                ref={(el) => {
-                  // Imagem vinda do cache pode não disparar onLoad depois da
-                  // hidratação: mede no commit se ela já está completa.
-                  if (el?.complete) measure(slide.id, el);
-                }}
-                onLoad={(e) => measure(slide.id, e.currentTarget)}
-              />
-            </picture>
-          );
-          return (
-            <div
-              key={slide.id}
-              data-slide-id={slide.id}
-              className={`hero-carousel__slide${active ? " is-active" : ""}`}
-              aria-hidden={!active}
-            >
+          {slides.map((slide, i) => {
+            const active = i === index;
+            const slideRatio = ratios[slide.id];
+            const closed = slideRatio
+              ? Math.min(MAX_RATIO, Math.max(MIN_RATIO, slideRatio))
+              : undefined;
+            // <picture>: celular usa a arte própria (4:5) quando cadastrada;
+            // sem ela, cai para a imagem principal (que aparece inteira).
+            const img = (
+              <picture className="hero-carousel__picture">
+                {slide.mobileImage ? <source media="(max-width: 767px)" srcSet={slide.mobileImage} /> : null}
+                <img
+                  src={slide.image}
+                  alt={active ? slide.alt : ""}
+                  className="hero-carousel__img"
+                  loading="eager"
+                  fetchPriority={i === 0 ? "high" : undefined}
+                  decoding="async"
+                  ref={(el) => {
+                    // Imagem vinda do cache pode não disparar onLoad depois da
+                    // hidratação: mede no commit se ela já está completa.
+                    if (el?.complete) measure(slide.id, el);
+                  }}
+                  onLoad={(e) => measure(slide.id, e.currentTarget)}
+                />
+              </picture>
+            );
+            const art = (
               <span
                 className="hero-carousel__bg"
                 aria-hidden="true"
                 style={{ backgroundImage: `url("${slide.image.replace(/"/g, "")}")` }}
               />
-              {slide.href ? (
-                <Link href={slide.href} className="hero-carousel__link" tabIndex={active ? 0 : -1} aria-label={slide.alt}>
-                  {img}
-                </Link>
-              ) : (
-                img
-              )}
-            </div>
-          );
-        })}
+            );
+            const media = (
+              <div
+                className="hero-carousel__media"
+                data-mobile-art={slide.mobileImage ? "true" : undefined}
+                style={{ "--hero-slide-ratio": String(closed ?? DEFAULT_RATIO) } as CSSProperties}
+              >
+                {art}
+                {slide.href ? (
+                  <Link href={slide.href} className="hero-carousel__link" tabIndex={active ? 0 : -1} aria-label={slide.alt}>
+                    {img}
+                  </Link>
+                ) : (
+                  img
+                )}
+              </div>
+            );
+            return (
+              <div
+                key={slide.id}
+                data-slide-id={slide.id}
+                className={`hero-carousel__slide${active ? " is-active" : ""}`}
+                aria-hidden={!active}
+              >
+                {media}
+              </div>
+            );
+          })}
         </div>
       </div>
 

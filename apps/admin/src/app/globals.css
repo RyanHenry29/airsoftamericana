@@ -162,6 +162,11 @@ body {
    para o tamanho do conteúdo e o formulário ficava com colunas tortas. */
 .admin-form .input,
 .admin-form .select { width: 100%; }
+/* Formulários montados com .field (produto, cupom, categoria) também ocupam
+   a célula inteira; sem isso o input encolhe para ~200px e a coluna fica torta. */
+.field > .input,
+.field > .select,
+.field > textarea { width: 100%; }
 
 .table-responsive { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; }

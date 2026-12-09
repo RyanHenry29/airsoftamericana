@@ -33,9 +33,15 @@ const CSV_REL = "docs/migration/catalogo-import-2a-passagem.csv";
 const CSV_SHA256 = "57dc8d2adf676d3aa48de8776be2abb002ba04086269d55927348386aa4787d4";
 const IMPORTADOR_REL = "apps/api/src/services/catalog-import.ts";
 const IMPORTADOR_SHA256_ESPERADO = "09f3e1a228b3ba8bc14653ff6b4c9e27a071ec14711a19680b050fd30da7cbb6";
-const BACKUP_MANIFESTO = "C:/Users/Henryxin7/AppData/Local/Temp/opencode/aaenv/backups/apply2a-20261209-145106/manifesto-backup.json";
-const BACKUP_DUMP = "C:/Users/Henryxin7/AppData/Local/Temp/opencode/aaenv/backups/apply2a-20261209-145106/catalogo-4tablas.dump";
-const BACKUP_DUMP_SHA256 = "04a4c4fa9c4ab600f617a043d66b068cc71efa10341b0dd9d0a47de6d5f729e2";
+// O backup pinado: o gate exige que o dump e o manifesto existam, que o sha256
+// do dump bata com o do manifesto e que o restore test do manifesto seja
+// "RESTAURAVAL E IDENTICO". Trocar de backup = trocar BACKUP_DIR e BACKUP_DUMP_SHA256.
+const AAENV = process.env.AAENV ?? "C:/Users/Henryxin7/AppData/Local/Temp/opencode/aaenv";
+const BACKUP_ID = process.env.BACKUP_ID ?? "apply2a-20261209-195447";
+const BACKUP_DIR = join(AAENV, "backups", BACKUP_ID);
+const BACKUP_MANIFESTO = join(BACKUP_DIR, "manifesto-backup.json");
+const BACKUP_DUMP = join(BACKUP_DIR, "catalogo-4tablas.dump");
+const BACKUP_DUMP_SHA256 = "594f1f6d6a7dd68fcaf60e01d2f39d437d641da0dde800aca73fb2ec534aaa86";
 const TABELAS = ["products", "product_variants", "inventory", "product_images"];
 const ALVO = {
   produtos: 310, variantes: 566, imagens: 631, promocoes: 67, publicados: 310, idade18: 154,
@@ -45,7 +51,7 @@ const DIFF_CATEGORIA_ESPERADO = 309;
 const DIFF_MARCA_ESPERADO = 152;
 const TOTAL_NORMALIZACOES_ESPERADO = 353;
 
-const REPO = resolve(process.cwd());
+const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
 const arg = (nome: string) => args.find((a) => a.startsWith(`--${nome}=`))?.split("=").slice(1).join("=") ?? args.find((a) => a === `--${nome}`) ? args[args.indexOf(`--${nome}`) + 1] : undefined;
 const aplicar = args.includes("--apply");

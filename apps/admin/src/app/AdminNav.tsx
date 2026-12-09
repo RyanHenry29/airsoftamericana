@@ -88,8 +88,8 @@ const GROUPS: NavGroup[] = [
   {
     label: "Financeiro",
     items: [
-      { href: "/gateways", label: "Pagamentos recebidos", icon: CreditCard },
-      { href: "/chargebacks", label: "Problemas com pagamento", icon: TriangleAlert },
+      { href: "/gateways", label: "Recebimentos", icon: CreditCard },
+      { href: "/chargebacks", label: "Contestações", icon: TriangleAlert },
     ],
   },
   {

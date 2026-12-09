@@ -4,26 +4,42 @@
  */
 
 /* ————— Hero: carrossel de banners em tela cheia —————
-   A arte do banner já carrega texto, campanha e CTA nela mesma. O palco
-   segue o formato real da imagem ativa (aspect-ratio inline medido no
-   carregamento, com clamp no componente); fora da faixa, a arte entra
-   inteira (contain) sobre o fundo borrado dela mesma — sem corte. */
+   Desktop: o palco recebe altura = largura / proporção da arte ativa
+   (calculada no componente, em --hero-stage-h). A arte preenche o palco de
+   ponta a ponta — sem faixa lateral, sem corte. Quando a janela é baixa
+   demais para a proporção, o palco fecha no teto e a arte entra em cover.
+   Celular: composição própria — arte inteira sobre o desfoque dela mesma,
+   título legível e CTA embaixo. Com arte 4:5 cadastrada, ela domina o palco. */
 .hero-carousel {
   position: relative;
-  background: var(--base);
+  background: #000;
   border-bottom: 1px solid var(--line);
   overflow: hidden;
+}
+/* Cabeçalho do hero: no desktop fica só para leitor de tela (a arte já
+   carrega o texto). No celular ele aparece abaixo da arte. */
+.hero-carousel__head {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
 }
 .hero-carousel__viewport {
   position: relative;
   width: 100%;
-  aspect-ratio: 21 / 9;
-  /* 740px ou 80% da altura da janela, o que for menor: em telas largas a
-     arte panorâmica chega perto da largura toda sem empurrar a vitrine
-     para fora da primeira dobra. */
-  max-height: min(740px, 80vh);
+  /* Altura exata vinda do componente (= largura / proporção da arte ativa).
+     Sem teto: a arte preenche o palco em qualquer resolução, sem barras.
+     O aspect-ratio cobre só o primeiro quadro, antes da medição. */
+  height: var(--hero-stage-h, auto);
+  aspect-ratio: 2.625 / 1;
   min-height: 220px;
   overflow: hidden;
+  background: #000;
 }
 .hero-carousel__track {
   display: flex;
@@ -32,10 +48,13 @@
 }
 .hero-carousel__slide {
   position: relative;
+  display: flex;
+  flex-direction: column;
   flex: 0 0 100%;
   height: 100%;
   overflow: hidden;
 }
+.hero-carousel__media { position: absolute; inset: 0; }
 .hero-carousel__link { display: block; position: absolute; inset: 0; }
 .hero-carousel__bg {
   position: absolute;
@@ -52,11 +71,101 @@
   object-fit: contain;
   object-position: center;
 }
+.chips .chip strong { color: var(--foreground); }
+.hero-carousel__viewport[data-fit="cover"] .hero-carousel__img { object-fit: cover; }
+/* CTA do cabeçalho existe só no celular; no desktop ele nem entra na
+   navegação por teclado. */
+.hero-carousel__head .hero-carousel__cta { display: none; }
 @media (max-width: 767px) {
-  /* A altura segue a proporção medida da arte ativa (inclusive a versão 4:5
-     de celular, quando cadastrada). O piso evita palco raso demais quando a
-     arte é panorâmica; sem piso alto, sobra faixa escura em cima e embaixo. */
-  .hero-carousel__viewport { min-height: 200px; max-height: 600px; }
+  .hero-carousel {
+    display: flex;
+    flex-direction: column;
+    background: var(--base);
+  }
+  .hero-carousel__viewport {
+    order: 1;
+    height: auto;
+    aspect-ratio: auto;
+    max-height: none;
+    min-height: 0;
+  }
+  .hero-carousel__track { height: auto; align-items: stretch; }
+  .hero-carousel__slide { height: auto; }
+  /* Palco da arte panorâmica: mais alto que a faixa natural para o hero
+     dominar a primeira dobra. A arte entra inteira e dissolve no desfoque
+     dela mesma em cima e embaixo — sem borda dura, sem corte. */
+  .hero-carousel__media {
+    position: relative;
+    flex: 0 0 auto;
+    height: clamp(248px, 36svh, 340px);
+    overflow: hidden;
+    background: #000;
+  }
+  .hero-carousel__media:not([data-mobile-art]) .hero-carousel__bg {
+    filter: blur(30px) brightness(0.7) saturate(1.1);
+    transform: scale(1.3);
+  }
+  /* A <picture> tem exatamente a faixa da arte: a máscara dissolve as bordas
+     superior e inferior no desfoque, sem degrau visível. */
+  .hero-carousel__media:not([data-mobile-art]) .hero-carousel__picture {
+    inset: 50% 0 auto;
+    height: auto;
+    transform: translateY(-50%);
+    aspect-ratio: var(--hero-slide-ratio, 2.625);
+  }
+  .hero-carousel__media:not([data-mobile-art]) .hero-carousel__img {
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 20%, #000 80%, transparent 100%);
+    mask-image: linear-gradient(to bottom, transparent 0, #000 20%, #000 80%, transparent 100%);
+  }
+  /* Arte 4:5 de celular: preenche o palco por inteiro, como no site de
+     referência. O texto já está na arte, então o cabeçalho fica só para
+     leitor de tela. */
+  .hero-carousel__media[data-mobile-art] {
+    height: auto;
+    aspect-ratio: var(--hero-slide-ratio, 0.8);
+  }
+  .hero-carousel__media[data-mobile-art] .hero-carousel__img { object-fit: cover; }
+  .hero-carousel__media[data-mobile-art] .hero-carousel__bg { display: none; }
+  .hero-carousel__head {
+    order: 2;
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    padding: 1.1rem 1rem 1.25rem;
+    overflow: visible;
+    clip: auto;
+    white-space: normal;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    background: var(--base);
+  }
+  .hero-carousel__title { display: flex; flex-direction: column; gap: 0.35rem; margin: 0; }
+  .hero-carousel__title-kicker {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    color: var(--primary);
+  }
+  .hero-carousel__title-main {
+    font-family: var(--font-display);
+    font-size: clamp(1.5rem, 7.2vw, 1.95rem);
+    font-weight: 800;
+    line-height: 0.95;
+    text-transform: uppercase;
+    color: #f4f5f2;
+  }
+  .hero-carousel__head .hero-carousel__cta {
+    display: inline-flex;
+    width: 100%;
+    min-height: 52px;
+    margin-top: 0.75rem;
+  }
+  /* Arte 4:5 já traz o texto: nada de repetir título e CTA embaixo. */
+  .hero-carousel--art-only .hero-carousel__head { display: none; }
 }
 /* Sem setas nem indicadores: a troca é automática e contínua (arrasto no toque). */
 @media (prefers-reduced-motion: reduce) {

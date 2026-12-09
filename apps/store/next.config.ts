@@ -18,7 +18,10 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   images: {
-    qualities: [75, 90],
+    // Next 16 exige allowlist: quality fora da lista é coagido para o valor
+    // mais próximo e vira 400 em requisição direta a /_next/image.
+    // 75 = cards/miniaturas · 82 = card da vitrine · 85 = galeria do PDP · 90 = hero.
+    qualities: [75, 82, 85, 90],
     remotePatterns: [
       { protocol: "https", hostname: "**" },
       { protocol: "http", hostname: "localhost" },

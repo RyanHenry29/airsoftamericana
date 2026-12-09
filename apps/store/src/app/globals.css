@@ -66,6 +66,23 @@
     linear-gradient(90deg, color-mix(in srgb, var(--foreground) 4%, transparent) 1px, transparent 1px);
   background-size: 40px 40px;
 }
+.wa-float {
+  position: fixed;
+  right: max(1rem, env(safe-area-inset-right));
+  bottom: calc(6rem + env(safe-area-inset-bottom, 0px));
+  z-index: 40;
+  width: 52px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: #25d366;
+  color: #ffffff;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
+  transition: transform 0.2s ease, background 0.2s ease;
+}
+.wa-float:hover { background: #1eb856; transform: translateY(-2px); }
+.aa-cookie-dismissed .wa-float { bottom: max(1rem, env(safe-area-inset-bottom, 0px)); }
 :root[data-theme="light"] {
   --base: #ffffff;
   --secondary: #edf0e9;

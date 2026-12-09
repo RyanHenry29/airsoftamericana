@@ -67,6 +67,8 @@ type Params = {
   maxPrice?: string;
   disponivel?: string;
   condicao?: string;
+  specKey?: string;
+  specValue?: string;
 };
 
 export default async function CatalogPage({
@@ -89,6 +91,8 @@ export default async function CatalogPage({
   // cara parece loja quebrada.
   const disponivel = params?.disponivel ?? "";
   const condicao = params?.condicao ?? "";
+  const specKey = params?.specKey ?? "";
+  const specValue = params?.specValue ?? "";
 
   const query = new URLSearchParams({ limit: "24", page: String(page), sort });
   if (categoria) query.set("categoria", categoria);
@@ -98,6 +102,10 @@ export default async function CatalogPage({
   if (maxPrice) query.set("maxPrice", maxPrice);
   if (disponivel) query.set("disponivel", disponivel);
   if (condicao) query.set("condicao", condicao);
+  if (specKey && specValue) {
+    query.set("specKey", specKey);
+    query.set("specValue", specValue);
+  }
 
   const [home, data] = await Promise.all([
     storeGet<StoreHome>(`${API_URL}/api/store/home`, {
@@ -149,6 +157,8 @@ export default async function CatalogPage({
     const mx = patch.maxPrice !== undefined ? patch.maxPrice : maxPrice;
     const av = patch.disponivel !== undefined ? patch.disponivel : disponivel;
     const cd = patch.condicao !== undefined ? patch.condicao : condicao;
+    const sk = patch.specKey !== undefined ? patch.specKey : specKey;
+    const sv = patch.specValue !== undefined ? patch.specValue : specValue;
     const term = patch.q !== undefined ? patch.q : q;
     if (cat) next.set("categoria", cat);
     if (br) next.set("brand", br);
@@ -156,6 +166,10 @@ export default async function CatalogPage({
     if (mx) next.set("maxPrice", mx);
     if (av) next.set("disponivel", av);
     if (cd) next.set("condicao", cd);
+    if (sk && sv) {
+      next.set("specKey", sk);
+      next.set("specValue", sv);
+    }
     if (term) next.set("q", term);
     next.set("sort", so);
     next.set("page", pg);
@@ -163,7 +177,7 @@ export default async function CatalogPage({
   };
 
   const hasFilter = Boolean(
-    categoria || brand || q || minPrice || maxPrice || (disponivel && disponivel !== "1") || condicao,
+    categoria || brand || q || minPrice || maxPrice || (disponivel && disponivel !== "1") || condicao || specKey,
   );
 
   return (
@@ -334,6 +348,35 @@ export default async function CatalogPage({
               </li>
             </ul>
           </section>
+
+          {(facets.specs ?? []).map((spec) => (
+            <section key={spec.key} className="filters__group">
+              <h2 className="filters__title">{spec.label}</h2>
+              <ul className="filters__list">
+                <li>
+                  <Link
+                    prefetch={false}
+                    href={buildHref({ specKey: "", specValue: "", page: "1" })}
+                    className={`filters__item ${specKey !== spec.key ? "is-active" : ""}`}
+                  >
+                    Todas
+                  </Link>
+                </li>
+                {spec.values.map((v) => (
+                  <li key={v.value}>
+                    <Link
+                      prefetch={false}
+                      href={buildHref({ specKey: spec.key, specValue: v.value, page: "1" })}
+                      className={`filters__item ${specKey === spec.key && specValue === v.value ? "is-active" : ""}`}
+                    >
+                      {v.value}
+                      <span>{v.count}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
         </aside>
 
         <div className="catalog__main">
