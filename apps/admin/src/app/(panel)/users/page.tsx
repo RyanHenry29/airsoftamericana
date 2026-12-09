@@ -354,7 +354,7 @@ export default function UsersPage() {
       <div className="admin-section-head">
         <div>
           <span className="admin-section-head__kicker">Acessos</span>
-          <h1 className="admin-section-head__title">Operadores e acessos</h1>
+          <h1 className="admin-section-head__title">Usuários e permissões</h1>
           <p className="admin-section-head__subtitle">Papéis, MFA, passkeys, convites e sessões</p>
         </div>
       </div>
@@ -405,6 +405,7 @@ export default function UsersPage() {
                   <th>Nome</th>
                   <th>E-mail</th>
                   <th>Papel</th>
+                  <th>Status</th>
                   <th>MFA</th>
                   <th>Último acesso</th>
                 </tr>
@@ -437,10 +438,19 @@ export default function UsersPage() {
                           ))}
                         </select>
                       ) : (
-                        <span className="font-mono text-sm text-[#666]">
-                          {u.role}{u.id === actorId ? " · bloqueado" : ""}
+                        <span
+                          className="font-mono text-sm text-[#666]"
+                          title={u.id === actorId ? "Você não pode alterar o próprio papel" : undefined}
+                        >
+                          {u.role}
+                          {u.id === actorId ? <span className="text-[0.75rem] uppercase tracking-widest"> · não alterável</span> : null}
                         </span>
                       )}
+                    </td>
+                    <td>
+                      <span className={`admin-badge ${u.active ? "admin-badge--ok" : "admin-badge--err"}`}>
+                        {u.active ? "Ativo" : "Inativo"}
+                      </span>
                     </td>
                     <td>
                       <span className={`admin-badge ${u.mfaEnabled ? "admin-badge--ok" : "admin-badge--err"}`}>

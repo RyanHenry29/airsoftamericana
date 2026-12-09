@@ -1,6 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { adminJson, messageOf } from "../../../lib/api";
 import { useGateRedirect } from "../../../lib/useGate";
 
@@ -28,10 +30,45 @@ type Movement = {
   createdAt?: string;
 };
 
-export default function InventoryPage() {
-  const [items, setItems] = useState<InventoryItem[]>([]);
-  const [movements, setMovements] = useState<Movement[]>([]);
-  const [loading, setLoading] = useState(true);
+type InventorySummary = {
+  items: number;
+  onHand: number;
+  reserved: number;
+  available: number;
+  lowStock: number;
+  outOfStock: number;
+};
+
+/**
+ * Cada seção tem o próprio estado. A tela nunca fica inteira refém da
+ * consulta mais lenta: saldo, movimentos e resumo carregam/há erro/vazio
+ * de forma independente — lista vazia é estado válido, não loading infinito.
+ */
+type Section<T> =
+  | { kind: "loading" }
+  | { kind: "ready"; items: T[] }
+  | { kind: "error"; message: string };
+
+function SectionError({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <div className="admin-notice admin-notice--err" role="alert">
+      <span>{message}</span>{" "}
+      <button type="button" onClick={onRetry} className="underline font-bold">
+        Tentar de novo
+      </button>
+    </div>
+  );
+}
+
+function InventoryInner() {
+  const searchParams = useSearchParams();
+  const filterParam = searchParams.get("filter");
+  const lowStockOnly = filterParam === "low-stock";
+  const outOfStockOnly = filterParam === "out-of-stock";
+  const filteredOnly = lowStockOnly || outOfStockOnly;
+  const [itemsState, setItemsState] = useState<Section<InventoryItem>>({ kind: "loading" });
+  const [movementsState, setMovementsState] = useState<Section<Movement>>({ kind: "loading" });
+  const [summary, setSummary] = useState<InventorySummary | null>(null);
   const [failure, setFailure] = useState<unknown>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -39,26 +76,50 @@ export default function InventoryPage() {
   const [form, setForm] = useState({ variantId: "", type: "ajuste", quantity: 1, reason: "" });
   useGateRedirect(failure);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError("");
+  const loadItems = useCallback(async () => {
+    setItemsState({ kind: "loading" });
     try {
-      const [inv, mov] = await Promise.all([
-        adminJson<{ items?: InventoryItem[] }>("/api/admin/inventory"),
-        adminJson<{ items?: Movement[] }>("/api/admin/inventory/movements?limit=50"),
-      ]);
-      setItems(inv.items ?? []);
-      setMovements(mov.items ?? []);
+      const path = lowStockOnly
+        ? "/api/admin/inventory?filter=low-stock"
+        : outOfStockOnly
+          ? "/api/admin/inventory?filter=out-of-stock"
+          : "/api/admin/inventory";
+      const inv = await adminJson<{ items?: InventoryItem[] }>(path);
+      setItemsState({ kind: "ready", items: Array.isArray(inv.items) ? inv.items : [] });
       setFailure(null);
     } catch (e) {
       setFailure(e);
-      setError(messageOf(e, "Falha ao carregar estoque."));
-    } finally {
-      setLoading(false);
+      setItemsState({ kind: "error", message: messageOf(e, "Falha ao carregar o saldo de estoque.") });
+    }
+  }, [lowStockOnly, outOfStockOnly]);
+
+  const loadMovements = useCallback(async () => {
+    setMovementsState({ kind: "loading" });
+    try {
+      const mov = await adminJson<{ items?: Movement[] }>("/api/admin/inventory/movements?limit=50");
+      setMovementsState({ kind: "ready", items: Array.isArray(mov.items) ? mov.items : [] });
+      setFailure(null);
+    } catch (e) {
+      setFailure(e);
+      setMovementsState({ kind: "error", message: messageOf(e, "Falha ao carregar as movimentações.") });
     }
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  const loadSummary = useCallback(async () => {
+    try {
+      setSummary(await adminJson<InventorySummary>("/api/admin/inventory/summary"));
+    } catch {
+      setSummary(null); // resumo é derivado dos itens quando disponível
+    }
+  }, []);
+
+  const loadAll = useCallback(() => {
+    void loadItems();
+    void loadMovements();
+    void loadSummary();
+  }, [loadItems, loadMovements, loadSummary]);
+
+  useEffect(() => { loadAll(); }, [loadAll]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -78,22 +139,27 @@ export default function InventoryPage() {
       });
       setNotice("Movimento de estoque registrado.");
       setForm((f) => ({ ...f, quantity: 1, reason: "" }));
-      load();
+      loadAll();
     } catch (e) {
       setFailure(e);
       setError(messageOf(e, "Falha ao registrar movimento."));
     } finally { setBusy(false); }
   }
 
-  const low = items.filter((i) => i.available <= (i.minQuantity ?? 0));
-
-  if (loading) {
-    return (
-      <main className="px-6 pb-24">
-        <p className="font-mono text-xs text-[#666]" role="status">Carregando estoque…</p>
-      </main>
-    );
-  }
+  const items = itemsState.kind === "ready" ? itemsState.items : [];
+  const movements = movementsState.kind === "ready" ? movementsState.items : [];
+  // Estoque baixo = ainda tem unidade, mas no limite. Zerado é esgotado —
+  // regra separada, senão todo SKU sem estoque (mínimo 0) vira falso alerta.
+  const low = items.filter((i) => i.available > 0 && i.available <= (i.minQuantity ?? 0));
+  const out = items.filter((i) => i.available <= 0);
+  const derivedSummary: InventorySummary = summary ?? {
+    items: items.length,
+    onHand: items.reduce((a, i) => a + i.physical, 0),
+    reserved: items.reduce((a, i) => a + i.reserved, 0),
+    available: items.reduce((a, i) => a + i.available, 0),
+    lowStock: low.length,
+    outOfStock: out.length,
+  };
 
   return (
     <main className="px-6 pb-24">
@@ -105,6 +171,12 @@ export default function InventoryPage() {
         </div>
       </div>
 
+      {filteredOnly ? (
+        <p className="admin-notice" role="status">
+          Mostrando apenas {lowStockOnly ? "itens em alerta de reposição" : "itens esgotados"}.{" "}
+          <Link href="/inventory" className="underline font-bold">Limpar filtro</Link>
+        </p>
+      ) : null}
       {error ? (
         <p className="admin-notice admin-notice--err" role="alert">{error}</p>
       ) : null}
@@ -112,11 +184,33 @@ export default function InventoryPage() {
         <p className="admin-notice admin-notice--ok">{notice}</p>
       ) : null}
 
-      {low.length > 0 ? (
-        <div className="admin-notice admin-notice--err" role="alert">
-          {low.length} item(ns) no mínimo ou abaixo
+      <div className="admin-grid" aria-label="Resumo do estoque">
+        <div className="admin-card">
+          <span className="admin-card__kicker">Disponível</span>
+          <div className="admin-card__value">{derivedSummary.available}</div>
+          <span className="admin-card__sub">unidades vendáveis</span>
         </div>
-      ) : null}
+        <div className="admin-card">
+          <span className="admin-card__kicker">Reservado</span>
+          <div className="admin-card__value">{derivedSummary.reserved}</div>
+          <span className="admin-card__sub">em pedidos abertos</span>
+        </div>
+        <div className="admin-card">
+          <span className="admin-card__kicker">Físico</span>
+          <div className="admin-card__value">{derivedSummary.onHand}</div>
+          <span className="admin-card__sub">no estoque</span>
+        </div>
+        <div className="admin-card">
+          <span className="admin-card__kicker">Em alerta</span>
+          <div className="admin-card__value">{derivedSummary.lowStock}</div>
+          <span className="admin-card__sub">no mínimo ou abaixo</span>
+        </div>
+        <div className="admin-card">
+          <span className="admin-card__kicker">Esgotados</span>
+          <div className="admin-card__value">{derivedSummary.outOfStock}</div>
+          <span className="admin-card__sub">sem unidade vendável</span>
+        </div>
+      </div>
 
       <form onSubmit={submit} className="admin-form grid grid-cols-1 md:grid-cols-4 gap-4 items-end mb-12">
         <div className="field md:col-span-2">
@@ -146,15 +240,25 @@ export default function InventoryPage() {
           <input id="inv-reason" className="input w-full" required minLength={3} value={form.reason} onChange={e => setForm({ ...form, reason: e.target.value })} placeholder="Ex.: inventário físico, devolução, avaria" />
         </div>
         <div className="field">
-          <button type="submit" className="btn-primary px-6 py-2 w-full" disabled={busy}>{busy ? "Registrando…" : "Registrar movimento"}</button>
+          <button type="submit" className="btn-primary px-6 py-2 w-full" disabled={busy || itemsState.kind !== "ready"}>{busy ? "Registrando…" : "Registrar movimento"}</button>
         </div>
       </form>
 
-      <section className="mb-12">
+      <section className="mb-12" aria-label="Saldo por variante">
         <h2 className="admin-section-head__kicker" style={{ marginBottom: "0.5rem", display: "block" }}>Saldo por variante</h2>
-        {items.length === 0 ? (
+        {itemsState.kind === "loading" ? (
+          <p className="font-mono text-xs text-[#666]" role="status">Carregando saldo…</p>
+        ) : itemsState.kind === "error" ? (
+          <SectionError message={itemsState.message} onRetry={() => void loadItems()} />
+        ) : items.length === 0 ? (
           <div className="admin-empty">
-            <p className="text-[#666] font-mono text-xs">Nenhum item de estoque.</p>
+            <p className="text-[#666] font-mono text-xs">
+              {lowStockOnly
+                ? "Nenhum item em alerta de reposição."
+                : outOfStockOnly
+                  ? "Nenhum item esgotado."
+                  : "Nenhum item de estoque."}
+            </p>
           </div>
         ) : (
           <div className="admin-table-wrap">
@@ -171,14 +275,15 @@ export default function InventoryPage() {
               </thead>
               <tbody>
                 {items.map((i) => {
-                  const isLow = i.available <= (i.minQuantity ?? 0);
+                  const isLow = i.available > 0 && i.available <= (i.minQuantity ?? 0);
+                  const isOut = i.available <= 0;
                   return (
                     <tr key={i.variantId} className="border-b border-[#111]">
                       <td className="p-3 font-mono text-xs text-white">{i.sku}</td>
                       <td className="p-3 font-mono text-xs text-[#666]">{i.name}</td>
                       <td className="p-3 font-mono text-sm text-white">{i.physical}</td>
                       <td className="p-3 font-mono text-sm text-[#666]">{i.reserved}</td>
-                      <td className={`p-3 font-mono text-sm font-bold ${isLow ? "text-[#dc2626]" : "text-[#8bcf16]"}`}>{i.available}</td>
+                      <td className={`p-3 font-mono text-sm font-bold ${isOut ? "text-[#dc2626]" : isLow ? "text-[#fbbf24]" : "text-[#8bcf16]"}`}>{i.available}</td>
                       <td className="p-3 font-mono text-xs text-[#666]">{i.minQuantity ?? 0}</td>
                     </tr>
                   );
@@ -189,11 +294,15 @@ export default function InventoryPage() {
         )}
       </section>
 
-      <section>
+      <section aria-label="Movimentos recentes">
         <h2 className="admin-section-head__kicker" style={{ marginBottom: "0.5rem", display: "block" }}>Movimentos recentes</h2>
-        {movements.length === 0 ? (
+        {movementsState.kind === "loading" ? (
+          <p className="font-mono text-xs text-[#666]" role="status">Carregando movimentações…</p>
+        ) : movementsState.kind === "error" ? (
+          <SectionError message={movementsState.message} onRetry={() => void loadMovements()} />
+        ) : movements.length === 0 ? (
           <div className="admin-empty">
-            <p className="text-[#666] font-mono text-xs">Nenhum movimento registrado.</p>
+            <p className="text-[#666] font-mono text-xs">Nenhuma movimentação registrada</p>
           </div>
         ) : (
           <div className="admin-table-wrap">
@@ -223,5 +332,19 @@ export default function InventoryPage() {
         )}
       </section>
     </main>
+  );
+}
+
+export default function InventoryPage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="px-6 pb-24">
+          <p className="font-mono text-xs text-[#666]" role="status">Carregando estoque…</p>
+        </main>
+      }
+    >
+      <InventoryInner />
+    </Suspense>
   );
 }
