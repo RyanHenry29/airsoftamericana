@@ -191,7 +191,7 @@ function LoginForm({ onLogin }: { onLogin: NonNullable<Props["onLogin"]> }) {
         <label className="flex cursor-pointer items-center gap-2 text-foreground/75">
           <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} className="h-4 w-4 rounded-[var(--radius)] accent-primary" /> Manter conectado
         </label>
-        <Link href="/esqueci-a-senha" className={linkCls}>Esqueci a senha</Link>
+        <Link href="/esqueci-a-senha" className={`${linkCls} inline-flex min-h-11 items-center`}>Esqueci a senha</Link>
       </div>
       <Banner>{s.formError}</Banner>
       <SubmitButton status={s.status} label="Entrar" />
@@ -291,7 +291,7 @@ function GoogleIcon() {
 /* ───────── marca compacta no topo ───────── */
 function BrandCompact() {
   return (
-    <Link href="/" className="flex w-fit items-center gap-2.5" aria-label="Airsoft Americana - Início">
+    <Link href="/" className="flex min-h-11 w-fit items-center gap-2.5" aria-label="Airsoft Americana - Início">
       <Image src="/emblema.png" alt="" width={44} height={44} className="h-8 w-8 object-contain" />
       {/* sem classe `block`: a casa usa .block como seção (padding de seção colava aqui) */}
       <span className="flex flex-col leading-tight">
@@ -374,7 +374,7 @@ export function AuthScreen({ initialMode = "login", onLogin, onRegister, onGoogl
           {/* Brand compacta + voltar pra loja */}
           <div className="mb-8 flex items-center justify-between">
             <BrandCompact />
-            <Link href="/" className="flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground">
+            <Link href="/" className="inline-flex min-h-11 items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground">
               <ArrowLeft size={15} /> Voltar para a loja
             </Link>
           </div>

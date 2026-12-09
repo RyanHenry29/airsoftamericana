@@ -229,3 +229,50 @@
   letter-spacing: 0.14em;
   color: var(--dim);
 }
+
+/* Filtros no celular: recolhidos atrás do botão (produtos primeiro);
+   no desktop o botão some e os grupos ficam sempre visíveis. */
+.catalog-filters__groups { display: contents; }
+.filters__toggle { display: none; }
+@media (max-width: 900px) {
+  .catalog__side { position: static; display: block; }
+  .filters__toggle {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+    min-height: 48px;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.18em;
+    color: var(--foreground);
+    background: transparent;
+    border: 0;
+    cursor: pointer;
+    padding: 0.35rem 0;
+  }
+  .filters__toggle-count {
+    background: var(--primary);
+    color: var(--primary-foreground);
+    border-radius: 999px;
+    min-width: 22px;
+    height: 22px;
+    display: inline-grid;
+    place-items: center;
+    font-size: 0.7rem;
+    padding: 0 0.35rem;
+  }
+  .filters__toggle-chev { margin-left: auto; transition: transform 0.2s ease; }
+  .filters__toggle-chev.is-open { transform: rotate(180deg); }
+  .catalog-filters__groups { display: none; }
+  .catalog-filters__groups.is-open {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 1.1rem;
+    align-items: start;
+  }
+  .catalog-filters__groups .filters__head { grid-column: 1 / -1; }
+  .catalog-filters__groups .filters__list { max-height: 11.5rem; overflow-y: auto; }
+}

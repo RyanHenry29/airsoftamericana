@@ -546,6 +546,16 @@ export function CheckoutForm() {
           )}
         </div>
       </aside>
+
+      <div className="checkout-stickybar">
+        <span className="checkout-stickybar__label">
+          Total estimado
+          <strong>{subtotalCents > 0 ? formatBRL(totalEst) : "—"}</strong>
+        </span>
+        <button type="submit" className="btn-primary checkout-stickybar__btn" disabled={busy}>
+          {busy ? "Finalizando…" : "Finalizar compra"}
+        </button>
+      </div>
     </form>
   );
 }

@@ -232,3 +232,85 @@ h1, h2, h3, h4, p, a, li, span {
 @media (min-width: 1920px) {
   :root { --container-max: 1680px; }
 }
+
+/* ---------- 9. MOBILE POLISH (setor celular) ------------------------------ */
+/* Barras fixas de compra só existem no celular; no desktop ficam ocultas. */
+.checkout-stickybar,
+.buy-stickybar { display: none; }
+
+@media (max-width: 900px) {
+  /* Header em duas linhas limpas: marca + ações/burger na primeira (busca
+     desce inteira); sem linha órfã do hambúrguer. */
+  .header-main .brand { order: 1; }
+  .header-main .header-actions { order: 2; margin-left: auto; display: flex; }
+  .header-main .header-burger {
+    order: 3;
+    margin-left: 0.5rem;
+    display: inline-grid;
+    place-items: center;
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .header-main .header-search { order: 4; flex: 1 1 100%; }
+
+  /* Alvos de toque mínimos nos links de navegação mais apertados. */
+  .header-action { min-width: 44px; min-height: 44px; justify-content: center; }
+  .filters__item { min-height: 44px; }
+  .filters__clear { display: inline-flex; align-items: center; min-height: 44px; }
+  .crumbs a { display: inline-flex; align-items: center; min-height: 44px; }
+  .sec-link { display: inline-flex; align-items: center; min-height: 44px; }
+  .footer__link { display: flex; align-items: center; min-height: 44px; }
+  .cookie-consent__btn { min-height: 48px; }
+
+  /* Total + ação sempre visíveis no checkout e na PDP (polegar, sem rolar). */
+  .checkout-stickybar,
+  .buy-stickybar {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    justify-content: space-between;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 60;
+    background: var(--card);
+    border-top: 1px solid var(--border);
+    padding: 0.65rem 1rem calc(0.65rem + env(safe-area-inset-bottom, 0px));
+  }
+  .checkout-stickybar__label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--muted-foreground);
+  }
+  .checkout-stickybar__label strong {
+    font-family: var(--font-display);
+    font-size: 1.25rem;
+    letter-spacing: 0;
+    color: var(--foreground);
+  }
+  .checkout-stickybar__btn,
+  .buy-stickybar__btn { flex: 1; max-width: 240px; min-height: 48px; justify-content: center; }
+  .buy-stickybar__price { display: flex; flex-direction: column; line-height: 1.15; }
+  .buy-stickybar__price strong { font-family: var(--font-display); font-size: 1.3rem; color: var(--foreground); }
+  .buy-stickybar__price em {
+    font-style: normal;
+    font-size: 0.78rem;
+    font-family: var(--font-mono);
+    color: var(--primary);
+  }
+  .pdp { padding-bottom: 6rem; }
+
+  /* Header mobile em uma linha só: marca compacta + ações + hambúrguer. */
+  .header-main { gap: 0.4rem; padding-inline: 1rem; }
+  .header-actions { gap: 0.5rem; }
+  .brand { gap: 0.5rem; }
+  .brand__logo { width: 40px; height: 40px; }
+  .brand__name { font-size: 0.92rem; }
+  .pdp__brand { display: inline-flex; align-items: center; min-height: 44px; }
+}

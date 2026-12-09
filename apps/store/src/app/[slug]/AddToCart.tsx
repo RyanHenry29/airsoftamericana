@@ -309,6 +309,21 @@ export function AddToCart({ product, settings }: Props) {
           )}
         </form>
       )}
+
+      <div className="buy-stickybar">
+        <span className="buy-stickybar__price">
+          <strong>{formatBRL(unit)}</strong>
+          {unitPix > 0 && unitPix < unit ? <em>{formatBRL(unitPix)} no PIX</em> : null}
+        </span>
+        <button
+          type="button"
+          className="btn-primary buy-stickybar__btn"
+          disabled={Boolean(busy) || !canBuyNow}
+          onClick={() => void submit(true)}
+        >
+          {busy === "buy" ? "Adicionando…" : "Comprar agora"}
+        </button>
+      </div>
     </div>
   );
 }

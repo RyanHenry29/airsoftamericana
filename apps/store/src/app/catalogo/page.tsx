@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { ChevronRight, SlidersHorizontal } from "lucide-react";
 import { Header } from "../components/Header";
+import { CatalogFiltersToggle } from "./CatalogFiltersToggle";
 import { ProductCard } from "../components/ProductCard";
 import { SiteFooter } from "../components/SiteFooter";
 import {
@@ -179,6 +180,8 @@ export default async function CatalogPage({
   const hasFilter = Boolean(
     categoria || brand || q || minPrice || maxPrice || (disponivel && disponivel !== "1") || condicao || specKey,
   );
+  const activeCount =
+    [categoria, brand, minPrice, condicao, specKey].filter(Boolean).length + (disponivel === "0" ? 1 : 0);
 
   return (
     <main className="page-shell">
@@ -204,6 +207,7 @@ export default async function CatalogPage({
 
       <div className="catalog">
         <aside className="catalog__side">
+          <CatalogFiltersToggle activeCount={activeCount}>
           <div className="filters__head">
             <SlidersHorizontal size={16} />
             <span>Filtros</span>
@@ -377,6 +381,7 @@ export default async function CatalogPage({
               </ul>
             </section>
           ))}
+          </CatalogFiltersToggle>
         </aside>
 
         <div className="catalog__main">
