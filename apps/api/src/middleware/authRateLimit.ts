@@ -162,6 +162,20 @@ export function forgotRateLimitRule(config: Config): AuthRateLimitRule {
 }
 
 /**
+ * Consulta pública de rastreio. Sem limite, o endpoint vira oráculo para
+ * descobrir número de pedido + e-mail (enumeração). 20 consultas por 10 min
+ * por IP cobrem o uso legítimo (cliente conferindo o próprio pedido) sem
+ * travar quem digitou o e-mail errado uma vez.
+ */
+export const trackRateLimitRule: AuthRateLimitRule = {
+  scope: "store.track",
+  max: 20,
+  windowMs: 10 * 60_000,
+  blockMs: 10 * 60_000,
+  message: "Muitas consultas de rastreio em pouco tempo. Espera 10 min antes de tentar de novo.",
+};
+
+/**
  * Login do painel. Escopo próprio: as tentativas no admin não competem com
  * o balde do cliente nem com a guarda global de requisições.
  */

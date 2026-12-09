@@ -6,8 +6,9 @@ import { listProducts, getProductBySlug, type SortKey } from "../services/catalo
 import { buildHome, getCommercialSettings, searchSuggestions } from "../services/homepage.js";
 import { getCompanyData } from "../services/settings.js";
 import { registerBlogRoutes } from "./blog.js";
-import { decodeHtmlEntities, orderStatusLabel } from "@airsoft/shared";
+import { decodeHtmlEntities, orderStatusLabel, shipmentEventLabel } from "@airsoft/shared";
 import { trackingUrlFor } from "../services/shipping.js";
+import { authRateLimit, trackRateLimitRule } from "../middleware/authRateLimit.js";
 import {
   childrenOf,
   countProductsByCategory,
@@ -236,7 +237,7 @@ export function registerStorefrontRoutes(app: FastifyInstance, db: Db): void {
 
   // ---------------------------------------------------------------- Rastreamento de pedido
   // Exige número do pedido + e-mail cadastrado: devolve só o que é do cliente.
-  app.get("/api/store/orders/track", async (request, reply) => {
+  app.get("/api/store/orders/track", { preHandler: authRateLimit(trackRateLimitRule) }, async (request, reply) => {
     const q = request.query as Record<string, string | undefined>;
     const number = (q.number ?? "").trim().toUpperCase();
     const email = (q.email ?? "").trim().toLowerCase();
@@ -312,7 +313,7 @@ export function registerStorefrontRoutes(app: FastifyInstance, db: Db): void {
       description: h.reason,
     })), ...events.map((e) => ({
       status: e.status,
-      label: orderStatusLabel(e.status),
+      label: shipmentEventLabel(e.status),
       at: e.createdAt instanceof Date ? e.createdAt.toISOString() : e.createdAt,
       kind: "shipment" as const,
       description: e.description,

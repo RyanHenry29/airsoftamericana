@@ -127,6 +127,12 @@ describe("rastreamento publico — GET /api/store/orders/track", () => {
       description: "Objeto postado",
       createdAt: new Date(),
     });
+    await db.insert(schema.shippingEvents).values({
+      shipmentId: shipment!.id,
+      status: "exception",
+      description: null,
+      createdAt: new Date(Date.now() + 1000),
+    });
 
     const res = await app.inject({
       method: "GET",
@@ -144,6 +150,10 @@ describe("rastreamento publico — GET /api/store/orders/track", () => {
     const approved = json.timeline.find((t: any) => t.status === "pagamento_aprovado");
     expect(approved).toBeDefined();
     expect(approved.label).toBe("Pagamento aprovado");
+    // Evento de expedição com código do provedor: label comercial, não "exception".
+    const exception = json.timeline.find((t: any) => t.status === "exception");
+    expect(exception).toBeDefined();
+    expect(exception.label).toBe("Problema na entrega");
     expect(Array.isArray(json.events)).toBe(true);
     expect(Array.isArray(json.history)).toBe(true);
     await app.close();

@@ -43,6 +43,36 @@ export function orderStatusLabel(status: string): string {
 }
 
 /**
+ * Rótulos dos eventos de expedição/rastreio. O código do provedor nunca deve
+ * chegar ao cliente ("exception", "out_for_delivery"): a linha do tempo usa
+ * este mapa. Fallback = orderStatusLabel para estados que também são do pedido
+ * (enviado, entregue).
+ */
+export const SHIPMENT_EVENT_LABELS: Record<string, string> = {
+  postado: "Objeto postado",
+  enviado: "Enviado",
+  em_transito: "Em trânsito",
+  in_transit: "Em trânsito",
+  saiu_para_entrega: "Saiu para entrega",
+  out_for_delivery: "Saiu para entrega",
+  aguardando_retirada: "Aguardando retirada na agência",
+  entregue: "Entregue",
+  delivered: "Entregue",
+  exception: "Problema na entrega",
+  delivery_exception: "Problema na entrega",
+  problema: "Problema na entrega",
+  failed: "Falha na entrega",
+  devolvido: "Devolvido ao remetente",
+  returned: "Devolvido ao remetente",
+  cancelado: "Etiqueta cancelada",
+  canceled: "Etiqueta cancelada",
+};
+
+export function shipmentEventLabel(status: string): string {
+  return SHIPMENT_EVENT_LABELS[status] ?? orderStatusLabel(status);
+}
+
+/**
  * Telefone brasileiro em Uma fonte: aceita `5519984504992`,
  * `(19) 98450-4992`, `19 98450 4992` etc. e devolve `+55 (19) 98450-4992`.
  * Nunca duplica o código do país quando ele já veio no valor configurado.
