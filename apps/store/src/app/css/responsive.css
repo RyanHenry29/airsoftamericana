@@ -313,4 +313,44 @@ h1, h2, h3, h4, p, a, li, span {
   .brand__logo { width: 40px; height: 40px; }
   .brand__name { font-size: 0.92rem; }
   .pdp__brand { display: inline-flex; align-items: center; min-height: 44px; }
+
+  /* Carrinho no celular: foto+info em cima, quantidade embaixo (sem espremer
+     o título a uma letra por coluna). */
+  .cart__item {
+    grid-template-columns: 64px 1fr auto;
+    grid-template-areas: "media info total" "media qty qty";
+  }
+  .cart__item-media { grid-area: media; width: 64px; height: 64px; }
+  .cart__item-info { grid-area: info; }
+  .cart__item-qty { grid-area: qty; }
+  .cart__item-total { grid-area: total; min-width: 0; }
+  .cart__item-title { overflow-wrap: normal; }
+  .cart__qty-btn,
+  .cart__remove-btn { min-width: 44px; min-height: 44px; }
+
+  /* Menu mobile: categorias em acordeão (nativo, sem JS novo) + rolagem própria. */
+  .header-mobile { max-height: calc(100dvh - var(--header-h, 120px)); overflow-y: auto; }
+  .header-mobile__details > summary {
+    display: flex;
+    align-items: center;
+    min-height: 48px;
+    padding: 0.9rem clamp(1rem, 4vw, 2.5rem);
+    color: var(--foreground);
+    font-size: 0.95rem;
+    cursor: pointer;
+    list-style: none;
+  }
+  .header-mobile__details > summary::-webkit-details-marker { display: none; }
+  .header-mobile__details > summary::after {
+    content: "▾";
+    margin-left: auto;
+    color: var(--primary);
+  }
+  .header-mobile__details[open] > summary::after { content: "▴"; }
+  .header-mobile__sublink {
+    padding-left: calc(clamp(1rem, 4vw, 2.5rem) + 1rem) !important;
+    color: var(--muted-foreground);
+  }
+  .header-mobile__sublink--group { color: var(--foreground); font-weight: 600; }
+  .header-mobile__sublink--deep { padding-left: calc(clamp(1rem, 4vw, 2.5rem) + 2rem) !important; }
 }

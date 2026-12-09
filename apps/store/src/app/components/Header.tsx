@@ -320,14 +320,52 @@ export function Header() {
             <div className="header-mobile__group">
               <span className="header-mobile__label">Categorias</span>
               {categories.map((c) => (
-                <Link
-                  key={c.id}
-                  href={`/catalogo?categoria=${c.slug}`}
-                  prefetch={false}
-                  onClick={() => setMenuOpen(false)}
-                >
-                  {c.name}
-                </Link>
+                <div key={c.id} className="header-mobile__cat">
+                  {c.children?.length ? (
+                    <details className="header-mobile__details">
+                      <summary>{c.name}</summary>
+                      <Link
+                        href={`/catalogo?categoria=${c.slug}`}
+                        prefetch={false}
+                        className="header-mobile__sublink"
+                        onClick={() => setMenuOpen(false)}
+                      >
+                        Ver tudo em {c.name}
+                      </Link>
+                      {c.children.map((child) => (
+                        <div key={child.id}>
+                          <Link
+                            href={`/catalogo?categoria=${child.slug}`}
+                            prefetch={false}
+                            className="header-mobile__sublink header-mobile__sublink--group"
+                            onClick={() => setMenuOpen(false)}
+                          >
+                            {child.name}
+                          </Link>
+                          {(child.children ?? []).map((grand) => (
+                            <Link
+                              key={grand.id}
+                              href={`/catalogo?categoria=${grand.slug}`}
+                              prefetch={false}
+                              className="header-mobile__sublink header-mobile__sublink--deep"
+                              onClick={() => setMenuOpen(false)}
+                            >
+                              {grand.name}
+                            </Link>
+                          ))}
+                        </div>
+                      ))}
+                    </details>
+                  ) : (
+                    <Link
+                      href={`/catalogo?categoria=${c.slug}`}
+                      prefetch={false}
+                      onClick={() => setMenuOpen(false)}
+                    >
+                      {c.name}
+                    </Link>
+                  )}
+                </div>
               ))}
             </div>
           )}
