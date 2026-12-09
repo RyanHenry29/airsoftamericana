@@ -71,7 +71,6 @@
   object-fit: contain;
   object-position: center;
 }
-.chips .chip strong { color: var(--foreground); }
 .hero-carousel__viewport[data-fit="cover"] .hero-carousel__img { object-fit: cover; }
 /* CTA do cabeçalho existe só no celular; no desktop ele nem entra na
    navegação por teclado. */

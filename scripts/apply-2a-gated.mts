@@ -17,8 +17,8 @@
 //            npx tsx scripts/apply-2a-gated.mts --env <arquivo.env> --apply --autorizar=APPLY-2A-PRODUCAO
 //            npx tsx scripts/apply-2a-gated.mts --env <arquivo.env> --apply --autorizar=APPLY-2A-PRODUCAO --aceitar-importador <sha256>
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
-import { join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { join, resolve, dirname } from "node:path";
+import { pathToFileURL, fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 
