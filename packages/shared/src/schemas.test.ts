@@ -1,5 +1,48 @@
 import { describe, it, expect } from "vitest";
 import { emailSchema, loginSchema, registerSchema, updateProfileSchema, savedAddressSchema } from "./schemas.js";
+import { formatBrazilianPhone, orderStatusLabel, maskCpf, maskPhone, decodeHtmlEntities, getProductReadiness } from "./domain.js";
+
+describe("rótulos e telefone compartilhados", () => {
+  it("formata telefone com DDD e código do país sem duplicar 55", () => {
+    expect(formatBrazilianPhone("5519984504992")).toBe("+55 (19) 98450-4992");
+    expect(formatBrazilianPhone("(19) 98450-4992")).toBe("+55 (19) 98450-4992");
+    expect(formatBrazilianPhone("+55 11 91234-5678")).toBe("+55 (11) 91234-5678");
+  });
+
+  it("devolve rótulo comercial para status de pedido", () => {
+    expect(orderStatusLabel("pagamento_aprovado")).toBe("Pagamento aprovado");
+    expect(orderStatusLabel("preparando_envio")).toBe("Preparando envio");
+  });
+
+  it("mascara CPF mantendo só os dois últimos dígitos (idempotente)", () => {
+    expect(maskCpf("40856273848")).toBe("***.***.***-48");
+    expect(maskCpf("408.562.738-48")).toBe("***.***.***-48");
+    expect(maskCpf("***.***.***-48")).toBe("***.***.***-48");
+    expect(maskCpf(null)).toBeNull();
+    expect(maskCpf("123")).toBe("CPF inválido");
+  });
+
+  it("mascara telefone mantendo DDD e final", () => {
+    expect(maskPhone("5519984504992")).toBe("+55 (19) 9****-4992");
+    expect(maskPhone("(19) 3456-7892")).toBe("+55 (19) ****-7892");
+    expect(maskPhone(null)).toBeNull();
+  });
+
+  it("decodifica entidades HTML de nomes importados", () => {
+    expect(decodeHtmlEntities("G&#038;G")).toBe("G&G");
+    expect(decodeHtmlEntities("BB&#8217;S")).toBe("BB’S");
+    expect(decodeHtmlEntities("A &amp; B &#x27;C&#x27;")).toBe("A & B 'C'");
+  });
+
+  it("produto só está pronto quando todas as verificações passam", () => {
+    const ok = { hasSku: true, hasPrice: true, hasImage: true, hasDescription: true, hasShippingData: true, hasCategory: true, ageRuleValid: true };
+    expect(getProductReadiness(ok)).toEqual({ ready: true, missing: [] });
+    expect(getProductReadiness({ ...ok, hasImage: false, hasShippingData: false })).toEqual({
+      ready: false,
+      missing: ["hasImage", "hasShippingData"],
+    });
+  });
+});
 
 /** Primeiro erro do Zod — pode não existir, e o teste precisa falhar se faltar. */
 function firstMessage(issues: { message: string }[]): string | undefined {

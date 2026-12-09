@@ -153,6 +153,14 @@ export async function handleCheckout(
       "Nenhum gateway de pagamento está habilitado — o checkout está temporariamente indisponível.",
     );
   }
+  // Meio de pagamento que o gateway NÃO atende: recusa ANTES de criar
+  // pedido/reservar estoque (depois disso a recusa vira pedido órfão).
+  if (adapter.supportsMethod && !adapter.supportsMethod(input.paymentMethod)) {
+    throw badRequest(
+      "payment_method_unavailable",
+      "Este meio de pagamento não está disponível no gateway configurado.",
+    );
+  }
 
   const variantIds = input.items.map((i) => i.variantId);
   const variants = await db.select().from(schema.productVariants).where(sql`${schema.productVariants.id} IN (${sql.join(variantIds.map((id) => sql`${id}`), sql`, `)})`);
@@ -656,7 +664,30 @@ export async function handleCheckout(
           "A cobrança foi autorizada, mas a confirmação da captura está pendente no gateway. O pedido permanece reservado — aguarde a confirmação.",
         );
       }
-      finalPaymentStatus = captured.status;
+      // Captura CONFIRMADA pelo provedor: só "aprovado" libera o pedido.
+      // "autorizado"/"pendente" = captura não confirmada (dinheiro reservado
+      // no emissor, desfecho em curso) → o pedido fica em
+      // pagamento_em_processamento e a reconciliação resolve.
+      // "recusado" = o provedor NEGOU a captura de forma definitiva.
+      finalPaymentStatus =
+        captured.status === "aprovado"
+          ? "aprovado"
+          : captured.status === "recusado"
+            ? "recusado"
+            : "autorizado";
+      if (captured.status !== "aprovado") {
+        await audit(db, {
+          action: "checkout.capture_not_confirmed",
+          entity: "order",
+          entityId: orderId,
+          actorLabel: "checkout",
+          after: {
+            provider: adapter.provider,
+            captureStatus: captured.status,
+            providerTransactionId: created.providerTransactionId,
+          },
+        });
+      }
     }
 
     await db.insert(schema.payments).values({

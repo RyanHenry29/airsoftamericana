@@ -267,7 +267,7 @@ export const brands = pgTable(
   {
     id: uuid("id").defaultRandom().primaryKey(),
     name: varchar("name", { length: 80 }).notNull(),
-    slug: varchar("slug", { length: 160 }).notNull(),
+    slug: varchar("slug", { length: 80 }).notNull(),
     logoUrl: text("logo_url"),
     description: text("description").default(""),
     seoTitle: varchar("seo_title", { length: 160 }),
@@ -607,7 +607,9 @@ export const fraudReviewEvents = pgTable(
   "fraud_review_events",
   {
     id: uuid("id").defaultRandom().primaryKey(),
-    assessmentId: uuid("assessment_id").references(() => fraudAssessments.id, { onDelete: "cascade" }),
+    assessmentId: uuid("assessment_id")
+      .notNull()
+      .references(() => fraudAssessments.id, { onDelete: "cascade" }),
     action: varchar("action", { length: 40 }).notNull(),
     note: text("note"),
     reviewerId: uuid("reviewer_id").references(() => users.id),
@@ -637,6 +639,12 @@ export const chargebacks = pgTable(
     orderId: uuid("order_id").notNull().references(() => orders.id),
     paymentId: uuid("payment_id").references(() => payments.id),
     provider: varchar("provider", { length: 32 }).notNull(),
+    /**
+     * Coluna legada (passo 009) — NOT NULL no banco migrado. É o MESMO
+     * provedor de `provider`: enquanto a migração não unificar as duas, o
+     * INSERT precisa preenchê-la (senão NENHUMA disputa é registrada).
+     */
+    gateway: varchar("gateway", { length: 32 }).notNull(),
     providerDisputeId: varchar("provider_dispute_id", { length: 120 }).notNull(),
     status: varchar("status", { length: 32 }).notNull().default("notificado"),
     amountCents: integer("amount_cents").notNull(),
@@ -831,6 +839,8 @@ export const banners = pgTable(
     imageDesktop: text("image_desktop"),
     imageMobile: text("image_mobile"),
     imageUploadId: uuid("image_upload_id").references(() => bannerImages.id, { onDelete: "set null" }),
+    imageMobileUploadId: uuid("image_mobile_upload_id").references(() => bannerImages.id, { onDelete: "set null" }),
+    imageAlt: varchar("image_alt", { length: 200 }),
     link: text("link"),
     kind: varchar("kind", { length: 20 }).notNull().default("hero"),
     startsAt: timestamp("starts_at", { withTimezone: true }),

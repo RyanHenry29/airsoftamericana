@@ -21,6 +21,127 @@ export const ORDER_STATUSES = [
 ] as const;
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
+/** Rótulos únicos do acompanhamento — loja, admin e API leem daqui. */
+export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
+  aguardando_pagamento: "Aguardando pagamento",
+  pagamento_em_processamento: "Pagamento em processamento",
+  em_analise_antifraude: "Em análise de segurança",
+  aguardando_revisao_manual: "Aguardando revisão",
+  pagamento_aprovado: "Pagamento aprovado",
+  separacao: "Em separação",
+  preparando_envio: "Preparando envio",
+  enviado: "Enviado",
+  entregue: "Entregue",
+  cancelado: "Cancelado",
+  reembolsado: "Reembolsado",
+  em_disputa: "Em disputa",
+  chargeback_recebido: "Chargeback recebido",
+};
+
+export function orderStatusLabel(status: string): string {
+  return ORDER_STATUS_LABELS[status as OrderStatus] ?? status.replace(/_/g, " ");
+}
+
+/**
+ * Telefone brasileiro em Uma fonte: aceita `5519984504992`,
+ * `(19) 98450-4992`, `19 98450 4992` etc. e devolve `+55 (19) 98450-4992`.
+ * Nunca duplica o código do país quando ele já veio no valor configurado.
+ */
+export function formatBrazilianPhone(value: string | null | undefined): string {
+  const digits = (value ?? "").replace(/\D/g, "");
+  if (!digits) return "";
+  const local = digits.startsWith("55") && digits.length >= 12 ? digits.slice(2) : digits;
+  if (local.length !== 11 && local.length !== 10) return value?.trim() ?? "";
+  const area = local.slice(0, 2);
+  const first = local.length === 11 ? local.slice(2, 7) : local.slice(2, 6);
+  const second = local.length === 11 ? local.slice(7) : local.slice(6);
+  return `+55 (${area}) ${first}-${second}`;
+}
+
+/**
+ * CPF mascarado para listagens administrativas: nunca expor os 11 dígitos
+ * em tabela geral, export ou log. Idempotente — valor já mascarado volta como está.
+ */
+export function maskCpf(cpf: string | null | undefined): string | null {
+  if (cpf == null || cpf.trim() === "") return null;
+  if (cpf.includes("*")) return cpf.trim();
+  const digits = cpf.replace(/\D/g, "");
+  if (digits.length !== 11) return "CPF inválido";
+  return `***.***.***-${digits.slice(-2)}`;
+}
+
+/**
+ * Telefone mascarado para listagens: mantém DDD visível e o final, oculta o miolo.
+ * Ex.: +55 (19) 98450-4992 → +55 (19) 9****-4992.
+ */
+export function maskPhone(phone: string | null | undefined): string | null {
+  if (phone == null || phone.trim() === "") return null;
+  if (phone.includes("*")) return phone.trim();
+  const formatted = formatBrazilianPhone(phone);
+  // "+55 (19) 98450-4992" / "+55 (19) 3456-7892"
+  const m = formatted.match(/^\+55 \((\d{2})\) (\d{4,5})-(\d{4})$/);
+  if (!m) return "***";
+  const [, ddd, head, tail] = m;
+  const visibleHead = (head ?? "").length === 5 ? (head ?? "").slice(0, 1) : "";
+  return `+55 (${ddd}) ${visibleHead}****-${tail}`;
+}
+
+/**
+ * Decodifica entidades HTML comuns encontradas em nomes importados
+ * (ex.: "G&#038;G" → "G&G", "BB&#8217;S" → "BB’S"). Só texto — nunca HTML.
+ */
+export function decodeHtmlEntities(value: string): string {
+  return value
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, hex: string) => safeCodePoint(Number.parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, dec: string) => safeCodePoint(Number.parseInt(dec, 10)))
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&nbsp;/g, " ");
+}
+
+function safeCodePoint(cp: number): string {
+  if (!Number.isFinite(cp) || cp <= 0 || cp > 0x10ffff) return "";
+  try {
+    return String.fromCodePoint(cp);
+  } catch {
+    return "";
+  }
+}
+
+/** Prontidão operacional do produto — "publicado" sozinho não é "pronto para venda". */
+export interface ProductReadinessInput {
+  hasSku: boolean;
+  hasPrice: boolean;
+  hasImage: boolean;
+  hasDescription: boolean;
+  hasShippingData: boolean;
+  hasCategory: boolean;
+  ageRuleValid: boolean;
+}
+
+export const PRODUCT_READINESS_LABELS: Record<keyof ProductReadinessInput, string> = {
+  hasSku: "SKU",
+  hasPrice: "preço",
+  hasImage: "foto principal",
+  hasDescription: "descrição",
+  hasShippingData: "peso/dimensões",
+  hasCategory: "categoria",
+  ageRuleValid: "regra de idade",
+};
+
+export function getProductReadiness(p: ProductReadinessInput): {
+  ready: boolean;
+  missing: Array<keyof ProductReadinessInput>;
+} {
+  const missing = (Object.entries(p) as Array<[keyof ProductReadinessInput, boolean]>)
+    .filter(([, ok]) => !ok)
+    .map(([key]) => key);
+  return { ready: missing.length === 0, missing };
+}
+
 /** Transições válidas — qualquer outra combinação é 409. */
 export const ORDER_TRANSITIONS: Record<OrderStatus, readonly OrderStatus[]> = {
   // AUD-15: o webhook pode confirmar o pagamento enquanto o pedido ainda
@@ -43,9 +164,12 @@ export const ORDER_TRANSITIONS: Record<OrderStatus, readonly OrderStatus[]> = {
   ],
   em_analise_antifraude: ["aguardando_revisao_manual", "pagamento_aprovado", "cancelado"],
   aguardando_revisao_manual: ["pagamento_aprovado", "cancelado"],
-  pagamento_aprovado: ["separacao", "cancelado", "reembolsado"],
-  separacao: ["preparando_envio", "cancelado", "reembolsado"],
-  preparando_envio: ["enviado", "cancelado", "reembolsado"],
+  // Disputa pode ser aberta em QUALQUER momento antes da entrega: o pedido
+  // não pode seguir para separação/envio como se o dinheiro não tivesse sido
+  // contestado (o webhook de chargeback precisa conseguir mover o pedido).
+  pagamento_aprovado: ["separacao", "cancelado", "reembolsado", "em_disputa"],
+  separacao: ["preparando_envio", "cancelado", "reembolsado", "em_disputa"],
+  preparando_envio: ["enviado", "cancelado", "reembolsado", "em_disputa"],
   enviado: ["entregue", "em_disputa", "chargeback_recebido"],
   entregue: ["em_disputa", "chargeback_recebido", "reembolsado"],
   cancelado: [],
