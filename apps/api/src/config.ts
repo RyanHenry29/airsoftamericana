@@ -32,6 +32,8 @@ const envSchema = z.object({
   GATEWAY_ACTIVE: z.string().default("sandbox"),
   LOG_LEVEL: z.string().default("info"),
   MERCADOPAGO_ACCESS_TOKEN: z.string().optional().default(""),
+  /** Segredo do webhook do Mercado Pago (credencial separada do access token). */
+  MERCADOPAGO_WEBHOOK_SECRET: z.string().optional().default(""),
   PAGBANK_API_KEY: z.string().optional().default(""),
   CIELO_CLIENT_ID: z.string().optional().default(""),
   CIELO_CLIENT_SECRET: z.string().optional().default(""),

@@ -11,6 +11,7 @@
  */
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { Config } from "../config.js";
+import { clientIp } from "../lib/client-ip.js";
 
 type Bucket = {
   hits: number;
@@ -44,44 +45,62 @@ function prune(now: number): void {
 const pruneTimer = setInterval(() => prune(Date.now()), 60_000);
 pruneTimer.unref?.();
 
+/**
+ * Núcleo do limite — independente do runtime.
+ *
+ * O handler cru da Vercel e o Fastify precisam do MESMO limite: antes, só o
+ * Fastify limitava, e o caminho de produção (login/cadastro/Google no handler
+ * cru) ficava sem nenhuma proteção contra força bruta.
+ */
+export function consumeRateLimit(
+  rule: AuthRateLimitRule,
+  ip: string,
+): { allowed: boolean; retryAfterSeconds: number } {
+  const now = Date.now();
+  const key = `${rule.scope}:${ip}`;
+  const bucket = buckets.get(key) ?? {
+    hits: 0,
+    windowEndsAt: now + rule.windowMs,
+    blockedUntil: 0,
+  };
+
+  if (now < bucket.blockedUntil) {
+    return { allowed: false, retryAfterSeconds: Math.ceil((bucket.blockedUntil - now) / 1000) };
+  }
+
+  if (now >= bucket.windowEndsAt) {
+    bucket.hits = 0;
+    bucket.windowEndsAt = now + rule.windowMs;
+  }
+
+  bucket.hits += 1;
+  buckets.set(key, bucket);
+
+  if (bucket.hits > rule.max) {
+    bucket.blockedUntil = now + rule.blockMs;
+    bucket.hits = 0;
+    bucket.windowEndsAt = bucket.blockedUntil + rule.windowMs;
+    return { allowed: false, retryAfterSeconds: Math.ceil(rule.blockMs / 1000) };
+  }
+
+  return { allowed: true, retryAfterSeconds: 0 };
+}
+
+/** Limite aplicado a uma requisição — os dois runtimes usam este núcleo. */
 export function authRateLimit(rule: AuthRateLimitRule) {
   return async function limit(request: FastifyRequest, reply: FastifyReply) {
     // E2E isolado: evita colisão de balde IP entre specs; lockout de conta (DB) permanece ativo.
     if (process.env.NODE_ENV === "test" && process.env.E2E_READY === "1") return;
-    const now = Date.now();
-    const key = `${rule.scope}:${request.ip}`;
-    const bucket = buckets.get(key) ?? {
-      hits: 0,
-      windowEndsAt: now + rule.windowMs,
-      blockedUntil: 0,
-    };
-
-    if (now < bucket.blockedUntil) {
-      const retryAfterSeconds = Math.ceil((bucket.blockedUntil - now) / 1000);
-      reply.header("retry-after", String(retryAfterSeconds));
-      return reply.status(429).send({
-        error: {
-          code: "rate_limited",
-          message: rule.message,
-          details: { retryAfterSeconds },
-        },
-      });
-    }
-
-    if (now >= bucket.windowEndsAt) {
-      bucket.hits = 0;
-      bucket.windowEndsAt = now + rule.windowMs;
-    }
-
-    bucket.hits += 1;
-    buckets.set(key, bucket);
-
-    if (bucket.hits > rule.max) {
-      bucket.blockedUntil = now + rule.blockMs;
-      bucket.hits = 0;
-      bucket.windowEndsAt = bucket.blockedUntil + rule.windowMs;
-
-      const retryAfterSeconds = Math.ceil(rule.blockMs / 1000);
+    // IP confiável: `x-real-ip` / último item do `x-forwarded-for` (a borda
+    // anexa o IP real) — e, quando não houver header nenhum, o `request.ip`
+    // que o Fastify calculou. O bucket nunca fica sem chave: cair em
+    // "desconhecido" junto para todo mundo quebraria a proteção.
+    const ip = clientIp(
+      request.headers as Record<string, string | string[] | undefined> | undefined,
+      request.ip ?? request.socket?.remoteAddress,
+    );
+    const { allowed, retryAfterSeconds } = consumeRateLimit(rule, ip);
+    if (!allowed) {
       reply.header("retry-after", String(retryAfterSeconds));
       return reply.status(429).send({
         error: {
