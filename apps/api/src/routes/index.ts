@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import { asc, and, count, desc, eq, gte, lt, ne, sql } from "drizzle-orm";
+import { asc, and, count, desc, eq, gte, inArray, isNull, lt, ne, sql, sum } from "drizzle-orm";
 import { hashPassword, verifyPasswordDetailed } from "../lib/crypto.js";
 import { randomUUID } from "node:crypto";
 import type { Db } from "../db/index.js";
@@ -30,7 +30,7 @@ import { transitionOrder, getOrderDetailForCustomer } from "../services/orders.j
 import { validateCoupon } from "../services/coupons.js";
 import { calculateShipping } from "../services/shipping.js";
 import { getFreeShippingFromCents } from "../services/settings.js";
-import { canTransition, type OrderStatus } from "@airsoft/shared";
+import { canTransition, maskCpf, maskPhone, decodeHtmlEntities, getProductReadiness, type OrderStatus } from "@airsoft/shared";
 import { registerAdapter, type NormalizedWebhookEvent } from "../services/payments/types.js";
 import { getAdapter } from "../services/payments/types.js";
 import { adjustStock, adjustStockInTx } from "../services/inventory.js";
@@ -50,6 +50,19 @@ function publicCustomer(row: typeof customers.$inferSelect) {
     cpf: row.cpf,
     phone: row.phone,
     createdAt: row.createdAt,
+  };
+}
+
+/**
+ * Visão administrativa do cliente: CPF e telefone MAScarados por padrão.
+ * O valor completo nunca sai em listagem/detalhe do painel — só o próprio
+ * cliente vê o seu (publicCustomer nos endpoints de conta).
+ */
+function adminCustomer(row: typeof customers.$inferSelect) {
+  return {
+    ...publicCustomer(row),
+    cpf: maskCpf(row.cpf),
+    phone: maskPhone(row.phone),
   };
 }
 
@@ -121,6 +134,15 @@ async function cartView(db: Db, cartId: string) {
     }
     if (itemAgeRestricted) ageRestricted = true;
     subtotalCents += unitPriceCents * item.quantity;
+    // Foto principal no carrinho: linha sem imagem parece produto quebrado.
+    const imgRows = product
+      ? await db
+          .select({ url: productImages.url, alt: productImages.alt })
+          .from(productImages)
+          .where(and(eq(productImages.productId, product.id), eq(productImages.kind, "image")))
+          .orderBy(asc(productImages.position))
+          .limit(1)
+      : [];
     view.push({
       variantId: variant.id,
       sku: variant.sku,
@@ -131,6 +153,8 @@ async function cartView(db: Db, cartId: string) {
       totalCents: unitPriceCents * item.quantity,
       available,
       ageRestricted: itemAgeRestricted,
+      imageUrl: imgRows[0]?.url ?? null,
+      imageAlt: imgRows[0]?.alt ?? product?.name ?? null,
     });
   }
   return { items: view, subtotalCents, ageRestricted };
@@ -1244,7 +1268,7 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
         query.where(sql`${customers.name} ILIKE ${`%${term}%`} OR ${customers.email} ILIKE ${`%${term}%`}`);
       }
       const rows = await query.limit(200);
-      reply.send({ items: rows.map(publicCustomer), total: rows.length });
+      reply.send({ items: rows.map(adminCustomer), total: rows.length });
     },
   );
 
@@ -1259,7 +1283,7 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
         reply.send({ error: { code: "not_found", message: "Cliente não encontrado" } });
         return;
       }
-      reply.send({ customer: publicCustomer(found[0]) });
+      reply.send({ customer: adminCustomer(found[0]!) });
     },
   );
 
@@ -1302,7 +1326,7 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
         .insert(auditLogs)
         .values({ action: "customer.created", entity: "customers", entityId: created.id });
       reply.status(201);
-      reply.send({ customer: publicCustomer(created) });
+      reply.send({ customer: adminCustomer(created) });
     },
   );
 
@@ -1311,12 +1335,28 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
     "/api/admin/metrics",
     { preHandler: [authMiddleware, adminGuard("dashboard", "read")] },
     async (request, reply) => {
-      const [oTotal, oApproved, pTotal, lowStock, cbTotal] = await Promise.all([
+      const [oTotal, oApproved, pTotal, lowStock, outOfStock, cbTotal, oPending, pNoImage] = await Promise.all([
         db.select({ value: count() }).from(orders),
         db.select({ value: count() }).from(orders).where(eq(orders.status, "pagamento_aprovado")),
         db.select({ value: count() }).from(products).where(eq(products.published, true)),
-        db.select().from(inventory).where(sql`${inventory.physical} - ${inventory.reserved} <= ${inventory.minQuantity}`),
+        // Estoque baixo é estoque ACABANDO (tem unidade, mas no limite). Item
+        // zerado é "esgotado" e tem cartão próprio — antes os dois caíam na
+        // mesma regra e todo SKU sem estoque (min=0) virava falso alerta.
+        db
+          .select({ value: count() })
+          .from(inventory)
+          .where(sql`${inventory.physical} - ${inventory.reserved} > 0 and ${inventory.physical} - ${inventory.reserved} <= ${inventory.minQuantity}`),
+        db
+          .select({ value: count() })
+          .from(inventory)
+          .where(sql`${inventory.physical} - ${inventory.reserved} <= 0`),
         db.select({ value: count() }).from(payments).where(eq(payments.status, "chargeback")),
+        db.select({ value: count() }).from(orders).where(eq(orders.status, "aguardando_pagamento")),
+        db
+          .select({ value: sql<number>`count(distinct ${products.id})` })
+          .from(products)
+          .leftJoin(productImages, eq(productImages.productId, products.id))
+          .where(and(eq(products.published, true), isNull(productImages.id))),
       ]);
       const revenueRows = await db.select({ total: orders.totalCents }).from(orders).where(eq(orders.status, "pagamento_aprovado"));
       const revenueCents = revenueRows.reduce((a, r) => a + r.total, 0);
@@ -1341,13 +1381,19 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
           .where(and(eq(orders.status, "pagamento_aprovado"), gte(orders.createdAt, startToday))),
       ]);
       reply.send({
+        period: "today",
+        generatedAt: new Date().toISOString(),
         ordersTotal: Number(oTotal[0]?.value ?? 0),
         ordersApproved: Number(oApproved[0]?.value ?? 0),
         ordersToday: Number(todayCount[0]?.value ?? 0),
         ordersYesterday: Number(yesterdayCount[0]?.value ?? 0),
+        ordersPending: Number(oPending[0]?.value ?? 0),
+        ordersPaid: Number(oApproved[0]?.value ?? 0),
+        productsNoImage: Number(pNoImage[0]?.value ?? 0),
         revenueTodayCents: todayRevenue.reduce((a, r) => a + r.total, 0),
         productsPublished: Number(pTotal[0]?.value ?? 0),
-        lowStock: lowStock.length,
+        lowStock: Number(lowStock[0]?.value ?? 0),
+        outOfStock: Number(outOfStock[0]?.value ?? 0),
         chargebacks: Number(cbTotal[0]?.value ?? 0),
         chargebackAmountCents,
         revenueCents,
@@ -1364,14 +1410,62 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
       const role = normalizeRole((request as any).user?.role);
       const showCost = canSeeCost(role);
       const rows = await db.select().from(products).orderBy(desc(products.createdAt));
-      const items = await Promise.all(
-        rows.map(async (row) => {
-          const variants = await db.select().from(productVariants).where(eq(productVariants.productId, row.id));
-          const p: any = { ...row, variants };
-          if (!showCost) delete p.costCents;
-          return p;
-        }),
+      // Três consultas no total (produtos, variantes, estoque/imagens agrupados
+      // em memória) — nada de uma query por produto: com pool max:1 isso
+      // serializa centenas de idas ao banco e derruba a tela em timeout.
+      const productIds = rows.map((r) => r.id);
+      const [allVariants, imageRows] = productIds.length
+        ? await Promise.all([
+            db.select().from(productVariants).where(inArray(productVariants.productId, productIds)),
+            db.select({ productId: productImages.productId }).from(productImages).where(inArray(productImages.productId, productIds)),
+          ])
+        : [[], []];
+      const variantIds = allVariants.map((v) => v.id);
+      const stockRows = variantIds.length
+        ? await db.select().from(inventory).where(inArray(inventory.variantId, variantIds))
+        : [];
+      const stockByVariant = new Map(
+        stockRows.map((s) => [
+          s.variantId,
+          { physical: s.physical, reserved: s.reserved, available: s.physical - s.reserved, minQuantity: s.minQuantity },
+        ]),
       );
+      const variantsByProduct = new Map<string, Array<(typeof allVariants)[number]>>();
+      for (const v of allVariants) {
+        const list = variantsByProduct.get(v.productId) ?? [];
+        list.push(v);
+        variantsByProduct.set(v.productId, list);
+      }
+      const imageCountByProduct = new Map<string, number>();
+      for (const im of imageRows) {
+        imageCountByProduct.set(im.productId, (imageCountByProduct.get(im.productId) ?? 0) + 1);
+      }
+      const items = rows.map((row) => {
+        const variants = (variantsByProduct.get(row.id) ?? []).map((v) => ({
+          ...v,
+          stock: stockByVariant.get(v.id) ?? { physical: 0, reserved: 0, available: 0, minQuantity: 0 },
+        }));
+        const imageCount = imageCountByProduct.get(row.id) ?? 0;
+        // Prontidão olha as variantes ATIVAS (as que a loja vende): uma
+        // variante inativa com peso não deixa o produto "pronto" — e o
+        // contador de "sem peso" do dashboard usa o mesmo recorte.
+        const sellable = variants.filter((v) => v.active);
+        const readySource = sellable.length > 0 ? sellable : variants;
+        const readiness = getProductReadiness({
+          hasSku: readySource.some((v) => Boolean(v.sku?.trim())),
+          hasPrice: readySource.some((v) => (v.promoPriceCents ?? v.priceCents ?? 0) > 0),
+          hasImage: imageCount > 0,
+          hasDescription: Boolean(row.description?.trim() || row.shortDescription?.trim()),
+          // Toda variante vendável precisa de peso (o frete é calculado por
+          // variante) — mesmo predicado do contador "sem peso" do dashboard.
+          hasShippingData: readySource.length > 0 && readySource.every((v) => (v.weightGrams ?? 0) > 0),
+          hasCategory: Boolean(row.categoryId),
+          ageRuleValid: row.ageRestricted != null,
+        });
+        const p: any = { ...row, name: decodeHtmlEntities(row.name), variants, imageCount, readiness };
+        if (!showCost) delete p.costCents;
+        return p;
+      });
       reply.send({ items });
     },
   );
@@ -1573,19 +1667,66 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
     },
   );
   // ---------------------------------------------------------- Admin estoque
+  // Resumo em UMA consulta agregada — a tela consome summary/items/movements
+  // separados e nunca fica refém da mais lenta das três.
+  app.get(
+    "/api/admin/inventory/summary",
+    { preHandler: [authMiddleware, adminGuard("inventory", "read")] },
+    async (_request, reply) => {
+      const [row] = await db
+        .select({
+          items: count(),
+          onHand: sql<number>`coalesce(sum(${inventory.physical}), 0)`,
+          reserved: sql<number>`coalesce(sum(${inventory.reserved}), 0)`,
+          lowStock: sql<number>`count(*) filter (where ${inventory.physical} - ${inventory.reserved} > 0
+            and ${inventory.physical} - ${inventory.reserved} <= ${inventory.minQuantity})`,
+          outOfStock: sql<number>`count(*) filter (where ${inventory.physical} - ${inventory.reserved} <= 0)`,
+        })
+        .from(inventory);
+      const onHand = Number(row?.onHand ?? 0);
+      const reserved = Number(row?.reserved ?? 0);
+      reply.send({
+        items: Number(row?.items ?? 0),
+        onHand,
+        reserved,
+        available: onHand - reserved,
+        lowStock: Number(row?.lowStock ?? 0),
+        outOfStock: Number(row?.outOfStock ?? 0),
+      });
+    },
+  );
+
   app.get(
     "/api/admin/inventory",
     { preHandler: [authMiddleware, adminGuard("inventory", "read")] },
     async (request, reply) => {
-      const rows = await db.select().from(inventory).orderBy(asc(inventory.variantId));
-      const items = await Promise.all(
-        rows.map(async (row) => {
-          const variants = await db.select().from(productVariants).where(eq(productVariants.id, row.variantId)).limit(1);
-          const v = variants[0];
-          return { ...row, available: row.physical - row.reserved, sku: v?.sku ?? "", name: v?.name ?? "" };
-        }),
-      );
-      reply.send({ items });
+      // JOIN único (sem query por linha): com pool max:1 o N+1 serializava
+      // centenas de consultas e a tela ficava presa em "Carregando estoque…".
+      const q = request.query as Record<string, string | undefined>;
+      const query = db
+        .select({
+          id: inventory.id,
+          variantId: inventory.variantId,
+          physical: inventory.physical,
+          reserved: inventory.reserved,
+          minQuantity: inventory.minQuantity,
+          updatedAt: inventory.updatedAt,
+          available: sql<number>`${inventory.physical} - ${inventory.reserved}`,
+          sku: productVariants.sku,
+          name: productVariants.name,
+        })
+        .from(inventory)
+        .leftJoin(productVariants, eq(productVariants.id, inventory.variantId))
+        .orderBy(asc(inventory.variantId))
+        .$dynamic();
+      if (q.filter === "low-stock") {
+        query.where(sql`${inventory.physical} - ${inventory.reserved} > 0
+          and ${inventory.physical} - ${inventory.reserved} <= ${inventory.minQuantity}`);
+      } else if (q.filter === "out-of-stock") {
+        query.where(sql`${inventory.physical} - ${inventory.reserved} <= 0`);
+      }
+      const rows = await query;
+      reply.send({ items: rows.map((r) => ({ ...r, available: Number(r.available) })) });
     },
   );
 
@@ -1629,7 +1770,46 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
     "/api/admin/orders",
     { preHandler: [authMiddleware, adminGuard("orders", "read")] },
     async (request, reply) => {
-      const rows = await db.select().from(orders).orderBy(desc(orders.createdAt)).limit(200);
+      // A lista é a mesma que o cartão do painel abre. Filtros de entrega são
+      // resolvidos no servidor para o número do cartão bater com as linhas —
+      // "enviado" não é o mesmo que "atrasado".
+      const delivery = (request.query as { delivery?: string })?.delivery;
+      let rows;
+      if (delivery === "overdue") {
+        const joins = await db
+          .selectDistinct({ order: orders })
+          .from(orders)
+          .innerJoin(schema.shipments, eq(schema.shipments.orderId, orders.id))
+          .where(
+            and(
+              eq(orders.status, "enviado"),
+              sql`${schema.shipments.shippedAt} is not null
+                and ${schema.shipments.estimatedDays} is not null
+                and ${schema.shipments.shippedAt} + (${schema.shipments.estimatedDays} || ' days')::interval < now()`,
+            ),
+          )
+          .orderBy(desc(orders.createdAt))
+          .limit(200);
+        rows = joins.map((j) => j.order);
+      } else if (delivery === "problem") {
+        const joins = await db
+          .selectDistinct({ order: orders })
+          .from(orders)
+          .innerJoin(schema.shipments, eq(schema.shipments.orderId, orders.id))
+          .innerJoin(schema.shippingEvents, eq(schema.shippingEvents.shipmentId, schema.shipments.id))
+          .where(
+            and(
+              eq(orders.status, "enviado"),
+              inArray(schema.shippingEvents.status, ["exception", "problema", "failed", "delivery_exception"]),
+            ),
+          )
+          .orderBy(desc(orders.createdAt))
+          .limit(200);
+        rows = joins.map((j) => j.order);
+      } else {
+        rows = await db.select().from(orders).orderBy(desc(orders.createdAt)).limit(200);
+      }
+
       const items = await Promise.all(
         rows.map(async (row) => {
           const found = await db
@@ -1667,8 +1847,45 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
         reply.send({ error: { code: "invalid_transition", message: `Transição ${order.status} → ${parsed.data.status} não permitida` } });
         return;
       }
-      await db.update(orders).set({ status: parsed.data.status, updatedAt: new Date() }).where(eq(orders.id, id));
-      reply.send({ order: { ...order, status: parsed.data.status } });
+
+      // "Pago" é FATO FINANCEIRO, não decisão de painel: o pedido só entra
+      // em `pagamento_aprovado` quando existe pagamento aprovado. Sem isso,
+      // qualquer operador com `orders:update` liberava envio sem dinheiro.
+      if (parsed.data.status === "pagamento_aprovado") {
+        const payRows = await db.select().from(payments).where(eq(payments.orderId, id)).limit(1);
+        const payment = payRows[0];
+        if (!payment || payment.status !== "aprovado") {
+          reply.status(409);
+          reply.send({
+            error: {
+              code: "payment_not_approved",
+              message: "O pedido só pode ir para 'pago' com um pagamento aprovado no gateway.",
+            },
+          });
+          return;
+        }
+      }
+
+      // Transição pelo serviço central: lock da linha, order_status_history,
+      // liberação de estoque no cancelamento e auditoria. A escrita direta
+      // em `orders.status` (o caminho anterior) perdia os três.
+      const actorId = (request as any).user?.sub as string | undefined;
+      try {
+        const moved = await transitionOrder(db, {
+          orderId: id,
+          to: parsed.data.status as OrderStatus,
+          reason: parsed.data.reason ?? "Transição manual pelo painel",
+          actorUserId: actorId ?? undefined,
+          actorLabel: (request as any).user?.email ?? "admin",
+          ip: request.ip,
+        });
+        const [current] = await db.select().from(orders).where(eq(orders.id, id)).limit(1);
+        reply.send({ order: current ?? { ...order, status: parsed.data.status }, moved });
+      } catch (err) {
+        const status = (err as { status?: number }).status ?? 400;
+        reply.status(status);
+        reply.send({ error: { code: (err as { code?: string }).code ?? "bad_request", message: err instanceof Error ? err.message : "Erro" } });
+      }
     },
   );
 

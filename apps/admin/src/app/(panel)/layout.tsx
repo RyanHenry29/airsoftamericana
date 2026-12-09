@@ -33,7 +33,7 @@ export default function PanelLayout({
         <p className="admin-side-sub">Painel de uso interno</p>
         <AdminNav />
         <p className="admin-side-foot">
-          Acesso apenas por URL direta. Sem botão na loja pública.
+          Painel interno da loja. Toda alteração fica registrada em “O que mudou e por quê”.
         </p>
       </aside>
       <div className="admin-main">{children}</div>

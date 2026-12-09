@@ -1,18 +1,37 @@
-import { eq } from "drizzle-orm";
+import { and, eq, sql, type SQL } from "drizzle-orm";
 import type { Db } from "../db/index.js";
 import { schema } from "../db/index.js";
 import { notFound } from "../lib/errors.js";
 import { audit } from "../lib/audit.js";
+import { chargebackCompat, chargebackSelectCols } from "../lib/chargeback-columns.js";
 
-export async function listChargebacks(db: Db, status?: string) {
-  const rows = status
-    ? await db.select().from(schema.chargebacks).where(eq(schema.chargebacks.status, status as never)).orderBy(schema.chargebacks.notifiedAt)
-    : await db.select().from(schema.chargebacks).orderBy(schema.chargebacks.notifiedAt);
-  return rows;
+export async function listChargebacks(
+  db: Db,
+  opts: { status?: string; dueSoon?: boolean } = {},
+) {
+  const filters: SQL[] = [];
+  if (opts.status) filters.push(eq(schema.chargebacks.status, opts.status as never));
+  if (opts.dueSoon) {
+    // Mesmo predicado do cartão "Chargebacks com prazo próximo" do painel:
+    // disputa em aberto com respondBy nos próximos 7 dias OU já vencido. Se
+    // divergir daqui, o cartão mostra um número e a lista mostra outro.
+    filters.push(
+      sql`${schema.chargebacks.status} not in ('ganho','perdido','encerrado')`,
+      sql`${schema.chargebacks.respondBy} is not null`,
+      sql`${schema.chargebacks.respondBy} <= now() + interval '7 days'`,
+    );
+  }
+  const compat = await chargebackCompat(db);
+  const query = db.select(chargebackSelectCols(compat)).from(schema.chargebacks);
+  return (filters.length ? query.where(and(...filters)) : query).orderBy(schema.chargebacks.notifiedAt);
 }
 
 export async function getChargebackWithEvidence(db: Db, id: string) {
-  const cbRows = await db.select().from(schema.chargebacks).where(eq(schema.chargebacks.id, id));
+  const compat = await chargebackCompat(db);
+  const cbRows = await db
+    .select(chargebackSelectCols(compat))
+    .from(schema.chargebacks)
+    .where(eq(schema.chargebacks.id, id));
   const cb = cbRows[0];
   if (!cb) throw notFound("Chargeback NÃO encontrado");
   const evidences = await db.select().from(schema.chargebackEvidence).where(eq(schema.chargebackEvidence.chargebackId, id));
@@ -33,7 +52,11 @@ export async function updateChargebackStatus(
   db: Db,
   input: { id: string; status: string; note?: string; actorUserId: string; actorLabel?: string; ip?: string },
 ) {
-  const rows = await db.select().from(schema.chargebacks).where(eq(schema.chargebacks.id, input.id));
+  const compat = await chargebackCompat(db);
+  const rows = await db
+    .select(chargebackSelectCols(compat))
+    .from(schema.chargebacks)
+    .where(eq(schema.chargebacks.id, input.id));
   const before = rows[0];
   if (!before) throw notFound("Chargeback NÃO encontrado");
 

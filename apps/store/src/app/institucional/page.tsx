@@ -129,7 +129,7 @@ export default async function InstitucionalPage() {
               <div>
                 <strong>Trocas e devoluções</strong>
                 <span>
-                  7 dias corridos para desistência, com produto sem uso e embalagem original. See os{" "}
+                  7 dias corridos para desistência, com produto sem uso e embalagem original. Veja os{" "}
                   <Link href="/termos">termos de compra</Link>.
                 </span>
               </div>
@@ -139,8 +139,7 @@ export default async function InstitucionalPage() {
               <div>
                 <strong>Envio</strong>
                 <span>
-                  Entrega para todo o Brasil pelos Correios (PAC e SEDEX) e retirada na loja. O frete é calculado
-                  por CEP no carrinho.
+                  Entrega para todo o Brasil via {s.shipping_carriers.filter(Boolean).join(", ") || "transportadora definida no checkout"}. O frete é calculado por CEP no carrinho e no checkout.
                 </span>
               </div>
             </li>

@@ -1,6 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { API_URL, adminJson, messageOf } from "../../../lib/api";
 import { useGateRedirect } from "../../../lib/useGate";
 
@@ -37,6 +39,18 @@ function brl(cents: number) {
 }
 
 export default function ChargebacksPage() {
+  return (
+    <Suspense fallback={<main className="px-6 pb-24"><p className="font-mono text-xs text-[#666]" role="status">Carregando chargebacks…</p></main>}>
+      <ChargebacksInner />
+    </Suspense>
+  );
+}
+
+function ChargebacksInner() {
+  const searchParams = useSearchParams();
+  // ?due=7d vem do cartão "Chargebacks com prazo próximo" do painel; o filtro
+  // é resolvido no servidor para a lista bater com o número do cartão.
+  const dueFilter = searchParams.get("due") === "7d";
   const [items, setItems] = useState<Chargeback[]>([]);
   const [statusFilter, setStatusFilter] = useState("");
   const [loading, setLoading] = useState(true);
@@ -52,7 +66,10 @@ export default function ChargebacksPage() {
     setLoading(true);
     setError("");
     try {
-      const q = statusFilter ? `?status=${encodeURIComponent(statusFilter)}` : "";
+      const params = new URLSearchParams();
+      if (statusFilter) params.set("status", statusFilter);
+      if (dueFilter) params.set("due", "7d");
+      const q = params.size ? `?${params.toString()}` : "";
       const payload = await adminJson<{ items?: Chargeback[] }>(`/api/admin/chargebacks${q}`);
       setItems(payload.items ?? []);
       setFailure(null);
@@ -62,7 +79,7 @@ export default function ChargebacksPage() {
     } finally {
       setLoading(false);
     }
-  }, [statusFilter]);
+  }, [statusFilter, dueFilter]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -144,7 +161,7 @@ export default function ChargebacksPage() {
       <div className="admin-section-head">
         <div>
           <span className="admin-section-head__kicker">Financeiro</span>
-          <h1 className="admin-section-head__title">Chargebacks</h1>
+          <h1 className="admin-section-head__title">Problemas com pagamento</h1>
           <p className="admin-section-head__subtitle">Disputas notificadas por webhook/gateway. Atualize status, registre evidências e exporte PDF para contestação.</p>
         </div>
         <div className="field">
@@ -156,6 +173,12 @@ export default function ChargebacksPage() {
         </div>
       </div>
 
+      {dueFilter ? (
+        <p className="admin-notice" role="status">
+          Filtrando por <strong>prazo de resposta nos próximos 7 dias ou já vencido</strong> ({items.length} disputa(s)).{" "}
+          <Link href="/chargebacks" className="underline font-bold">Limpar filtro</Link>
+        </p>
+      ) : null}
       {error ? (
         <p className="admin-notice admin-notice--err" role="alert">{error}</p>
       ) : null}
@@ -165,7 +188,11 @@ export default function ChargebacksPage() {
 
       {items.length === 0 ? (
         <div className="admin-empty">
-          <p className="text-[#666] font-mono text-xs">Nenhum chargeback registrado{statusFilter ? " para este filtro" : ""}.</p>
+          <p className="text-[#666] font-mono text-xs">
+            {dueFilter
+              ? "Nenhuma disputa em aberto com prazo de resposta nos próximos 7 dias ou vencida."
+              : `Nenhum chargeback registrado${statusFilter ? " para este filtro" : ""}.`}
+          </p>
         </div>
       ) : (
         <div className="admin-table-wrap mb-12">

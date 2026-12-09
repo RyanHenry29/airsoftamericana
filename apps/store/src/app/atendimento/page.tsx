@@ -6,7 +6,8 @@ import { Clock, Mail, MessageCircle, Truck } from "lucide-react";
 import { Header } from "../components/Header";
 import { SiteFooter } from "../components/SiteFooter";
 import { TicketForm } from "./TicketForm";
-import { API_URL, storeGet, type CommercialSettings, type StoreHome } from "../lib/store";
+import { formatBrazilianPhone } from "@airsoft/shared";
+import { API_URL, formatBRL, storeGet, type CommercialSettings, type StoreHome } from "../lib/store";
 
 // Página pública da vitrine: revalidação de 60 s (Data Cache). O SSR
 // não lê cookie nenhum — sessão, carrinho e conta são resolvidos no
@@ -36,14 +37,21 @@ const EMPTY_SETTINGS: CommercialSettings = {
   announcement: "",
 };
 
-const FAQ = [
+function faq(settings: CommercialSettings) {
+  const carriers = settings.shipping_carriers.filter(Boolean).join(", ");
+  const free = settings.free_shipping_from_cents;
+  return [
   {
     q: "Qual o prazo de envio?",
-    a: "Pedidos aprovados até 14h saem no mesmo dia útil. O prazo varia por CEP e modality — PAC e SEDEX pelos Correios.",
+    a: carriers
+      ? `O prazo é calculado por CEP no carrinho e no checkout para ${carriers}.`
+      : "O prazo é calculado por CEP no carrinho e no checkout.",
   },
   {
     q: "O frete é grátis?",
-    a: "Sim, acima do valor mínimo configurado a loja. Abaixo disso, o valor é calculado pelo CEP no carrinho.",
+    a: free > 0
+      ? `Pedidos acima de ${formatBRL(free)} podem ter frete grátis, conforme as modalidades disponíveis no checkout.`
+      : "O valor do frete é calculado pelo CEP no carrinho e no checkout.",
   },
   {
     q: "Como funciona a troca?",
@@ -61,7 +69,8 @@ const FAQ = [
     q: "Vendem para menores de 18 anos?",
     a: "Não. Airsoft e tiro esportivo são restritos a maiores de 18 anos, com verificação no checkout.",
   },
-];
+  ];
+}
 
 export default async function AtendimentoPage() {
   const home = await storeGet<StoreHome>(`${API_URL}/api/store/home`, {
@@ -78,12 +87,13 @@ export default async function AtendimentoPage() {
   });
   const s = home.settings;
 
+  const whatsappNumber = (s.social?.whatsapp || s.whatsapp || "").replace(/\D/g, "");
   const channels = [
     {
       icon: MessageCircle,
       title: "WhatsApp",
-      body: s.whatsapp ? `+55 ${s.whatsapp.replace(/(\d{2})(\d{5})(\d{4})/, "$1 $2-$3")}` : "Atendimento direto",
-      href: s.whatsapp ? `https://wa.me/${s.whatsapp}` : "/atendimento",
+      body: whatsappNumber ? formatBrazilianPhone(whatsappNumber) : "Atendimento direto",
+      href: whatsappNumber ? `https://wa.me/${whatsappNumber}` : "/atendimento",
     },
     {
       icon: Mail,
@@ -125,7 +135,11 @@ export default async function AtendimentoPage() {
               <strong>{c.title}</strong>
               <span>
                 {c.href.startsWith("http") || c.href.startsWith("mailto") ? (
-                  <a href={c.href} target={c.href.startsWith("http") ? "_blank" : undefined} rel="noreferrer">
+                  <a
+                    href={c.href}
+                    target={c.href.startsWith("http") ? "_blank" : undefined}
+                    rel={c.href.startsWith("http") ? "noopener noreferrer" : undefined}
+                  >
                     {c.body}
                   </a>
                 ) : (
@@ -141,7 +155,7 @@ export default async function AtendimentoPage() {
         <div className="inst-copy">
           <h2 className="sec-title">Perguntas frequentes</h2>
           <dl className="faq">
-            {FAQ.map((item) => (
+            {faq(s).map((item) => (
               <div key={item.q} className="faq__row">
                 <dt>{item.q}</dt>
                 <dd>{item.a}</dd>

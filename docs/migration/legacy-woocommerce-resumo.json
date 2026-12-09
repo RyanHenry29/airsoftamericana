@@ -1,0 +1,50 @@
+{
+  "gerado_em": "2026-11-30T20:04:38.609Z",
+  "fonte": "https://airsoftamericana.com.br (WooCommerce legado, Store API publica - sem credencial)",
+  "arquivos": {
+    "produtos": "legacy-woocommerce-products.csv",
+    "categorias": "legacy-woocommerce-categories.csv",
+    "tags": "legacy-woocommerce-tags.csv",
+    "urls": "legacy-woocommerce-url-inventory.csv"
+  },
+  "contagens": {
+    "produtos_publicados": 313,
+    "categorias_produto": 53,
+    "tags_produto": 1537,
+    "urls_sitemap": 1921
+  },
+  "estatisticas": {
+    "total_publicados": 313,
+    "simples": 246,
+    "variaveis": 67,
+    "em_estoque": 5,
+    "fora_de_estoque": 308,
+    "compraveis": 310,
+    "com_imagem": 311,
+    "sem_preco": 3,
+    "em_promocao_flag_on_sale": 17,
+    "em_promocao_com_desconto_de_preco": 16,
+    "nota_em_promocao": "A flag on_sale do WooCommerce marca 17 produtos, mas so 16 tem price < regular_price. O 17o (mochila-assalt-invictus) esta com on_sale=true e price == regular_price (25000 == 25000) - sem desconto real. A importacao usa o desconto real (16), sem criar preco promocional fantasma.",
+    "preco_min_centavos": 500,
+    "preco_max_centavos": 335000,
+    "imagens_servidas_pelo_apex_legado": 311
+  },
+  "urls_por_tipo": {
+    "post": 5,
+    "page": 8,
+    "product": 313,
+    "post_category": 2,
+    "post_tag": 2,
+    "product_cat": 49,
+    "product_tag": 1537,
+    "shipping_class": 3,
+    "user": 2
+  },
+  "limitacoes_da_fonte": [
+    "Somente produtos PUBLICADOS sao expostos; rascunhos/privados exigem chave wc/v3.",
+    "Esta versao da Store API nao expoe a rota /products/{slug}/variations: a matriz de variacoes dos produtos variaveis exige wc/v3 com chave de leitura.",
+    "Quantidade de estoque (stock_quantity) nao e exposta; apenas is_in_stock / stock_availability.",
+    "Nao existe taxonomia 'brands' no legado (0 marcas); as marcas do novo sistema (52) precisam de mapeamento a partir das 1.537 tags.",
+    "Imagens e descricoes sao servidas pelo apex legado e quebram no cutover sem migracao de midia."
+  ]
+}

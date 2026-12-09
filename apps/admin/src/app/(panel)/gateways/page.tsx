@@ -18,7 +18,6 @@ type Gateway = {
 };
 
 const PROVIDERS: { id: string; label: string; fields: { key: string; label: string; hint?: string }[] }[] = [
-  { id: "sandbox", label: "Sandbox (testes)", fields: [{ key: "secret", label: "Segredo webhook (opcional)", hint: "Usado para validar assinatura em testes." }] },
   { id: "mercadopago", label: "Mercado Pago", fields: [{ key: "accessToken", label: "Access Token", hint: "Token de produção/teste do Mercado Pago." }] },
   { id: "pagbank", label: "PagBank", fields: [{ key: "token", label: "Token", hint: "Token da API PagBank." }] },
   { id: "cielo", label: "Cielo", fields: [
@@ -118,7 +117,7 @@ export default function GatewaysPage() {
       <div className="admin-section-head">
         <div>
           <span className="admin-section-head__kicker">Pagamentos</span>
-          <h1 className="admin-section-head__title">Gateways</h1>
+          <h1 className="admin-section-head__title">Pagamentos recebidos</h1>
           <p className="admin-section-head__subtitle">Configure provedores, métodos, captura e 3DS. Credenciais são salvas cifradas e nunca exibidas após o envio.</p>
         </div>
       </div>
@@ -135,13 +134,21 @@ export default function GatewaysPage() {
           const g = byProvider(p.id);
           const isEdit = edit === p.id;
           return (
-            <section key={p.id} className="admin-form">
-              <div className="flex flex-wrap items-start justify-between gap-4 mb-4">
+            <section key={p.id} className="admin-form" style={{ margin: 0, padding: "1.25rem" }}>
+              <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
                   <h2 className="font-display font-black text-xl uppercase text-white">{p.label}</h2>
-                  <p className="font-mono text-[0.75rem] uppercase tracking-widest text-[#666] mt-1">
-                    {p.id} · {g?.enabled ? "ativo" : "inativo"} · {g?.isDefault ? "padrão" : "não padrão"} · credenciais: {g?.hasCredentials ? "configuradas" : "ausentes"}
-                  </p>
+                  <div className="flex flex-wrap items-center gap-2 mt-2">
+                    <span className={`admin-badge admin-badge--sm ${g?.enabled ? "admin-badge--ok" : "admin-badge--err"}`}>
+                      {g?.enabled ? "Ativo" : "Inativo"}
+                    </span>
+                    {g?.isDefault ? (
+                      <span className="admin-badge admin-badge--ok admin-badge--sm">Padrão</span>
+                    ) : null}
+                    <span className={`admin-badge admin-badge--sm ${g?.hasCredentials ? "admin-badge--ok" : "admin-badge--warn"}`}>
+                      {g?.hasCredentials ? "Credenciais configuradas" : "Sem credenciais"}
+                    </span>
+                  </div>
                 </div>
                 <button type="button" className="font-mono text-[0.75rem] uppercase font-bold py-2 px-4 border border-[#333] text-white" onClick={() => isEdit ? setEdit(null) : openEdit(p.id)}>
                   {isEdit ? "Fechar" : "Configurar"}
@@ -149,7 +156,7 @@ export default function GatewaysPage() {
               </div>
 
               {isEdit ? (
-                <div className="border-t border-[#111] pt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="border-t border-[#111] pt-4 mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
                   <label className="font-mono text-[0.75rem] uppercase tracking-widest text-[#666] flex items-center gap-2">
                     <input type="checkbox" checked={Boolean(form.enabled)} onChange={e => setForm({ ...form, enabled: e.target.checked })} />
                     Habilitado

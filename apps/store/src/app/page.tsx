@@ -3,9 +3,9 @@
 // /api/store/home (homepage_sections). Títulos são editáveis no admin, com
 // fallback real; vitrines sem seção declarada entram após a última seção de
 // produtos. Zero dado inventado: tudo sai do banco ou da configuração da loja.
-import Image from "next/image";
 import Link from "next/link";
 import { Header } from "./components/Header";
+import { HeroCarousel } from "./components/HeroCarousel";
 import { ProductCard } from "./components/ProductCard";
 import { SiteFooter } from "./components/SiteFooter";
 
@@ -33,11 +33,15 @@ const DEFAULT_SECTIONS: SectionRow[] = [
   { id: "fb-sale", kind: "sale", title: "Promoções", subtitle: "", position: 4, config: {} },
 ];
 
-const PRODUCT_KINDS = new Set(["featured", "news", "bestsellers", "sale", "promo"]);
-const EXTRA_VITRINES = ["news", "bestsellers", "sale"] as const;
+const PRODUCT_KINDS = new Set(["featured", "news", "bestsellers", "sale", "promo", "preowned", "soldout"]);
+const EXTRA_VITRINES = ["news", "bestsellers", "sale", "preowned", "soldout"] as const;
+
+// H1 da home: descreve a loja, não o banner da vez. A arte do banner entra
+// como imagem (com o alt dela); trocar a campanha não troca o título da página.
+const HOME_HEADING = "Airsoft Americana — airsoft, tiro esportivo e equipamentos táticos";
 
 /** Vitrines por kind — kicker/título de fallback; o título da seção vence. */
-function vitrineFor(kind: string, home: StoreHome): { kicker: string; title: string; products: StoreProduct[] } | null {
+function vitrineFor(kind: string, home: StoreHome): { kicker: string; title: string; products: StoreProduct[]; href?: string } | null {
   switch (kind) {
     case "featured":
       return { kicker: "Seleção da loja", title: "Destaques", products: home.featured };
@@ -48,6 +52,20 @@ function vitrineFor(kind: string, home: StoreHome): { kicker: string; title: str
     case "sale":
     case "promo":
       return { kicker: "Ofertas por tempo", title: "Promoções", products: home.sale };
+    case "preowned":
+      return {
+        kicker: "Usados e seminovos revisados",
+        title: "Seminovos e usados",
+        products: home.preowned ?? [],
+        href: "/catalogo?condicao=seminovo&disponivel=1",
+      };
+    case "soldout":
+      return {
+        kicker: "Reposição em andamento",
+        title: "Esgotados — avise-me",
+        products: home.soldOut ?? [],
+        href: "/catalogo?disponivel=0",
+      };
     default:
       return null;
   }
@@ -115,21 +133,32 @@ export default async function HomePage() {
     ...settingsFromHome,
     address: settingsFromHome.address ?? ({} as CommercialSettings["address"]),
   };
-  const hero = home.banners[0] ?? null;
   const sections = home.sections.length > 0 ? home.sections : DEFAULT_SECTIONS;
 
-  // Hero usa apenas o primeiro banner ativo
-  // Se tiver imageUploadId, usa o endpoint de serve da API; senão cai no imageDesktop (URL externa/legado)
-  const heroImage = hero?.imageUploadId
-    ? `/api/banners/image/${hero.imageUploadId}`
-    : hero?.imageDesktop || "/produtos/e0c3dc6a62a7f830.webp";
-  const heroContent = hero
+  // Hero = carrossel de banners COM imagem, em tela cheia (a arte já traz o
+  // texto dela). Banner sem imagem nunca ganha foto inventada: vira hero de
+  // texto usando os campos do próprio banner.
+  const heroBanners = home.banners.filter((b) => b.kind === "hero" || !b.kind);
+  const imageOf = (b: StoreHome["banners"][number]) =>
+    b.imageUploadId ? `/api/banners/image/${b.imageUploadId}` : b.imageDesktop;
+  const heroSlides = heroBanners
+    .map((b) => ({
+      id: b.id,
+      image: imageOf(b) ?? "",
+      mobileImage: b.imageMobileUploadId
+        ? `/api/banners/image/${b.imageMobileUploadId}`
+        : b.imageMobile || undefined,
+      href: b.link || undefined,
+      alt: b.imageAlt || b.title,
+    }))
+    .filter((s) => Boolean(s.image));
+  const textBanner = heroSlides.length === 0 ? heroBanners[0] ?? null : null;
+  const heroContent = textBanner
     ? {
-        title: hero.title || "Equipamento para jogar com segurança e confiança",
-        subtitle: hero.subtitle || "Airsoft, tiro esportivo e equipamentos táticos. Entrega para todo o Brasil.",
-        ctaLabel: hero.ctaLabel || "Ver catálogo",
-        link: hero.link || "/catalogo",
-        image: heroImage,
+        title: textBanner.title || "Equipamento para jogar com segurança e confiança",
+        subtitle: textBanner.subtitle || "Airsoft, tiro esportivo e equipamentos táticos. Entrega para todo o Brasil.",
+        ctaLabel: textBanner.ctaLabel || "Ver catálogo",
+        link: textBanner.link || "/catalogo",
       }
     : null;
 
@@ -148,7 +177,7 @@ export default async function HomePage() {
           id={id}
           kicker={vitrine.kicker}
           title={section.title?.trim() || vitrine.title}
-          href="/catalogo"
+          href={vitrine.href ?? "/catalogo?disponivel=1"}
           label="Ver tudo"
         />
         <ul className="product-grid">
@@ -165,9 +194,12 @@ export default async function HomePage() {
 
     switch (section.kind) {
       case "hero":
+        if (heroSlides.length > 0) {
+          return [<HeroCarousel key={key} slides={heroSlides} heading={HOME_HEADING} />];
+        }
         if (!heroContent) return [];
         return [
-          <section key={key} className="hero" aria-labelledby="hero-title">
+          <section key={key} className="hero hero--solo" aria-labelledby="hero-title">
             <div className="hero__grid">
               <div className="hero__copy">
                 <h1 id="hero-title" className="hero__title">
@@ -178,20 +210,7 @@ export default async function HomePage() {
                   <Link href={heroContent.link} className="btn-primary btn-lg">
                     {heroContent.ctaLabel}
                   </Link>
-                  <Link href="/catalogo" className="btn-secondary hero__secondary">
-                    Ver catálogo completo
-                  </Link>
                 </div>
-              </div>
-              <div className="hero__image">
-                <Image
-                  src={heroContent.image}
-                  alt={heroContent.title}
-                  fill
-                  priority
-                  sizes="(max-width: 1024px) 100vw, 560px"
-                  className="hero__img"
-                />
               </div>
             </div>
           </section>,
@@ -253,10 +272,16 @@ export default async function HomePage() {
 
   const rendered: React.ReactNode[] = [];
 
+  // Banner com imagem mas sem seção "hero" declarada no CMS: o carrossel
+  // entra no topo do mesmo jeito — banner ativo nunca fica invisível.
+  if (heroSlides.length > 0 && !sections.some((s) => s.kind === "hero")) {
+    rendered.push(<HeroCarousel key="hero-auto" slides={heroSlides} heading={HOME_HEADING} />);
+  }
+
   // Sem banner ativo no CMS a home ficava sem H1 e sem entrada comercial clara.
   // O hero de texto usa o mesmo vocabulário do head da loja e do rodapé — nada
   // de imagem, número ou promessa inventada.
-  if (!heroContent) {
+  if (heroSlides.length === 0 && !heroContent) {
     rendered.push(
       <section key="hero-fallback" className="hero hero--solo" aria-labelledby="hero-title">
         <div className="hero__grid">

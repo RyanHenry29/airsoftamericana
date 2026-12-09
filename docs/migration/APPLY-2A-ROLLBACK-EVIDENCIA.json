@@ -1,0 +1,46 @@
+{
+  "gerado_em": "2026-12-09T21:53:27.653Z",
+  "backup_id": "apply2a-20261209-145106",
+  "dump_sha256": "04a4c4fa9c4ab600f617a043d66b068cc71efa10341b0dd9d0a47de6d5f729e2",
+  "arquivo": "docs/migration/rollback-2a-passagem.sql",
+  "bytes": 661772,
+  "metodo": "temp tables com o estado do snapshot + UPDATE por id + delete/insert das imagens, tudo em UMA transacao com guarda de formato",
+  "teste": {
+    "cluster": "PG17 local, porta 54329 (nada em producao)",
+    "apply_simulado": {
+      "caminho_sku": 245,
+      "caminho_slug": 65,
+      "imagens_reinseridas": 631,
+      "inventory_reescritas": 245
+    },
+    "md5_snapshot": {
+      "products": "815923ebe351dc78fd796e236cfd0d00",
+      "product_variants": "149ea41c5ed865a09bc59d7d208c97b1",
+      "inventory": "84b19c5d04201d82fb3cc3e0387b0f53",
+      "product_images": "9aedb53f1556773107e73c9e2ff7c3c0"
+    },
+    "md5_pos_apply": {
+      "products": "bfbff315aaa5bc5d4072825c99c5eb35",
+      "product_variants": "03a2f44684305b8172085b5d3ad20a3d",
+      "inventory": "70344709775162c995b67f768dab0cba",
+      "product_images": "f6872adcdf9684e8cbffd6e48b855dea"
+    },
+    "md5_pos_rollback": {
+      "products": "815923ebe351dc78fd796e236cfd0d00",
+      "product_variants": "149ea41c5ed865a09bc59d7d208c97b1",
+      "inventory": "84b19c5d04201d82fb3cc3e0387b0f53",
+      "product_images": "9aedb53f1556773107e73c9e2ff7c3c0"
+    },
+    "tabelas_identicas_ao_snapshot": 4,
+    "veredito": "ROLLBACK RESTAURA O SNAPSHOT BYTE A BYTE",
+    "guarda_testada": {
+      "cenario": "catalogo alterado (1 imagem removida) antes do rollback",
+      "exit_code": 3,
+      "abortou": true,
+      "dados_intactos": true,
+      "mensagem": "GUARDA: imagens=630 (snapshot=631) — rollback abortado\r"
+    }
+  },
+  "escopo": "products, product_variants, inventory, product_images — brands e categories NAO sao tocadas",
+  "exclusao_deliberada": "inventory.reserved nao e restaurado (o apply nunca escreve esse campo; reserva viva nao pode ser cancelada por rollback)"
+}

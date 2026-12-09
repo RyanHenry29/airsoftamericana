@@ -2,6 +2,7 @@
 import { and, asc, count, desc, eq, ilike, inArray, or, sql, type SQL, type SQLWrapper } from "drizzle-orm";
 import type { Db } from "../db/index.js";
 import { schema } from "../db/index.js";
+import { decodeHtmlEntities } from "@airsoft/shared";
 
 // ——— Busca textual ————————————————————————————————————————————————
 // O banco aplica translate(lower(col)) com este mapa e casa com o termo dobrado
@@ -356,7 +357,17 @@ export async function listProducts(db: Db, input: CatalogQuery) {
     });
   })();
 
-  const totalResult = await db.select({ count: sql`count(*)` }).from(schema.products).where(whereSql);
+  // Total tem que refletir o MESMO filtro da lista. Contar só `products`
+  // quando havia filtro de variante (estoque/preço) inflava o contador e a
+  // paginação com produtos esgotados.
+  const totalResult = variantWhere
+    ? await db
+        .select({ count: sql`count(distinct ${schema.products.id})` })
+        .from(schema.products)
+        .innerJoin(schema.productVariants, eq(schema.productVariants.productId, schema.products.id))
+        .leftJoin(schema.inventory, eq(schema.inventory.variantId, schema.productVariants.id))
+        .where(and(whereSql, variantWhere))
+    : await db.select({ count: sql`count(*)` }).from(schema.products).where(whereSql);
   const total = Number(totalResult[0]?.count ?? 0);
 
   // Enriquecimento em lote (evita N+1 por produto): variantes, estoque, imagens, marcas, categorias.
@@ -438,7 +449,11 @@ export async function listProducts(db: Db, input: CatalogQuery) {
     const viewVariants: (VariantRow & { available: number })[] = variants.map((v) => {
       const stock = stockByVariant.get(v.id);
       const { productId: _pid, ...rest } = v as VariantRow & { productId: string };
-      return { ...rest, available: stock ? stock.physical - stock.reserved : 0 };
+      return {
+        ...rest,
+        name: decodeHtmlEntities(rest.name),
+        available: stock ? stock.physical - stock.reserved : 0,
+      };
     });
     const cheapest = viewVariants
       .filter((v) => v.active)
@@ -448,11 +463,12 @@ export async function listProducts(db: Db, input: CatalogQuery) {
       );
     return {
       ...product,
+      name: decodeHtmlEntities(product.name),
       variants: viewVariants,
       images,
-      brandName: brand?.name ?? null,
+      brandName: brand?.name ? decodeHtmlEntities(brand.name) : null,
       brandSlug: brand?.slug ?? null,
-      categoryName: category?.name ?? null,
+      categoryName: category?.name ? decodeHtmlEntities(category.name) : null,
       categorySlug: category?.slug ?? null,
       priceCents: cheapest ? effectivePrice(cheapest) : 0,
       listPriceCents: cheapest?.priceCents ?? 0,
@@ -652,7 +668,7 @@ export async function getProductBySlug(db: Db, slug: string) {
 
   const viewVariants = variants.map((v) => {
     const stock = stockRows.find((s) => s.variantId === v.id);
-    return { ...v, available: stock ? stock.physical - stock.reserved : 0 };
+    return { ...v, name: decodeHtmlEntities(v.name), available: stock ? stock.physical - stock.reserved : 0 };
   });
 
   const cheapest = viewVariants
@@ -665,14 +681,15 @@ export async function getProductBySlug(db: Db, slug: string) {
   return {
     product: {
       ...product,
+      name: decodeHtmlEntities(raw.name),
       variants: viewVariants,
       images,
       specs,
-      brandName: brand?.name ?? null,
+      brandName: brand?.name ? decodeHtmlEntities(brand.name) : null,
       brandSlug: brand?.slug ?? null,
-      categoryName: category?.name ?? null,
+      categoryName: category?.name ? decodeHtmlEntities(category.name) : null,
       categorySlug: category?.slug ?? null,
-      parentCategoryName: parent?.name ?? null,
+      parentCategoryName: parent?.name ? decodeHtmlEntities(parent.name) : null,
       parentCategorySlug: parent?.slug ?? null,
       priceCents: cheapest ? effectivePrice(cheapest) : 0,
       listPriceCents: cheapest?.priceCents ?? 0,
@@ -682,6 +699,7 @@ export async function getProductBySlug(db: Db, slug: string) {
     },
     related: relatedProducts.map((r) => ({
       ...r,
+      name: decodeHtmlEntities(r.name),
       imageUrl: relatedImages.find((i) => i.productId === r.id)?.url ?? null,
     })),
     compatibleIds: compatible.map((c) => c.productId),

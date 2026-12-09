@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { API_URL, adminFetch } from "../../../../lib/api";
+import { ImagePicker } from "../../../components/ImagePicker";
 
 type Category = { id: string; name: string; slug: string };
 type Brand = { id: string; name: string; slug: string };
@@ -14,6 +15,8 @@ export default function NewProductPage() {
   const [brands, setBrands] = useState<Brand[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [fotoUploadId, setFotoUploadId] = useState("");
+  const [fotoUrl, setFotoUrl] = useState("");
   const [meRole, setMeRole] = useState<string|null>(null);
   const [data, setData] = useState({
     name: "",
@@ -93,10 +96,22 @@ export default function NewProductPage() {
           ],
         }),
       });
-      const json = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
+      const json = (await res.json().catch(() => ({}))) as { error?: { message?: string }; product?: { id?: string }; id?: string };
       if (!res.ok) {
         setError(json.error?.message ?? "Falha ao cadastrar produto.");
         return;
+      }
+      const productId = json.product?.id ?? json.id;
+      const imageUrl = fotoUploadId ? `/api/banners/image/${fotoUploadId}` : fotoUrl.trim();
+      if (productId && imageUrl) {
+        const imgRes = await adminFetch(`/api/admin/products/${productId}/images`, {
+          method: "POST",
+          body: JSON.stringify({ url: imageUrl, alt: data.name.trim() }),
+        });
+        if (!imgRes.ok) {
+          setError("Produto criado, mas a foto não foi anexada. Abra o produto na lista para adicionar a foto — não crie de novo.");
+          return;
+        }
       }
       router.push("/products");
       router.refresh();
@@ -116,22 +131,21 @@ export default function NewProductPage() {
         <p className="font-mono text-[0.75rem] uppercase tracking-widest text-[#666] mt-2">
           Variação única com SKU + estoque inicial
         </p>
+        <div className="mt-4">
+          <Link href="/assistente" className="btn-outline px-6 py-3">
+            Preencher com IA
+          </Link>
+          <p className="font-mono text-[0.75rem] text-[#666] mt-2">
+            Tem a foto e as informações do produto? O assistente monta o rascunho para você conferir aqui antes de salvar.
+          </p>
+        </div>
       </header>
 
-      <form onSubmit={onSubmit} className="border border-[#111] bg-[#0a0a0a] p-8 max-w-2xl grid grid-cols-1 gap-6" noValidate>
+      <form onSubmit={onSubmit} className="border border-[#111] bg-[#0a0a0a] p-8 w-full max-w-4xl grid grid-cols-1 gap-6" noValidate>
+        <h2 className="font-display font-black text-xl text-white uppercase">1 · O produto</h2>
         <div className="field">
           <label htmlFor="name">Nome</label>
-          <input id="name" className="input" required value={data.name} onChange={(e) => setData({ ...data, name: e.target.value })} />
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="field">
-            <label htmlFor="slug">Slug</label>
-            <input id="slug" className="input" value={data.slug} onChange={(e) => setData({ ...data, slug: e.target.value })} placeholder="auto se vazio" />
-          </div>
-          <div className="field">
-            <label htmlFor="sku">SKU</label>
-            <input id="sku" className="input" required value={data.sku} onChange={(e) => setData({ ...data, sku: e.target.value })} />
-          </div>
+          <input id="name" className="input" required value={data.name} onChange={(e) => setData({ ...data, name: e.target.value })} placeholder="Ex.: Rifle de airsoft XTR 4.5" />
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div className="field">
@@ -154,54 +168,111 @@ export default function NewProductPage() {
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div className="field">
-            <label htmlFor="price">Preço (R$)</label>
-            <input id="price" className="input" inputMode="decimal" required value={data.price} onChange={(e) => setData({ ...data, price: e.target.value })} placeholder="299.90" />
+            <label htmlFor="sku">Código do produto (SKU)</label>
+            <input id="sku" className="input" required value={data.sku} onChange={(e) => setData({ ...data, sku: e.target.value })} placeholder="Ex.: LEG-1234" />
+            <p className="font-mono text-[0.75rem] text-[#666] mt-1">Código único da etiqueta e do estoque. Não pode repetir.</p>
           </div>
           <div className="field">
-            <label htmlFor="promo">Promoção (R$, opcional)</label>
+            <label htmlFor="condicao">Condição</label>
+            <select id="condicao" className="select" value={data.condicao} onChange={e=>setData({...data,condicao:e.target.value})}><option value="novo">Novo</option><option value="usado">Usado</option><option value="seminovo">Seminovo</option></select>
+            {data.condicao !== "novo" ? (
+              <>
+                <label htmlFor="conserv" className="mt-3 block">Estado de conservação <span className="text-[#dc2626]">*</span></label>
+                <input id="conserv" className="input" value={data.estadoConservacao} onChange={e=>setData({...data,estadoConservacao:e.target.value})} placeholder="Ex.: usado 3 meses, perfeito" />
+              </>
+            ) : null}
+          </div>
+        </div>
+        <div className="field">
+          <label htmlFor="description">Descrição</label>
+          <textarea id="description" className="input" rows={4} value={data.description} onChange={(e) => setData({ ...data, description: e.target.value })} placeholder="O que é o produto, o que vem na caixa, para quem serve…" />
+        </div>
+        <label className="flex items-center gap-3 text-sm font-bold">
+          <input type="checkbox" checked={data.ageRestricted} onChange={(e) => setData({ ...data, ageRestricted: e.target.checked })} className="accent-[#8bcf16]" /> Só maior de 18 anos
+          <span className="font-mono text-[0.75rem] text-[#666] font-normal">réplicas e itens com restrição de idade</span>
+        </label>
+
+        <h2 className="font-display font-black text-xl text-white uppercase mt-2">2 · Preço e estoque</h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="field">
+            <label htmlFor="price">Preço de venda (R$)</label>
+            <input id="price" className="input" inputMode="decimal" required value={data.price} onChange={(e) => setData({ ...data, price: e.target.value })} placeholder="299.90" />
+            <p className="font-mono text-[0.75rem] text-[#666] mt-1">Preço que o cliente paga na loja.</p>
+          </div>
+          <div className="field">
+            <label htmlFor="promo">Preço promocional (R$, opcional)</label>
             <input id="promo" className="input" inputMode="decimal" value={data.promo} onChange={(e) => setData({ ...data, promo: e.target.value })} placeholder="279.90" />
+            <p className="font-mono text-[0.75rem] text-[#666] mt-1">Se preencher, aparece como preço riscado na loja.</p>
           </div>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div className="field">
             <label htmlFor="stock">Estoque inicial</label>
             <input id="stock" className="input" inputMode="numeric" value={data.stock} onChange={(e) => setData({ ...data, stock: e.target.value })} />
+            <p className="font-mono text-[0.75rem] text-[#666] mt-1">Quantos você tem para vender agora.</p>
           </div>
           <div className="field">
             <label htmlFor="min">Estoque mínimo</label>
             <input id="min" className="input" inputMode="numeric" value={data.min} onChange={(e) => setData({ ...data, min: e.target.value })} />
+            <p className="font-mono text-[0.75rem] text-[#666] mt-1">Abaixo disso, o produto aparece em “Estoque baixo” no início.</p>
           </div>
         </div>
         <div className="flex flex-wrap gap-6 text-sm font-bold">
           <label className="flex items-center gap-3">
-            <input type="checkbox" checked={data.published} onChange={(e) => setData({ ...data, published: e.target.checked })} className="accent-[#8bcf16]" /> Publicado
+            <input type="checkbox" checked={data.published} onChange={(e) => setData({ ...data, published: e.target.checked })} className="accent-[#8bcf16]" /> Publicar na loja agora
           </label>
           <label className="flex items-center gap-3">
-            <input type="checkbox" checked={data.featured} onChange={(e) => setData({ ...data, featured: e.target.checked })} className="accent-[#8bcf16]" /> Destaque
-          </label>
-          <label className="flex items-center gap-3">
-            <input type="checkbox" checked={data.ageRestricted} onChange={(e) => setData({ ...data, ageRestricted: e.target.checked })} className="accent-[#8bcf16]" /> 18+
+            <input type="checkbox" checked={data.featured} onChange={(e) => setData({ ...data, featured: e.target.checked })} className="accent-[#8bcf16]" /> Destacar na página inicial
           </label>
         </div>
-        
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className="field"><label htmlFor="condicao">Condição</label><select id="condicao" className="select" value={data.condicao} onChange={e=>setData({...data,condicao:e.target.value})}><option value="novo">Novo</option><option value="usado">Usado</option><option value="seminovo">Seminovo</option></select></div>
-          <div className="field"><label htmlFor="conserv">Conservação {(data.condicao!=="novo") && <span className="text-[#dc2626]">*</span>}</label><input id="conserv" className="input" value={data.estadoConservacao} onChange={e=>setData({...data,estadoConservacao:e.target.value})} aria-required={data.condicao!=="novo"} /></div>
-          <div className="field"><label htmlFor="garantia">Garantia (dias)</label><input id="garantia" className="input" type="number" min={0} value={data.garantiaDias} onChange={e=>setData({...data,garantiaDias:e.target.value})} /></div>
+        <p className="font-mono text-[0.75rem] text-[#666] -mt-3">
+          Sem publicar, o produto fica em rascunho (só aparece no painel). Destacar coloca na vitrine da página inicial.
+        </p>
+
+        <h2 className="font-display font-black text-xl text-white uppercase mt-2">3 · Foto do produto</h2>
+        <div className="field">
+          <label>Foto principal</label>
+          <ImagePicker
+            ratio={1}
+            uploadPath="/api/admin/products/images/upload"
+            hint="JPEG, PNG ou WebP · foto quadrada · WebP 82%"
+            label="Enviar foto do produto"
+            currentUploadId={fotoUploadId || null}
+            onUpload={(uploadId: string) => { setFotoUploadId(uploadId); setFotoUrl(""); }}
+            onRemove={() => setFotoUploadId("")}
+          />
+          <p className="font-mono text-[0.75rem] text-[#666] mt-1">A foto entra junto quando você clicar em Cadastrar produto. Depois dá para trocar na página do produto.</p>
         </div>
-        <div className="field"><label htmlFor="acess">Acess?rios inclu?dos</label><input id="acess" className="input" value={data.acessoriosIncluidos} onChange={e=>setData({...data,acessoriosIncluidos:e.target.value})} /></div>
+        <details>
+          <summary className="font-mono text-[0.75rem] uppercase tracking-widest text-[#666] cursor-pointer py-1">
+            Ou colar o endereço de uma foto já hospedada
+          </summary>
+          <div className="field mt-2">
+            <label htmlFor="foto-url">Endereço da foto (URL)</label>
+            <input id="foto-url" className="input" value={fotoUrl} onChange={(e) => { setFotoUrl(e.target.value); if (e.target.value.trim()) setFotoUploadId(""); }} placeholder="https://…" />
+          </div>
+        </details>
+        <details>
+          <summary className="font-mono text-[0.75rem] uppercase tracking-widest text-[#666] cursor-pointer py-1">
+            Mais detalhes (opcional)
+          </summary>
+          <div className="grid grid-cols-1 gap-6 mt-4">
+            <div className="field">
+              <label htmlFor="slug">Endereço na loja</label>
+              <input id="slug" className="input" value={data.slug} onChange={(e) => setData({ ...data, slug: e.target.value })} placeholder="gerado pelo nome se ficar vazio" />
+            </div>
+            <div className="field"><label htmlFor="garantia">Garantia (dias)</label><input id="garantia" className="input" type="number" min={0} value={data.garantiaDias} onChange={e=>setData({...data,garantiaDias:e.target.value})} /></div>
+        <div className="field"><label htmlFor="acess">Acessórios incluídos</label><input id="acess" className="input" value={data.acessoriosIncluidos} onChange={e=>setData({...data,acessoriosIncluidos:e.target.value})} /></div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div className="field"><label htmlFor="tags">Tags (v?rgula)</label><input id="tags" className="input" value={data.tags} onChange={e=>setData({...data,tags:e.target.value})} /></div>
           {canCost ? <div className="field"><label htmlFor="cost">Custo interno (R$)</label><input id="cost" className="input" inputMode="decimal" value={data.costCents} onChange={e=>setData({...data,costCents:e.target.value})} /><p className="font-mono text-[0.75rem] text-[#666] mt-1">Apenas pap?is autorizados; nunca p?blico.</p></div> : <p className="font-mono text-[0.75rem] text-[#666] self-end">Custo interno oculto (papel sem permiss?o).</p>}
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="field"><label htmlFor="seot">SEO title</label><input id="seot" className="input" value={data.seoTitle} onChange={e=>setData({...data,seoTitle:e.target.value})} /></div>
-          <div className="field"><label htmlFor="seod">SEO description</label><input id="seod" className="input" value={data.seoDescription} onChange={e=>setData({...data,seoDescription:e.target.value})} /></div>
+          <div className="field"><label htmlFor="seot">Título para o Google</label><input id="seot" className="input" value={data.seoTitle} onChange={e=>setData({...data,seoTitle:e.target.value})} /></div>
+          <div className="field"><label htmlFor="seod">Resumo para o Google</label><input id="seod" className="input" value={data.seoDescription} onChange={e=>setData({...data,seoDescription:e.target.value})} /></div>
         </div>
-        <div className="field">
-          <label htmlFor="description">Descrição</label>
-          <input id="description" className="input" value={data.description} onChange={(e) => setData({ ...data, description: e.target.value })} />
-        </div>
+          </div>
+        </details>
         {error && (
           <p role="alert" className="text-[#dc2626] font-mono text-xs font-bold mb-4">{error}</p>
         )}

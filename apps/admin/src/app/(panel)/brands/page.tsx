@@ -71,7 +71,7 @@ export default function BrandsPage() {
       <div className="admin-section-head">
         <div>
           <span className="admin-section-head__kicker">Catálogo</span>
-          <h1 className="admin-section-head__title">Gestão de Marcas</h1>
+          <h1 className="admin-section-head__title">Marcas</h1>
           <p className="admin-section-head__subtitle">Catálogo próprio · {items.length} marca(s)</p>
         </div>
       </div>

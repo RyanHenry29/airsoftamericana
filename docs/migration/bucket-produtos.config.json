@@ -1,0 +1,33 @@
+{
+  "bucket": "produtos",
+  "projeto": "psswdwsvybsqrflhpuqx",
+  "regiao": "ca-central-1",
+  "publico": true,
+  "file_size_limit_bytes": 904192,
+  "allowed_mime_types": [
+    "image/jpeg",
+    "image/png"
+  ],
+  "layout": "/wploja20/wp-content/uploads/<ano>/<mes>/<arquivo>",
+  "url_publica": "https://psswdwsvybsqrflhpuqx.supabase.co/storage/v1/object/public/produtos/<caminho>",
+  "arquivos_previstos": 765,
+  "bytes_previstos": 50329853,
+  "idempotencia": "upload por chave = caminho relativo; sobrescrever=true (o arquivo e o mesmo)",
+  "estrategia": {
+    "transporte": "download do legado (HTTP 200 conferido) -> upload direto para o bucket, sem disco local",
+    "verificacao": "HEAD no objeto novo comparando content-length com o legado; divergencia = erro",
+    "rollback": "apagar o bucket remove os 628 objetos; product_images só e reescrito depois do 100% de upload OK",
+    "ordem": "1) criar bucket 2) subir 628 arquivos 3) verificar 4) reescrever as 631 URLs 5) smoke da vitrine",
+    "credencial": "SUPABASE_SERVICE_ROLE_KEY em %LOCALAPPDATA%/Temp/opencode/aaenv/supabase-service.env (AUSENTE)"
+  },
+  "bloqueios": [
+    "bucket `produtos` nao existe no projeto (storage.buckets vazio)",
+    "chave de servico ausente (%LOCALAPPDATA%/Temp/opencode/aaenv/supabase-service.env)",
+    "autorizacao explicita para criar bucket e subir 628 arquivos"
+  ],
+  "observacoes": [
+    "628 URLs estao em product_images (exigem rewrite de URL no banco apos o upload)",
+    "137 URLs existem apenas dentro do JSON de `variacoes` do CSV — o importador NAO grava imagem de variacao (nao ha coluna); ficam no bucket para o recurso futuro de imagem por variacao",
+    "todos os 765 arquivos respondem 200 no legado"
+  ]
+}

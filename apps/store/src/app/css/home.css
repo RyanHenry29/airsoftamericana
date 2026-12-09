@@ -3,61 +3,64 @@
  * imagem, vitrine de produtos e o card de produto (pcard-*).
  */
 
-/* ————— Hero full-bleed ————— */
-.hero-full {
+/* ————— Hero: carrossel de banners em tela cheia —————
+   A arte do banner já carrega texto, campanha e CTA nela mesma. O palco
+   segue o formato real da imagem ativa (aspect-ratio inline medido no
+   carregamento, com clamp no componente); fora da faixa, a arte entra
+   inteira (contain) sobre o fundo borrado dela mesma — sem corte. */
+.hero-carousel {
   position: relative;
-  isolation: isolate;
-  min-height: clamp(420px, 62vh, 620px);
-  display: flex;
-  align-items: flex-end;
-  overflow: hidden;
   background: var(--base);
   border-bottom: 1px solid var(--line);
+  overflow: hidden;
 }
-.hero-full__img { object-fit: cover; z-index: -2; }
-.hero-full__scrim {
+.hero-carousel__viewport {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 21 / 9;
+  /* 740px ou 80% da altura da janela, o que for menor: em telas largas a
+     arte panorâmica chega perto da largura toda sem empurrar a vitrine
+     para fora da primeira dobra. */
+  max-height: min(740px, 80vh);
+  min-height: 220px;
+  overflow: hidden;
+}
+.hero-carousel__track {
+  display: flex;
+  height: 100%;
+  transition: transform 0.6s var(--ease-out, ease);
+}
+.hero-carousel__slide {
+  position: relative;
+  flex: 0 0 100%;
+  height: 100%;
+  overflow: hidden;
+}
+.hero-carousel__link { display: block; position: absolute; inset: 0; }
+.hero-carousel__bg {
   position: absolute;
   inset: 0;
-  z-index: -1;
-  background:
-    linear-gradient(90deg, rgb(0 0 0 / 0.92) 0%, rgb(0 0 0 / 0.72) 42%, rgb(0 0 0 / 0.18) 100%),
-    linear-gradient(0deg, rgb(0 0 0 / 0.85) 0%, rgb(0 0 0 / 0) 55%);
+  background-size: cover;
+  background-position: center;
+  filter: blur(24px) brightness(0.55);
+  transform: scale(1.15);
 }
-.hero-full__body {
+.hero-carousel__picture { display: block; position: absolute; inset: 0; }
+.hero-carousel__img {
   width: 100%;
-  max-width: var(--shell);
-  margin-inline: auto;
-  padding: clamp(2.5rem, 6vw, 5rem) clamp(1rem, 4vw, 2.5rem);
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 1rem;
+  height: 100%;
+  object-fit: contain;
+  object-position: center;
 }
-.hero-full__eyebrow {
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.24em;
-  color: var(--primary);
+@media (max-width: 767px) {
+  /* A altura segue a proporção medida da arte ativa (inclusive a versão 4:5
+     de celular, quando cadastrada). O piso evita palco raso demais quando a
+     arte é panorâmica; sem piso alto, sobra faixa escura em cima e embaixo. */
+  .hero-carousel__viewport { min-height: 200px; max-height: 600px; }
 }
-.hero-full__title {
-  margin: 0;
-  font-family: var(--font-display);
-  font-weight: 800;
-  text-transform: uppercase;
-  line-height: 0.9;
-  letter-spacing: 0.005em;
-  font-size: clamp(2.5rem, 7vw, 5.25rem);
-  color: #ffffff;
-  max-width: 18ch;
-}
-.hero-full__sub {
-  margin: 0;
-  max-width: 52ch;
-  font-size: clamp(0.95rem, 1.6vw, 1.1rem);
-  line-height: 1.55;
-  color: rgba(244 245 242 / 0.82);
+/* Sem setas nem indicadores: a troca é automática e contínua (arrasto no toque). */
+@media (prefers-reduced-motion: reduce) {
+  .hero-carousel__track { transition: none; }
 }
 
 /* ————— Grade de marcas ————— */
@@ -132,13 +135,13 @@
   display: block;
   aspect-ratio: 1 / 1;
   overflow: hidden;
-  background: #0d100d;
+  background: #ffffff;
   border: 1px solid var(--line);
   transition: border-color 0.2s ease;
 }
 .pcard-img:hover { border-color: var(--primary); }
-.pcard-img__el { object-fit: cover; transition: transform 0.5s var(--ease-out); }
-.pcard-img:hover .pcard-img__el { transform: scale(1.04); }
+.pcard-img__el { object-fit: contain; transition: transform 0.5s var(--ease-out); }
+.pcard-img:hover .pcard-img__el { transform: scale(1.03); }
 .pcard-img__fallback {
   position: absolute;
   inset: 0;
@@ -199,7 +202,7 @@
 }
 .pcard-title {
   margin: 0;
-  font-size: 0.95rem;
+  font-size: 1.05rem;
   font-weight: 600;
   line-height: 1.35;
   color: #ffffff;

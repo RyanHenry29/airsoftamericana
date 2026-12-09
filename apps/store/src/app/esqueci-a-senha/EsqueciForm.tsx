@@ -146,7 +146,7 @@ export function EsqueciForm() {
             className="auth-input"
             autoComplete="email"
             required
-            placeholder="voce@email.com"
+            placeholder="seu@email.com"
             value={email}
             onChange={(event) => setEmail(event.target.value)}
             onBlur={() => setTouched(true)}

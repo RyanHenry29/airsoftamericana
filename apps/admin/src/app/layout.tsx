@@ -23,8 +23,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="pt-BR">
-      <body className="bg-[#000] text-white font-sans antialiased">{children}</body>
+    <html lang="pt-BR" suppressHydrationWarning>
+      <body className="bg-background text-foreground font-sans antialiased">
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{var t=localStorage.getItem("aa-theme");if(t==="light"||t==="dark"){document.documentElement.dataset.theme=t}}catch(e){}`,
+          }}
+        />
+        {children}
+      </body>
     </html>
   );
 }

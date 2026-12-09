@@ -201,7 +201,7 @@ export default function HomepageSectionsPage() {
       <div className="admin-section-head">
         <div>
           <span className="admin-section-head__kicker">CMS</span>
-          <h1 className="admin-section-head__title">Seções da Homepage</h1>
+          <h1 className="admin-section-head__title">Destaques da página inicial</h1>
           <p className="admin-section-head__subtitle">
             A ordem desta lista é a ordem da loja. Desative uma seção e ela some da home;
             mude o título e o texto da loja muda junto.

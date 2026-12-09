@@ -16,6 +16,51 @@ const content = [
   { label: "Blog", href: "/blog" },
 ];
 
+/** Sistemas de tiro conhecidos na taxonomia (nome da categoria → legenda curta). */
+const SYSTEM_TAGS: Record<string, string> = {
+  AEG: "Elétrico",
+  HTA: "Rifles HTA",
+  GBBR: "Gas Blowback",
+  SPRING: "Mola",
+  AEP: "Pistola elétrica",
+  SNIPER: "Bolt-Action",
+};
+
+/**
+ * A taxonomia gravada veio sem acentos ("Comunicacao", "Municao"). A exibição
+ * corrige os nomes conhecidos — o slug e a busca continuam os mesmos.
+ */
+const DISPLAY_FIX: Record<string, string> = {
+  comunicacao: "Comunicação",
+  "optica e visada": "Óptica e Visada",
+  municao: "Munição",
+  "municao calibre .50": "Munição Calibre .50",
+  "esferas de aco e chumbinho": "Esferas de Aço e Chumbinho",
+  "caixa de municao": "Caixa de Munição",
+  "acessorios para carabina de pressao": "Acessórios para Carabina de Pressão",
+  "acessorios para airsoft": "Acessórios para Airsoft",
+  "acessorios para magazine": "Acessórios para Magazine",
+  "municoes e gas": "Munições e Gás",
+  "pecas internas de tiro esportivo": "Peças Internas de Tiro Esportivo",
+  "pecas internas magazines": "Peças Internas Magazines",
+  "dispositivos taticos": "Dispositivos Táticos",
+  "alca e massa de mira": "Alça e Massa de Mira",
+  "tratamento e manutencao": "Tratamento e Manutenção",
+  "municoes": "Munições",
+};
+
+function displayName(name: string): string {
+  return DISPLAY_FIX[name.trim().toLowerCase()] ?? name;
+}
+
+function systemTag(name: string): string | null {
+  const upper = name.toUpperCase();
+  for (const key of Object.keys(SYSTEM_TAGS)) {
+    if (upper.includes(key)) return SYSTEM_TAGS[key]!;
+  }
+  return null;
+}
+
 const OPEN_DELAY = 100;
 const CLOSE_DELAY = 200;
 
@@ -84,7 +129,7 @@ export function DeptStrip({ categories = [] }: { categories?: StoreCategoryNode[
               aria-expanded={panel?.id === cat.id}
               prefetch={false}
             >
-              {cat.name}
+              {displayName(cat.name)}
               <ChevronDown size={13} strokeWidth={2.2} className="dept-strip__chev" aria-hidden="true" />
             </Link>
           </div>
@@ -109,18 +154,37 @@ export function DeptStrip({ categories = [] }: { categories?: StoreCategoryNode[
           onMouseEnter={clearTimers}
           onMouseLeave={scheduleClose}
         >
+          {(() => {
+            const systems = (panel.children ?? [])
+              .flatMap((child) => child.children ?? [])
+              .filter((g) => systemTag(g.name));
+            if (systems.length < 3) return null;
+            return (
+              <div className="mega-systems">
+                <span className="mega-systems__label">Escolha pelo sistema de tiro</span>
+                <div className="mega-systems__row">
+                  {systems.map((s) => (
+                    <Link key={s.id} href={`/catalogo?categoria=${s.slug}`} className="mega-system-chip" prefetch={false}>
+                      <span className="mega-system-chip__name">{s.name}</span>
+                      <span className="mega-system-chip__sub">{systemTag(s.name)}</span>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
           <div className="mega-grid">
             <div className="mega-cols">
               {panel.children?.map((child) => (
                 <div key={child.id} className="mega-col">
                   <Link href={`/catalogo?categoria=${child.slug}`} className="mega-group-title" prefetch={false}>
-                    {child.name}
+                    {displayName(child.name)}
                   </Link>
                   <ul className="mega-links">
                     {child.children?.map((grand) => (
                       <li key={grand.id}>
                         <Link href={`/catalogo?categoria=${grand.slug}`} prefetch={false}>
-                          {grand.name}
+                          {displayName(grand.name)}
                           {grand.ageRestricted && <span className="age18">18+</span>}
                         </Link>
                       </li>
@@ -161,7 +225,7 @@ export function DeptStrip({ categories = [] }: { categories?: StoreCategoryNode[
               ) : null}
               <div className="mega-highlight__body">
                 <span className="mega-title">Categoria</span>
-                <h4>{panel.name}</h4>
+                <h4>{displayName(panel.name)}</h4>
                 {panel.description && <p>{panel.description}</p>}
                 <Link href={`/catalogo?categoria=${panel.slug}`} className="mega-all" prefetch={false}>
                   Ver tudo em {panel.name} →

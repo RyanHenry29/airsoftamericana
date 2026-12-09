@@ -182,7 +182,7 @@ function LoginForm({ onLogin }: { onLogin: NonNullable<Props["onLogin"]> }) {
     <motion.form noValidate animate={s.controls} className="space-y-5"
       onSubmit={(e) => { e.preventDefault(); v.submit(); if (err.email || err.password) return; s.run(() => onLogin({ email: email.trim(), password, remember })); }}>
       <Field label="E-mail" icon={<Mail size={16} />} error={v.show("email") ? err.email : undefined} valid={emailOk(email)}>
-        {(p) => <input {...p} type="email" value={email} onChange={(e) => setEmail(e.target.value)} onBlur={v.blur("email")} placeholder="voce@email.com" autoComplete="email" className={inputCls} />}
+        {(p) => <input {...p} type="email" value={email} onChange={(e) => setEmail(e.target.value)} onBlur={v.blur("email")} placeholder="seu@email.com" autoComplete="email" className={inputCls} />}
       </Field>
       <Field label="Senha" icon={<Lock size={16} />} error={v.show("password") ? err.password : undefined}>
         {(p) => <PasswordInput p={p} value={password} onChange={setPassword} onBlur={v.blur("password")} placeholder="Sua senha" autoComplete="current-password" />}
@@ -238,14 +238,14 @@ function RegisterForm({ onRegister }: { onRegister: NonNullable<Props["onRegiste
       </Field>
       <div className="grid gap-5 sm:grid-cols-2">
         <Field label="E-mail" icon={<Mail size={16} />} error={show("email")} valid={!err.email}>
-          {(p) => <input {...p} type="email" value={f.email} onChange={(e) => set("email")(e.target.value)} onBlur={v.blur("email")} placeholder="voce@email.com" autoComplete="email" className={inputCls} />}
+          {(p) => <input {...p} type="email" value={f.email} onChange={(e) => set("email")(e.target.value)} onBlur={v.blur("email")} placeholder="seu@email.com" autoComplete="email" className={inputCls} />}
         </Field>
         <Field label="WhatsApp" icon={<Phone size={16} />} optional>
-          {(p) => <input {...p} inputMode="tel" value={f.phone} onChange={(e) => set("phone", maskPhone)(e.target.value)} onBlur={v.blur("phone")} placeholder="(19) 99999-9999" autoComplete="tel" className={inputCls} />}
+          {(p) => <input {...p} inputMode="tel" value={f.phone} onChange={(e) => set("phone", maskPhone)(e.target.value)} onBlur={v.blur("phone")} placeholder="(19) 9xxxx-xxxx" autoComplete="tel" className={inputCls} />}
         </Field>
       </div>
       <Field label="CPF" icon={<FileText size={16} />} optional error={show("cpf")} hint="Usado na nota fiscal. Pode preencher depois, no checkout.">
-        {(p) => <input {...p} inputMode="numeric" value={f.cpf} onChange={(e) => set("cpf", maskCpf)(e.target.value)} onBlur={v.blur("cpf")} placeholder="000.000.000-00" className={inputCls} />}
+        {(p) => <input {...p} inputMode="numeric" autoComplete="off" value={f.cpf} onChange={(e) => set("cpf", maskCpf)(e.target.value)} onBlur={v.blur("cpf")} placeholder="000.000.000-00" className={inputCls} />}
       </Field>
 
       <div className="space-y-3">
@@ -369,7 +369,7 @@ export function AuthScreen({ initialMode = "login", onLogin, onRegister, onGoogl
 
   return (
     <MotionConfig reducedMotion="user">
-      <main className="flex min-h-screen items-center justify-center bg-background px-4 py-12">
+      <main className="auth-grid-bg flex min-h-screen items-center justify-center bg-background px-4 py-12">
         <div className="w-full max-w-[440px]">
           {/* Brand compacta + voltar pra loja */}
           <div className="mb-8 flex items-center justify-between">
@@ -379,6 +379,7 @@ export function AuthScreen({ initialMode = "login", onLogin, onRegister, onGoogl
             </Link>
           </div>
 
+          <div className="rounded-[var(--radius)] border border-border border-t-2 border-t-primary bg-card p-6 shadow-[var(--shadow-lift)] sm:p-8">
           {/* Abas de modo */}
           <LayoutGroup>
             <div role="tablist" aria-label="Acesso à conta" className="relative mb-8 grid grid-cols-2 rounded-[var(--radius)] border border-border bg-base p-1">
@@ -461,6 +462,7 @@ export function AuthScreen({ initialMode = "login", onLogin, onRegister, onGoogl
           <p className="mt-8 flex items-center justify-center gap-1.5 border-t border-border pt-6 text-xs text-muted-foreground/70">
             <ShieldCheck size={14} /> Dados protegidos conforme a LGPD
           </p>
+          </div>
         </div>
       </main>
     </MotionConfig>

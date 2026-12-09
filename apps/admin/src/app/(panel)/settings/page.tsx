@@ -214,7 +214,7 @@ export default function SettingsPage() {
       <div className="admin-section-head">
         <div>
           <span className="admin-section-head__kicker">Loja</span>
-          <h1 className="admin-section-head__title">Configurações</h1>
+          <h1 className="admin-section-head__title">Dados da loja</h1>
           <p className="admin-section-head__subtitle">
             Fonte única das regras da loja: o que você salvar aqui aparece no topo, na home, no
             checkout, no rastreamento e nas páginas de termos — sem valor repetido em código.
@@ -266,6 +266,7 @@ export default function SettingsPage() {
             <label htmlFor="st-carriers">Transportadoras (separadas por vírgula)</label>
             <input id="st-carriers" className="input w-full" placeholder="Correios PAC, SEDEX"
               value={comm.carriers} onChange={(e) => setComm({ ...comm, carriers: e.target.value })} />
+            <p className="hint">Lista exibida na loja. As cotações atuais são PAC, SEDEX e entrega local.</p>
           </div>
           <div className="field">
             <label htmlFor="st-hours">Horário de atendimento</label>
@@ -279,10 +280,17 @@ export default function SettingsPage() {
               value={comm.announcement} onChange={(e) => setComm({ ...comm, announcement: e.target.value })} />
           </div>
 
+          <p className="admin-notice md:col-span-4" role="note" style={{ marginBottom: 0 }}>
+            Os números abaixo são o WhatsApp público da loja (o que o cliente vê). O botão
+            “Ajuda” do painel fala com o programador — número separado, que não se troca aqui.
+          </p>
+
           <div className="field">
-            <label htmlFor="st-whatsapp">WhatsApp de contato</label>
-            <input id="st-whatsapp" className="input w-full" placeholder="5519999999999"
+            <label htmlFor="st-whatsapp">WhatsApp da loja (contato)</label>
+            <input id="st-whatsapp" className="input w-full" type="tel" inputMode="tel" autoComplete="tel"
+              placeholder="DDI + DDD + número, só dígitos"
               value={comm.whatsapp} onChange={(e) => setComm({ ...comm, whatsapp: e.target.value })} />
+            <p className="hint">Usado em atendimento, guias e rodapé quando o campo do rodapé está vazio.</p>
           </div>
           <div className="field">
             <label htmlFor="st-email">E-mail de contato</label>
@@ -295,9 +303,11 @@ export default function SettingsPage() {
               value={comm.instagram} onChange={(e) => setComm({ ...comm, instagram: e.target.value })} />
           </div>
           <div className="field">
-            <label htmlFor="st-swa">WhatsApp do rodapé</label>
-            <input id="st-swa" className="input w-full" placeholder="5519999999999"
+            <label htmlFor="st-swa">WhatsApp da loja (rodapé)</label>
+            <input id="st-swa" className="input w-full" type="tel" inputMode="tel" autoComplete="tel"
+              placeholder="DDI + DDD + número, só dígitos"
               value={comm.socialWhatsapp} onChange={(e) => setComm({ ...comm, socialWhatsapp: e.target.value })} />
+            <p className="hint">Se preenchido, é este número que o link do rodapé abre. Manter igual ao de contato.</p>
           </div>
 
           <div className="field md:col-span-2">

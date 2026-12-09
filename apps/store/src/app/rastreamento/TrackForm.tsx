@@ -137,7 +137,7 @@ export function TrackForm() {
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="voce@email.com"
+            placeholder="seu@email.com"
             required
           />
         </div>

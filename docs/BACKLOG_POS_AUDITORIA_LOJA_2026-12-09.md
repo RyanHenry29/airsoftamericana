@@ -1,7 +1,8 @@
 # Backlog pós-auditoria da loja — 2026-12-09
 
 Fonte: auditoria externa da loja (`https://airsoftamericana.vercel.app`), recebida em 2026-12-09.
-Status: **registrado, execução pendente** (aguarda priorização do dono da loja).
+Status: **registrado**; revalidação em código em 2026-12-09 — ver seção final.
+Itens que dependem de credencial/autorização externa seguem pendentes lá.
 Referência cruzada: `docs/CHECKLIST_OPERACIONAL_LANCAMENTO.md`.
 
 Este documento é a lista de trabalho. Nada aqui foi implementado ainda; nada aqui autoriza mudança de gateway, estoque, preços ou dados de produção sem plano e autorização separada.
@@ -218,3 +219,32 @@ de DNS (fora do alcance deste trabalho; requer registro no provedor de DNS).
 7. Catálogo da Airsoft Americana
 8. Termos de uso e compra da Airsoft Americana
 9. Frete e entrega da Airsoft Americana
+
+## Revalidação autônoma — 2026-12-09 (sessão local, sem produção)
+
+- Banco local: 34 migrations aplicadas + seed. `/api/store/settings` e
+  `/api/store/home` respondem sem `42P01`. WhatsApp público da loja =
+  `5519984504992` (banco, Admin → Dados da loja); botão Ajuda do painel =
+  programador `5511919443132` (`AdminNav.tsx`, mensagem pronta).
+- Item 2 (telefone): fechado em código — `formatBrazilianPhone` (shared,
+  testado) + rodapé com fonte única para link e texto exibido.
+- Item 1 (rastreamento): linha do tempo em código (`TrackForm` timeline/
+  events + carrier/`trackingUrl`; API de track devolve `timeline`).
+  Conferir com pedido real em produção.
+- Item 3 (esgotado): `ProductCard` mostra AVISE-ME para `available <= 0`
+  (sem botão Comprar); home tem vitrine `soldout` separada.
+- Item 4 (idade no servidor): `services/checkout.ts` exige
+  `ageVerifiedAt`, nascimento ≥ 18 calculado no servidor ou `ageConfirmed`
+  para item restrito (produto ou categoria). Fechado em código.
+- Item 5 (frete, fonte única): cotação serverless (`apps/api/index.ts`)
+  unificada em `calculateShipping` — mesma engine do checkout e da rota
+  Fastify (`days` canônico + `estimatedDays` alias). Modalidades exibidas
+  vêm de `settings.shipping_carriers` (PAC/SEDEX/entrega local hoje).
+- Itens 6–10 (sandbox ponta a ponta, Melhor Envio/Correios, observabilidade
+  externa): dependem de credenciais e autorização separada — não executados.
+- DNS (checagem 2026-12-09): `admin.` e `api.` NXDOMAIN; apex →
+  216.172.173.17. Bloqueio externo: criar registros A `admin` e `api` →
+  `76.76.21.21` no registrador.
+- Gates locais: `npm run verify` verde (tsc ×4; shared 32/32; api
+  591 passed/1 skipped; raiz 92/92; locks ok). Inspeção visual via browser
+  indisponível nesta sessão (engine não publicada).

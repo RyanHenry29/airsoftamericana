@@ -1,0 +1,309 @@
+{
+  "redirects": [
+    {
+      "source": "/produto/pistola-airsoft-1911-aw-custom-ne2002-μολων-λαβε/",
+      "destination": "/pistola-airsoft-1911-aw-custom-ne2002-molon-labe",
+      "permanent": true
+    },
+    {
+      "source": "/categoria-produto/sem-categoria/",
+      "destination": "/catalogo",
+      "permanent": true
+    },
+    {
+      "source": "/categoria-produto/airsofts/rifleseletricos/",
+      "destination": "/catalogo?categoria=rifles-de-airsoft",
+      "permanent": true
+    },
+    {
+      "source": "/categoria-produto/airsofts/pistolasagas/",
+      "destination": "/catalogo?categoria=pistolas-a-gas-gbb",
+      "permanent": true
+    },
+    {
+      "source": "/categoria-produto/airsofts/pistolaseletricas/",
+      "destination": "/catalogo?categoria=pistolas-eletricas-aep",
+      "permanent": true
+    },
+    {
+      "source": "/categoria-produto/airsofts/snipers/",
+      "destination": "/catalogo?categoria=snipers-de-airsoft",
+      "permanent": true
+    },
+    {
+      "source": "/categoria-produto/equipamentos/miras/",
+      "destination": "/catalogo?categoria=red-green-dot",
+      "permanent": true
+    },
+    {
+      "source": "/categoria-produto/equipamentos/miras/red-dot/",
+      "destination": "/catalogo?categoria=red-green-dot",
+      "permanent": true
+    },
+    {
+      "source": "/categoria-produto/equipamentos/",
+      "destination": "/catalogo?categoria=loadout",
+      "permanent": true
+    },
+    {
+      "source": "/categoria-produto/pecas-externas/",
+      "destination": "/catalogo?categoria=upgrades-airsoft",
+      "permanent": true
+    },
+    {
+      "source": "/categoria-produto/pecas-externas/zarelhos/",
+      "destination": "/catalogo?categoria=hand-guards",
+      "permanent": true
+    },
+    {
+      "source": "/categoria-produto/pecas-externas/adaptadoresderosca/",
+      "destination": "/catalogo?categoria=trilhos-e-suportes",
+      "permanent": true
+    },
+    {
+      "source": "/categoria-produto/equipamentos/bipes/",
+      "destination": "/catalogo?categoria=coturnos",
+      "permanent": true
+    },
+    {
+      "source": "/categoria-produto/equipamentos/comunicacao/",
+      "destination": "/catalogo?categoria=comunicacao",
+      "permanent": true
+    },
+    {
+      "source": "/categoria-produto/equipamentos/granadas/",
+      "destination": "/catalogo?categoria=dispositivos-taticos",
+      "permanent": true
+    },
+    {
+      "source": "/categoria-produto/equipamentos/miras/scope/",
+      "destination": "/catalogo?categoria=lunetas",
+      "permanent": true
+    },
+    {
+      "source": "/categoria-produto/equipamentos/miras/acog/",
+      "destination": "/catalogo?categoria=lunetas",
+      "permanent": true
+    },
+    {
+      "source": "/categoria-produto/municao/",
+      "destination": "/catalogo?categoria=esferas-de-aco-e-chumbinho",
+      "permanent": true
+    },
+    {
+      "source": "/categoria-produto/municao/bbs/",
+      "destination": "/catalogo?categoria=esferas-de-aco-e-chumbinho",
+      "permanent": true
+    },
+    {
+      "source": "/categoria-produto/protecao/oculos/",
+      "destination": "/catalogo?categoria=oculos-e-lentes",
+      "permanent": true
+    },
+    {
+      "source": "/categoria-produto/protecao/joelheiras/",
+      "destination": "/catalogo?categoria=joelheira-e-cotoveleira",
+      "permanent": true
+    },
+    {
+      "source": "/categoria-produto/protecao/mascaras/",
+      "destination": "/catalogo?categoria=mascaras",
+      "permanent": true
+    },
+    {
+      "source": "/categoria-produto/protecao/bones/",
+      "destination": "/catalogo?categoria=chapeus-e-gorros",
+      "permanent": true
+    },
+    {
+      "source": "/categoria-produto/protecao/shemagh/",
+      "destination": "/catalogo?categoria=shemags-e-lencos",
+      "permanent": true
+    },
+    {
+      "source": "/categoria-produto/vestuario/combat-shirt/",
+      "destination": "/catalogo?categoria=combat-shirts-e-gandolas",
+      "permanent": true
+    },
+    {
+      "source": "/categoria-produto/protecao/capacetes/",
+      "destination": "/catalogo?categoria=capacetes",
+      "permanent": true
+    },
+    {
+      "source": "/categoria-produto/equipamentos/grips/",
+      "destination": "/catalogo?categoria=hand-guards",
+      "permanent": true
+    },
+    {
+      "source": "/categoria-produto/vestuario/calcas/",
+      "destination": "/catalogo?categoria=calcas-taticas",
+      "permanent": true
+    },
+    {
+      "source": "/categoria-produto/vestuario/gandola/",
+      "destination": "/catalogo?categoria=combat-shirts-e-gandolas",
+      "permanent": true
+    },
+    {
+      "source": "/categoria-produto/equipamentos/bandoleiras/",
+      "destination": "/catalogo?categoria=bandoleiras",
+      "permanent": true
+    },
+    {
+      "source": "/categoria-produto/equipamentos/mochilas-e-hidratacao/",
+      "destination": "/catalogo?categoria=camelback-e-cantis",
+      "permanent": true
+    },
+    {
+      "source": "/categoria-produto/municao/gas/",
+      "destination": "/catalogo?categoria=municoes-e-gas",
+      "permanent": true
+    },
+    {
+      "source": "/categoria-produto/pecas-internas/precisao-e-canos/",
+      "destination": "/catalogo?categoria=canos-de-precisao",
+      "permanent": true
+    },
+    {
+      "source": "/categoria-produto/pecas-internas/gearbox/",
+      "destination": "/catalogo?categoria=gearbox",
+      "permanent": true
+    },
+    {
+      "source": "/categoria-produto/pecas-internas/pecas-sniper/",
+      "destination": "/catalogo?categoria=upgrade-sniper",
+      "permanent": true
+    },
+    {
+      "source": "/categoria-produto/pecas-internas/pecas-pistolas/",
+      "destination": "/catalogo?categoria=upgrade-pistola",
+      "permanent": true
+    },
+    {
+      "source": "/categoria-produto/pecas-internas/graxas-e-silicones/",
+      "destination": "/catalogo?categoria=manutencao",
+      "permanent": true
+    },
+    {
+      "source": "/categoria-produto/municao/baterias-e-carregadores/",
+      "destination": "/catalogo?categoria=baterias-e-carregadores",
+      "permanent": true
+    },
+    {
+      "source": "/categoria-produto/vestuario/camisetas/",
+      "destination": "/catalogo?categoria=camisetas",
+      "permanent": true
+    },
+    {
+      "source": "/categoria-produto/protecao/calcados/",
+      "destination": "/catalogo?categoria=coturnos",
+      "permanent": true
+    },
+    {
+      "source": "/categoria-produto/municao/magazines/",
+      "destination": "/catalogo?categoria=magazines",
+      "permanent": true
+    },
+    {
+      "source": "/categoria-produto/equipamentos/coldres/",
+      "destination": "/catalogo?categoria=coldres",
+      "permanent": true
+    },
+    {
+      "source": "/categoria-produto/equipamentos/porta-carregadores/",
+      "destination": "/catalogo?categoria=porta-magazine",
+      "permanent": true
+    },
+    {
+      "source": "/categoria-produto/protecao/luvas/",
+      "destination": "/catalogo?categoria=luvas-taticas",
+      "permanent": true
+    },
+    {
+      "source": "/categoria-produto/pecas-internas/molas/",
+      "destination": "/catalogo?categoria=molas-de-airsoft",
+      "permanent": true
+    },
+    {
+      "source": "/categoria-produto/pecas-internas/motor/",
+      "destination": "/catalogo?categoria=motores",
+      "permanent": true
+    },
+    {
+      "source": "/categoria-produto/pecas-externas/flash-hiders/",
+      "destination": "/catalogo?categoria=cano-externo",
+      "permanent": true
+    },
+    {
+      "source": "/categoria-produto/equipamentos/fiel/",
+      "destination": "/catalogo?categoria=coldres",
+      "permanent": true
+    },
+    {
+      "source": "/categoria-produto/vestuario/bermuda/",
+      "destination": "/catalogo?categoria=bermudas",
+      "permanent": true
+    },
+    {
+      "source": "/categoria-produto/protecao/colete/",
+      "destination": "/catalogo?categoria=coletes",
+      "permanent": true
+    },
+    {
+      "source": "/produto/:slug",
+      "destination": "/:slug",
+      "permanent": true
+    },
+    {
+      "source": "/produto-tag/:slug",
+      "destination": "/busca?q=:slug",
+      "permanent": true
+    },
+    {
+      "source": "/category/:slug",
+      "destination": "/catalogo",
+      "permanent": true
+    },
+    {
+      "source": "/tag/:slug",
+      "destination": "/busca?q=:slug",
+      "permanent": true
+    },
+    {
+      "source": "/author/:slug",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/page/:n",
+      "destination": "/catalogo?page=:n",
+      "permanent": true
+    },
+    {
+      "source": "/politica-de-privacidade",
+      "destination": "/privacidade",
+      "permanent": true
+    },
+    {
+      "source": "/carrinho",
+      "destination": "/cart",
+      "permanent": true
+    },
+    {
+      "source": "/finalizar-compra",
+      "destination": "/checkout",
+      "permanent": true
+    },
+    {
+      "source": "/minha-conta",
+      "destination": "/conta",
+      "permanent": true
+    },
+    {
+      "source": "/contato",
+      "destination": "/atendimento",
+      "permanent": true
+    }
+  ]
+}

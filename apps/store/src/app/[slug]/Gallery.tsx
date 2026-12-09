@@ -9,8 +9,16 @@ import type { StoreImage } from "../lib/store";
 export function Gallery({ images, name }: { images: StoreImage[]; name: string }) {
   const [active, setActive] = useState(0);
   const [zoom, setZoom] = useState(false);
+  const [origin, setOrigin] = useState("50% 50%");
   const list = images.length > 0 ? images : [];
   const current = list[active] ?? list[0]!;
+
+  function panTo(e: React.MouseEvent<HTMLDivElement>) {
+    const r = e.currentTarget.getBoundingClientRect();
+    const x = Math.min(100, Math.max(0, ((e.clientX - r.left) / r.width) * 100));
+    const y = Math.min(100, Math.max(0, ((e.clientY - r.top) / r.height) * 100));
+    setOrigin(`${x}% ${y}%`);
+  }
 
   if (list.length === 0) {
     return (
@@ -26,15 +34,20 @@ export function Gallery({ images, name }: { images: StoreImage[]; name: string }
         className="gallery__stage"
         onMouseEnter={() => setZoom(true)}
         onMouseLeave={() => setZoom(false)}
+        onMouseMove={panTo}
+        onClick={() => setZoom((z) => !z)}
       >
         <Image
           src={current.url}
           alt={current.alt ?? name}
           fill
           priority
-          sizes="(max-width: 1024px) 100vw, 50vw"
+          quality={85}
+          sizes="(max-width: 1024px) 100vw, 60vw"
+          style={{ transformOrigin: origin }}
           className={`gallery__img ${zoom ? "is-zoom" : ""}`}
         />
+        <span className="gallery__zoomhint" aria-hidden="true">Passe o mouse para ampliar</span>
       </div>
 
       {list.length > 1 && (

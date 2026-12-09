@@ -15,6 +15,8 @@ type Banner = {
   imageDesktop?: string | null;
   imageMobile?: string | null;
   imageUploadId?: string | null;
+  imageMobileUploadId?: string | null;
+  imageAlt?: string | null;
   link?: string | null;
   kind?: string;
   startsAt?: string | null;
@@ -23,10 +25,6 @@ type Banner = {
   position?: number;
   createdAt?: string;
 };
-
-function brl(cents: number) {
-  return (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-}
 
 export default function BannersPage() {
   const [items, setItems] = useState<Banner[]>([]);
@@ -38,7 +36,7 @@ export default function BannersPage() {
   const [editing, setEditing] = useState<string | null>(null);
   const [form, setForm] = useState<Partial<Banner>>({
     title: "", subtitle: "", eyebrow: "", ctaLabel: "",
-    imageDesktop: "", imageMobile: "", imageUploadId: "",
+    imageDesktop: "", imageMobile: "", imageUploadId: "", imageMobileUploadId: "", imageAlt: "",
     link: "", kind: "hero", active: true, position: 0,
   });
   useGateRedirect(failure);
@@ -68,6 +66,15 @@ export default function BannersPage() {
 
   async function create(e: React.FormEvent) {
     e.preventDefault(); if (busy) return;
+    // Banner hero É a imagem: sem arte, o banner nem é criado.
+    if ((form.kind ?? "hero") === "hero" && !form.imageUploadId && !form.imageDesktop) {
+      setError("Envie a imagem do banner antes de criar. O banner hero aparece na loja como a imagem inteira, em tela cheia.");
+      return;
+    }
+    if ((form.imageUploadId || form.imageDesktop) && !form.imageAlt?.trim()) {
+      setError("Descreva a imagem no campo “Texto alternativo” — é ele que aparece se a imagem não carregar e que leitores de tela leem.");
+      return;
+    }
     setBusy(true); setError(""); setNotice("");
     try {
       await adminJson("/api/admin/banners", {
@@ -80,6 +87,8 @@ export default function BannersPage() {
           imageDesktop: form.imageDesktop?.trim() || null,
           imageMobile: form.imageMobile?.trim() || null,
           imageUploadId: form.imageUploadId?.trim() || null,
+          imageMobileUploadId: form.imageMobileUploadId?.trim() || null,
+          imageAlt: form.imageAlt?.trim() || null,
           link: form.link?.trim() || null,
           kind: form.kind ?? "hero",
           active: form.active ?? true,
@@ -87,7 +96,7 @@ export default function BannersPage() {
         }),
       });
       setForm({ title: "", subtitle: "", eyebrow: "", ctaLabel: "",
-        imageDesktop: "", imageMobile: "", imageUploadId: "", link: "", kind: "hero", active: true, position: 0 });
+        imageDesktop: "", imageMobile: "", imageUploadId: "", imageMobileUploadId: "", imageAlt: "", link: "", kind: "hero", active: true, position: 0 });
       setEditing(null);
       setNotice("Banner criado.");
       load();
@@ -98,7 +107,12 @@ export default function BannersPage() {
   }
 
   async function saveEdit(id: string) {
-    if (busy) return; setBusy(true); setError(""); setNotice("");
+    if (busy) return;
+    if ((form.imageUploadId || form.imageDesktop) && !form.imageAlt?.trim()) {
+      setError("Descreva a imagem no campo “Texto alternativo” antes de salvar.");
+      return;
+    }
+    setBusy(true); setError(""); setNotice("");
     try {
       await adminJson(`/api/admin/banners/${id}`, {
         method: "PATCH",
@@ -110,6 +124,8 @@ export default function BannersPage() {
           ...(form.imageDesktop !== undefined ? { imageDesktop: form.imageDesktop?.trim() || null } : {}),
           ...(form.imageMobile !== undefined ? { imageMobile: form.imageMobile?.trim() || null } : {}),
           ...(form.imageUploadId !== undefined ? { imageUploadId: form.imageUploadId?.trim() || null } : {}),
+          ...(form.imageMobileUploadId !== undefined ? { imageMobileUploadId: form.imageMobileUploadId?.trim() || null } : {}),
+          ...(form.imageAlt !== undefined ? { imageAlt: form.imageAlt?.trim() || null } : {}),
           ...(form.link !== undefined ? { link: form.link?.trim() || null } : {}),
           ...(form.kind !== undefined ? { kind: form.kind } : {}),
           ...(form.active !== undefined ? { active: form.active } : {}),
@@ -150,8 +166,8 @@ export default function BannersPage() {
       <div className="admin-section-head">
         <div>
           <span className="admin-section-head__kicker">CMS</span>
-          <h1 className="admin-section-head__title">Banners da Homepage</h1>
-          <p className="admin-section-head__subtitle">O banner com <strong>kind = "hero"</strong> vira o destaque principal da loja. Troque a foto a qualquer hora.</p>
+          <h1 className="admin-section-head__title">Banners da página inicial</h1>
+          <p className="admin-section-head__subtitle">Os banners aparecem um de cada vez, em tela cheia, no topo da loja. A imagem é a arte inteira (texto da campanha nela mesma) — envie a imagem larga e escolha para onde o clique leva o cliente.</p>
         </div>
       </div>
 
@@ -162,20 +178,13 @@ export default function BannersPage() {
         <p className="admin-notice admin-notice--ok">{notice}</p>
       ) : null}
 
-      <form onSubmit={create} className="admin-form grid grid-cols-1 md:grid-cols-4 gap-4 items-end mb-12">
-        <div className="field">
-          <label htmlFor="bn-title">Título</label>
-          <input id="bn-title" className="input w-full" required value={form.title ?? ""} onChange={e => setForm({ ...form, title: e.target.value })} />
+      <form onSubmit={create} className="admin-form grid grid-cols-1 md:grid-cols-12 gap-4 items-end mb-12">
+        <div className="field md:col-span-5">
+          <label htmlFor="bn-title">Nome do banner</label>
+          <input id="bn-title" className="input w-full" required value={form.title ?? ""} placeholder="Ex.: Promoção de rifles" onChange={e => setForm({ ...form, title: e.target.value })} />
+          <p className="font-mono text-[0.75rem] text-[#666] mt-1">Só para você achar o banner depois na lista.</p>
         </div>
-        <div className="field">
-          <label htmlFor="bn-eyebrow">Eyebrow (etiqueta)</label>
-          <input id="bn-eyebrow" className="input w-full" value={form.eyebrow ?? ""} placeholder="ex.: Lançamento" onChange={e => setForm({ ...form, eyebrow: e.target.value })} />
-        </div>
-        <div className="field">
-          <label htmlFor="bn-subtitle">Subtítulo</label>
-          <input id="bn-subtitle" className="input w-full" value={form.subtitle ?? ""} placeholder="Legenda abaixo do título" onChange={e => setForm({ ...form, subtitle: e.target.value })} />
-        </div>
-        <div className="field">
+        <div className="field md:col-span-3">
           <label htmlFor="bn-kind">Tipo</label>
           <select id="bn-kind" className="select w-full" value={form.kind ?? "hero"} onChange={e => setForm({ ...form, kind: e.target.value })}>
             {Object.entries(kindLabels).map(([k, v]) => (
@@ -183,36 +192,55 @@ export default function BannersPage() {
             ))}
           </select>
         </div>
-        <div className="md:col-span-4 field">
-          <label>Imagem do banner (hero/foto)</label>
+        <div className="field md:col-span-2">
+          <label htmlFor="bn-position">Posição</label>
+          <input id="bn-position" className="input w-full" type="number" min={0} value={form.position ?? 0} onChange={e => setForm({ ...form, position: Number(e.target.value) })} />
+          <p className="font-mono text-[0.75rem] text-[#666] mt-1">Ordem no carrossel: 0 aparece primeiro.</p>
+        </div>
+        <div className="md:col-span-2 flex items-center pb-3">
+          <label className="text-sm text-[#a8ada8] flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" checked={form.active ?? true} onChange={e => setForm({ ...form, active: e.target.checked })} />
+            Ativo
+          </label>
+        </div>
+        <div className="md:col-span-12 field">
+          <label>Imagem do banner (obrigatória no banner principal)</label>
           <ImagePicker
             onUpload={(uploadId: string, _mime: string, _sizeBytes: number) => setForm({ ...form, imageUploadId: uploadId })}
             label="Carregar imagem do banner"
             currentUploadId={form.imageUploadId ?? null}
             onRemove={() => setForm({ ...form, imageUploadId: "" })}
           />
-          <p className="field .hint">Crop automático 3:4 retrato · convertido para WebP 82% · máx. 1 MB final</p>
+          <p className="font-mono text-[0.75rem] text-[#666] mt-1">Qualquer proporção: o palco da loja se ajusta ao formato da imagem e nada é cortado. Convertida para WebP · máx. 1 MB final. O texto da campanha vai dentro da imagem.</p>
         </div>
-        <div className="field">
-          <label htmlFor="bn-link">Link do botão (opcional)</label>
+        <div className="field md:col-span-12">
+          <label htmlFor="bn-alt">Texto alternativo da imagem (obrigatório)</label>
+          <input id="bn-alt" className="input w-full" value={form.imageAlt ?? ""} placeholder="Ex.: Rifle de airsoft em promoção, com Frete Grátis" onChange={e => setForm({ ...form, imageAlt: e.target.value })} />
+          <p className="font-mono text-[0.75rem] text-[#666] mt-1">Descreva a imagem em uma frase: aparece se ela não carregar e é o que leitores de tela leem para quem não enxerga.</p>
+        </div>
+        <details className="md:col-span-12 field">
+          <summary className="font-mono text-[0.75rem] uppercase tracking-widest text-[#666] cursor-pointer py-1">
+            Imagem para celular (opcional)
+          </summary>
+          <p className="font-mono text-[0.75rem] text-[#666] mt-2 mb-3">
+            No celular a imagem principal pode ficar pequena e o texto sumir. Envie uma versão alta (4:5) com o texto legível; sem ela, a loja usa a imagem principal inteira, sem corte.
+          </p>
+          <ImagePicker
+            ratio={4 / 5}
+            hint="JPEG, PNG ou WebP · arte alta 4:5 · WebP 82%"
+            onUpload={(uploadId: string) => setForm((f) => ({ ...f, imageMobileUploadId: uploadId }))}
+            label="Carregar imagem do celular"
+            currentUploadId={form.imageMobileUploadId ?? null}
+            onRemove={() => setForm((f) => ({ ...f, imageMobileUploadId: "" }))}
+          />
+        </details>
+        <div className="field md:col-span-6">
+          <label htmlFor="bn-link">Ao clicar no banner, ir para (opcional)</label>
           <input id="bn-link" className="input w-full" value={form.link ?? ""} placeholder="/catalogo" onChange={e => setForm({ ...form, link: e.target.value })} />
+          <p className="font-mono text-[0.75rem] text-[#666] mt-1">Ex.: /catalogo para abrir a lista de produtos.</p>
         </div>
-        <div className="field">
-          <label htmlFor="bn-cta">Texto do botão (CTA)</label>
-          <input id="bn-cta" className="input w-full" value={form.ctaLabel ?? ""} placeholder="ex.: Ver catálogo" onChange={e => setForm({ ...form, ctaLabel: e.target.value })} />
-        </div>
-        <div className="field flex items-end">
-          <label className="font-mono text-[0.75rem] uppercase tracking-widest text-[#666] flex items-center gap-2">
-            <input type="checkbox" checked={form.active ?? true} onChange={e => setForm({ ...form, active: e.target.checked })} />
-            Ativo
-          </label>
-        </div>
-        <div className="field">
-          <label htmlFor="bn-position">Posição</label>
-          <input id="bn-position" className="input w-full" type="number" min={0} value={form.position ?? 0} onChange={e => setForm({ ...form, position: Number(e.target.value) })} />
-        </div>
-        <div className="md:col-span-4 flex items-end">
-          <button type="submit" className="btn-primary px-6 py-2" disabled={busy}>{busy ? "Criando…" : "Criar banner"}</button>
+        <div className="md:col-span-12 flex justify-end pr-28">
+          <button type="submit" className="btn-primary px-8 py-3" disabled={busy}>{busy ? "Criando…" : "Criar banner"}</button>
         </div>
       </form>
 
@@ -239,17 +267,52 @@ export default function BannersPage() {
                 return (
                   <tr key={b.id}>
                     <td className="p-3">
-                      {b.imageUploadId ? (
-                        <img src={`/api/banners/image/${b.imageUploadId}`} alt={b.title} className="w-16 h-16 object-cover border border-[#111]" />
+                      {isEditing ? (
+                        <div style={{ minWidth: 220 }}>
+                          <ImagePicker
+                            onUpload={(uploadId: string) => setForm((f) => ({ ...f, imageUploadId: uploadId }))}
+                            label="Trocar imagem"
+                            currentUploadId={form.imageUploadId ?? null}
+                            onRemove={() => setForm((f) => ({ ...f, imageUploadId: "" }))}
+                          />
+                          <p className="font-mono text-[0.75rem] text-[#666] mt-1">A nova imagem vale ao clicar em Salvar.</p>
+                          <details className="mt-3">
+                            <summary className="font-mono text-[0.7rem] uppercase tracking-widest text-[#666] cursor-pointer py-1">
+                              Imagem para celular (opcional)
+                            </summary>
+                            <ImagePicker
+                              ratio={4 / 5}
+                              hint="JPEG, PNG ou WebP · arte alta 4:5 · WebP 82%"
+                              onUpload={(uploadId: string) => setForm((f) => ({ ...f, imageMobileUploadId: uploadId }))}
+                              label="Carregar imagem do celular"
+                              currentUploadId={form.imageMobileUploadId ?? null}
+                              onRemove={() => setForm((f) => ({ ...f, imageMobileUploadId: "" }))}
+                            />
+                          </details>
+                        </div>
+                      ) : b.imageUploadId ? (
+                        <img src={`/api/banners/image/${b.imageUploadId}`} alt={b.title} className="w-28 h-14 object-cover border border-[#111]" />
                       ) : b.imageDesktop ? (
-                        <img src={b.imageDesktop} alt={b.title} className="w-16 h-16 object-cover border border-[#111]" />
+                        <img src={b.imageDesktop} alt={b.title} className="w-28 h-14 object-cover border border-[#111]" />
                       ) : (
-                        <span className="w-16 h-16 flex items-center justify-center border border-[#111] text-[#333] font-mono text-xs">sem foto</span>
+                        <span className="w-28 h-14 flex items-center justify-center border border-[#111] text-[#666] font-mono text-xs">sem imagem</span>
                       )}
                     </td>
                     <td className="p-3">
                       {isEditing ? (
-                        <input className="input" value={form.title ?? b.title} onChange={e => setForm({ ...form, title: e.target.value })} />
+                        <>
+                          <input className="input" value={form.title ?? b.title} onChange={e => setForm({ ...form, title: e.target.value })} />
+                          <label className="font-mono text-[0.7rem] uppercase tracking-widest text-[#666] block mt-3 mb-1" htmlFor={`bn-alt-${b.id}`}>
+                            Texto alternativo (obrigatório)
+                          </label>
+                          <input
+                            id={`bn-alt-${b.id}`}
+                            className="input"
+                            value={form.imageAlt ?? ""}
+                            placeholder="Descreva a imagem do banner"
+                            onChange={e => setForm({ ...form, imageAlt: e.target.value })}
+                          />
+                        </>
                       ) : (
                         <>
                           <div className="font-mono text-sm font-bold text-white">{b.title}</div>
@@ -278,7 +341,7 @@ export default function BannersPage() {
                         </>
                       ) : (
                         <>
-                          <button type="button" className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#111] text-[#666]" onClick={() => { setEditing(b.id); setForm({ ...b, active: !!b.active, imageUploadId: b.imageUploadId ?? "" }); }}>Editar</button>
+                          <button type="button" className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#111] text-[#666]" onClick={() => { setEditing(b.id); setForm({ ...b, active: !!b.active, imageUploadId: b.imageUploadId ?? "", imageMobileUploadId: b.imageMobileUploadId ?? "", imageAlt: b.imageAlt ?? "" }); }}>Editar</button>
                           <button type="button" className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#dc2626]/40 text-[#dc2626]" onClick={() => remove(b)} disabled={busy}>Excluir</button>
                         </>
                       )}

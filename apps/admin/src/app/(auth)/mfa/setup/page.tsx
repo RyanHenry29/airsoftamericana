@@ -166,20 +166,21 @@ export default function MfaSetupPage() {
 
   if (loading) {
     return (
-      <main className="px-6 py-24">
-        <div className="skel h-24 w-full max-w-xl" />
+      <main className="min-h-screen flex items-center justify-center px-6 py-16">
+        <div className="skel h-40 w-full max-w-md" />
       </main>
     );
   }
 
   if (codes) {
     return (
-      <main className="px-6 py-16">
-        <header className="mb-10 border-b border-[#111] pb-6 max-w-2xl">
+      <main className="min-h-screen px-6 py-12">
+        <div className="mx-auto w-full max-w-2xl">
+        <header className="mb-10 border-b border-[#111] pb-6">
           <span className="font-mono text-xs uppercase tracking-widest text-[#8bcf16] block mb-4">
             Segundo fator ativo
           </span>
-          <h1 className="font-display font-black text-4xl md:text-5xl uppercase leading-none tracking-tighter text-white">
+          <h1 className="font-display font-black text-4xl md:text-5xl uppercase leading-none tracking-tighter text-foreground">
             Guarde os códigos de recuperação
           </h1>
           <p className="font-mono text-xs text-[#dc2626] mt-4 font-bold uppercase tracking-wider">
@@ -191,7 +192,7 @@ export default function MfaSetupPage() {
         </header>
 
         <div className="border border-[#8bcf16] bg-[#050505] p-8 max-w-2xl">
-          <ul className="grid grid-cols-2 gap-3 font-mono text-sm text-white">
+          <ul className="grid grid-cols-2 gap-3 font-mono text-sm text-foreground">
             {codes.map((c) => (
               <li key={c} className="border border-[#111] px-3 py-2 tracking-wider">
                 {c}
@@ -219,17 +220,19 @@ export default function MfaSetupPage() {
           </div>
           {error ? <p role="alert" className="text-[#dc2626] font-mono text-xs font-bold mt-4">{error}</p> : null}
         </div>
+        </div>
       </main>
     );
   }
 
   return (
-    <main className="px-6 py-16">
-      <header className="mb-10 border-b border-[#111] pb-6 max-w-2xl">
+    <main className="min-h-screen px-6 py-12">
+      <div className="mx-auto w-full max-w-4xl">
+      <header className="mb-10 border-b border-[#111] pb-6">
         <span className="font-mono text-xs uppercase tracking-widest text-[#8bcf16] block mb-4">
           Obrigatório para o painel
         </span>
-        <h1 className="font-display font-black text-4xl md:text-5xl uppercase leading-none tracking-tighter text-white">
+        <h1 className="font-display font-black text-4xl md:text-5xl uppercase leading-none tracking-tighter text-foreground">
           Ative a verificação em duas etapas
         </h1>
         <p className="font-mono text-xs text-[#666] mt-4">
@@ -260,7 +263,7 @@ export default function MfaSetupPage() {
               <span className="font-mono text-[0.75rem] uppercase tracking-widest text-[#666] block mb-2">
                 Chave manual
               </span>
-              <code className="block font-mono text-xs tracking-[0.2em] text-white border border-[#111] bg-[#000] px-3 py-2 break-all">
+              <code className="block font-mono text-xs tracking-[0.2em] text-foreground border border-border bg-muted px-3 py-2 break-all">
                 {secret}
               </code>
               <p className="font-mono text-[0.75rem] text-[#333] mt-2">
@@ -323,6 +326,7 @@ export default function MfaSetupPage() {
             </button>
           </div>
         </section>
+      </div>
       </div>
     </main>
   );

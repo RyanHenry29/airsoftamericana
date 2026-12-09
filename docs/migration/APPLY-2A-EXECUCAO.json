@@ -1,0 +1,156 @@
+{
+  "modo": "DRY-RUN",
+  "started_at": "2026-12-09T22:38:17.318Z",
+  "etapas": [
+    {
+      "etapa": "artefato-csv",
+      "ok": true,
+      "detalhe": "sha256=57dc8d2adf676d3aa48de8776be2abb002ba04086269d55927348386aa4787d4"
+    },
+    {
+      "etapa": "write-set-pinado",
+      "ok": true,
+      "detalhe": "importador sha256=09f3e1a228b3ba8bc14653ff6b4c9e27a071ec14711a19680b050fd30da7cbb6 (pinado)"
+    },
+    {
+      "etapa": "backup-validado",
+      "ok": true,
+      "detalhe": "backup_id=apply2a-20261209-145106 dump sha256=04a4c4fa9c4ab600 restore_test=RESTAURAVEL E IDENTICO"
+    },
+    {
+      "etapa": "sem-import-em-andamento",
+      "ok": true,
+      "detalhe": "sessoes nao-idle=0 advisory_locks=0"
+    },
+    {
+      "etapa": "sem-drift-vs-backup",
+      "ok": false,
+      "detalhe": "products=identico · product_variants=identico · inventory=DIVERGENTE · product_images=identico"
+    },
+    {
+      "etapa": "preview",
+      "ok": true,
+      "detalhe": "valid=310 invalid=0 wouldCreate=0 wouldUpdate=310 rejected=0 checksum=57dc8d2adf676d3aa48de8776be2abb002ba04086269d55927348386aa4787d4"
+    },
+    {
+      "etapa": "invariantes-sem-divergencia-real",
+      "ok": true,
+      "detalhe": "0 divergencia(s) real(is) de conteudo"
+    },
+    {
+      "etapa": "invariantes-fora-de-texto",
+      "ok": false,
+      "detalhe": "[[\"estoque\",1]]"
+    },
+    {
+      "etapa": "normalizacoes-esperadas",
+      "ok": true,
+      "detalhe": "353 (esperado 353) em 207 produtos"
+    },
+    {
+      "etapa": "diff-categoria-marca",
+      "ok": true,
+      "detalhe": "categoria=309/309 · marca=152/152"
+    },
+    {
+      "etapa": "estoque-sem-alteracao",
+      "ok": false,
+      "detalhe": "divergencias=1 · reservas vivas=0 · min!=0=0"
+    },
+    {
+      "etapa": "variacoes-novas-zero",
+      "ok": true,
+      "detalhe": "0 variacao(oes) seria(iam) inserida(s)"
+    }
+  ],
+  "bloqueios": [
+    "sem-drift-vs-backup: products=identico · product_variants=identico · inventory=DIVERGENTE · product_images=identico",
+    "invariantes-fora-de-texto: [[\"estoque\",1]]",
+    "estoque-sem-alteracao: divergencias=1 · reservas vivas=0 · min!=0=0"
+  ],
+  "fingerprint_antes": {
+    "products": {
+      "linhas": 310,
+      "md5_snapshot": "815923ebe351dc78fd796e236cfd0d00",
+      "md5_agora": "815923ebe351dc78fd796e236cfd0d00",
+      "igual": true
+    },
+    "product_variants": {
+      "linhas": 566,
+      "md5_snapshot": "149ea41c5ed865a09bc59d7d208c97b1",
+      "md5_agora": "149ea41c5ed865a09bc59d7d208c97b1",
+      "igual": true
+    },
+    "inventory": {
+      "linhas": 566,
+      "md5_snapshot": "84b19c5d04201d82fb3cc3e0387b0f53",
+      "md5_agora": "b0a29366359c3aa21db887c02e7efc59",
+      "igual": false
+    },
+    "product_images": {
+      "linhas": 631,
+      "md5_snapshot": "9aedb53f1556773107e73c9e2ff7c3c0",
+      "md5_agora": "9aedb53f1556773107e73c9e2ff7c3c0",
+      "igual": true
+    }
+  },
+  "preview": {
+    "valid": 310,
+    "invalid": 0,
+    "wouldCreate": 0,
+    "wouldUpdate": 310,
+    "rejected": 0,
+    "checksum": "57dc8d2adf676d3aa48de8776be2abb002ba04086269d55927348386aa4787d4",
+    "invariantes": {
+      "preco": 0,
+      "promo": 0,
+      "estoque": 1,
+      "imagens": 0,
+      "variacoes": 0,
+      "descricao": 77,
+      "descricao_tecnica": 169,
+      "tags": 8,
+      "publicado": 0,
+      "destaque": 0,
+      "idade18": 0,
+      "nome": 27,
+      "slug": 0,
+      "condicao": 0,
+      "estado_conservacao": 0,
+      "itens_inclusos": 0,
+      "garantia_dias": 0,
+      "nome_variante": 21,
+      "imagens_kind": 0,
+      "imagens_alt": 51,
+      "imagens_position": 0
+    },
+    "normalizacoes": {
+      "campos": 353,
+      "produtos": 207,
+      "por_campo": {
+        "descricao": 77,
+        "descricao_tecnica": 169,
+        "nome": 27,
+        "tags": 8,
+        "nome_variante": 21,
+        "imagens_alt": 51
+      }
+    },
+    "divergencias_reais": [],
+    "write_set": {
+      "produtos_atualizados": 310,
+      "caminho_sku": 245,
+      "caminho_slug": 65,
+      "inventory_rows": 245,
+      "inventory_movements": 1,
+      "product_images": 631,
+      "product_variants_inseridas": 0,
+      "categorias_inseridas": 0,
+      "marcas_inseridas": 0,
+      "mudancas_de_categoria": 309,
+      "mudancas_de_marca": 152,
+      "campos_de_texto_normalizados": 353
+    }
+  },
+  "veredito": "BLOQUEADO"
+}

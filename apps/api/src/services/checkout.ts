@@ -363,7 +363,12 @@ export async function handleCheckout(
         createdAt: new Date(),
       });
 
-      if (couponId) await incrementCouponUsage(tx as unknown as Db, couponId);
+      if (couponId) {
+        // Limite conferido de novo DENTRO da transação: a validação do início
+        // do checkout é uma leitura; o UPDATE condicional é a garantia.
+        const redeemed = await incrementCouponUsage(tx as unknown as Db, couponId);
+        if (!redeemed) throw conflict("coupon_exhausted", "Cupom esgotado. Remova o cupom e tente de novo.");
+      }
     });
   } catch (e) {
     if (e instanceof CheckoutReplay) {

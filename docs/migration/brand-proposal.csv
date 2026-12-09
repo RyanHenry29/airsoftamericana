@@ -1,0 +1,314 @@
+woo_id;sku;slug;nome;marca_atual;marca_proposta;nome_marca;origem;confianca;status;evidencia;observacao
+21060;LEG-21060;rifle-ics-mars-cxp-dual-tone-gatilho-eletronico-semi-nova;RIFLE ICS MARS CXP DUAL TONE GATILHO ELETRONICO (semi nova);;ics;ICS;nome;media;criar_marca;ics;
+21057;LEG-21057;mira-olografica-551-black-armadillo;MIRA OLOGRAFICA 551 BLACK ARMADILLO;;armadillo;Armadillo;nome;media;criar_marca;armadillo;
+19929;LEG-19929;pistola-airsoft-gbb-army-armament-glock-r17-silver-semi-metal;PISTOLA AIRSOFT GBB ARMY ARMAMENT GLOCK R17 SILVER SEMI-METAL;army-armament;army-armament;Army Armament;descricao;alta;igual;army armament;
+18130;LEG-18130;glock-g19x-umarex-gbb-semi-nova;GLOCK G19X UMAREX GBB (semi nova);umarex;umarex;Umarex;nome;media;igual;umarex;
+18122;LEG-18122;desert-eagle-cybergun-armorer-works-usada;DESERT EAGLE CYBERGUN ARMORER WORKS (usada);armorer-works;armorer-works;Armorer Works;nome;alta;igual;armorer works;
+18107;LEG-18107;ares-knights-pro-sr16-long-semi-nova;ARES KNIGHTS PRO SR16 LONG (semi nova);;ares-amoeba;Ares Amoeba;nome;media;atualizar;ares;
+18063;LEG-18063;ares-amoeba-am-001;ARES AMOEBA AM-001 (usada);ares-amoeba;ares-amoeba;Ares Amoeba;nome;alta;igual;ares amoeba;
+18060;LEG-18060;luneta-3-9x50eg-armadillo;LUNETA 3-9X50EG ARMADILLO;;armadillo;Armadillo;nome;media;criar_marca;armadillo;
+17951;LEG-17951;luneta-4-16x50-aoir-rail-armadillo;LUNETA 4-16X50 AOIR RAIL ARMADILLO;;armadillo;Armadillo;nome;media;criar_marca;armadillo;
+17949;LEG-17949;luneta-titan-4x28-c;LUNETA TITAN 4X28 C;;titan;Titan;nome;media;criar_marca;titan;
+17860;LEG-17860;sniper-well-mb03-upada-semi-nova;SNIPER WELL MB03 UPADA (SEMI NOVA);;well;Well;nome;media;criar_marca;well;
+17853;LEG-17853;tr4-mod-0-gg-armament-semi-nova;"TR4 MOD-0 G&#038;G ARMAMENT (SEMI NOVA)";;g-g-armament;G&G Armament;nome;alta;criar_marca;g g armament;
+17840;LEG-17840;black-rain-ordance-king-arms;BLACK RAIN ORDANCE KING ARMS;king-arms;king-arms;King Arms;nome;alta;igual;king arms;
+17805;LEG-17805;ares-knights-pro-sr16-short;ARES KNIGHTS PRO SR16 SHORT;;ares-amoeba;Ares Amoeba;nome;media;atualizar;ares;
+17798;LEG-17798;ares-octarms-km07;ARES OCTARMS KM07 BLACK;;ares-amoeba;Ares Amoeba;nome;media;atualizar;ares;
+17793;LEG-17793;granada-de-fumaca-ot-smoke-eletrica;GRANADA DE FUMAÇA OT SMOKE ELÉTRICA;;;;;;sem_marca;;sem evidencia de marca - revisar
+17787;LEG-17787;granadinha-infantil;GRANADINHA INFANTIL;;;;;;sem_marca;;sem evidencia de marca - revisar
+17784;LEG-17784;alavanca-de-corte-cut-off-src;ALAVANCA DE CORTE CUT-OFF SRC;;src;SRC;nome;media;criar_marca;src;
+17776;LEG-17776;valvula-de-entrada-glock-army;VALVULA DE ENTRADA GLOCK ARMY;army-armament;army-armament;Army Armament;tag;media;igual;army armament;
+15834;LEG-15834;frame-para-glock-r17-18-army-armament;FRAME PARA GLOCK R17/18 ARMY ARMAMENT;army-armament;army-armament;Army Armament;nome;alta;igual;army armament;
+15830;LEG-15830;slide-em-metal-glock-r17-army-armament;SLIDE EM METAL GLOCK R17 ARMY ARMAMENT;army-armament;army-armament;Army Armament;nome;alta;igual;army armament;
+15814;LEG-15814;sniper-airsoft-barrett-spring;SNIPER AIRSOFT BARRETT SPRING QGK;;qgk;QGK;nome;media;criar_marca;qgk;
+15806;LEG-15806;rifle-airsoft-bolt-br47-cobra-semi-nova;RIFLE AIRSOFT BOLT BR47 COBRA (SEMI NOVA);;bolt;Bolt;nome;alta;criar_marca;bolt br47;
+15801;LEG-15801;rifle-airsoft-sa-c06-specna-arms-usada;RIFLE AIRSOFT SA-C06 SPECNA ARMS (USADA);specna-arms;specna-arms;Specna Arms;descricao;alta;igual;specna arms;
+15766;;rifle-airsoft-sa-c06-tan-specna-arms-usada;RIFLE AIRSOFT SA-C06 TAN SPECNA ARMS (USADA);;specna-arms;Specna Arms;descricao;alta;atualizar;specna arms;nao importado (sem preco no legado)
+15756;LEG-15756;sniper-sa-s02-specna-arms-tan-upada-usada;SNIPER SA-S02 SPECNA ARMS TAN UPADA (USADA);specna-arms;specna-arms;Specna Arms;descricao;alta;igual;specna arms;
+15738;LEG-15738;sniper-rossi-m24-storm;SNIPER ROSSI M24 STORM;;rossi;Rossi;descricao;alta;criar_marca;rossi;
+15732;LEG-15732;bateria-lipo-1300mah-11-1v-15c-a-30c-1stick;BATERIA LIPO 1300mAh / 11.1V / 15C A 30C 1STICK;;;;;;sem_marca;;sem evidencia de marca - revisar
+15730;LEG-15730;magazine-m4-mid-cap-140bbs-king-cinza;"MAGAZINE M4 MID-CAP 140BB&#8217;s KING CINZA";;king-arms;King Arms;nome;media;atualizar;king;
+15728;LEG-15728;sling-ada-urx4-qd-armadillo;SLING ADA URX4 QD ARMADILLO;;armadillo;Armadillo;nome;media;criar_marca;armadillo;
+15692;LEG-15692;zarelho-sling-ambidestro-armadillo;ZARELHO SLING AMBIDESTRO ARMADILLO;;armadillo;Armadillo;nome;media;criar_marca;armadillo;
+15689;LEG-15689;zarelho-sling-adap-keymod;ZARELHO SLING ADAP. KEYMOD;;;;;;sem_marca;;sem evidencia de marca - revisar
+15681;LEG-15681;sling-adaptador-dd-stral-loop-armadillo;SLING ADAPTADOR DD STRAL LOOP ARMADILLO;;armadillo;Armadillo;nome;media;criar_marca;armadillo;
+15675;LEG-15675;magazine-m4-mid-cap-130bbs;"MAGAZINE M4 MID-CAP 130BB&#8217;s";;;;;;sem_marca;;sem evidencia de marca - revisar
+15131;LEG-15131;bbs-airsoft-premium-hta-5300un;BBS AIRSOFT PREMIUM HTA 5300un.;hta-airsoft;hta-airsoft;HTA Airsoft;descricao;alta;igual;hta;
+14856;LEG-14856;bbs-assault-tango-down-0-25-0-28;BBS ASSAULT TANGO DOWN 0.25/0.28;;tango-down;Tango Down;descricao;alta;criar_marca;tango down;
+13511;LEG-13511;rifle-de-airsoft-kingarms-aeg-m4-tws-mlok-ag-211bk;RIFLE DE AIRSOFT KINGARMS AEG M4 TWS MLOK AG-211BK;king-arms;king-arms;King Arms;descricao;alta;igual;kingarms;
+13352;LEG-13352;fone-headset-z-tac-s-cancelamento-ou-amplificacao-de-ruido;FONE HEADSET Z-TAC S/CANCELAMENTO OU AMPLIFICAÇÃO DE RUÍDO;;z-tac;Z-Tac;nome;alta;criar_marca;z tac;
+13345;LEG-13345;fone-de-ouvido-headsets-para-capacete-airsoft-alta-qualidade;FONE DE OUVIDO HEADSETS PARA CAPACETE AIRSOFT ALTA QUALIDADE;;;;;;sem_marca;;sem evidencia de marca - revisar
+13184;LEG-13184;bbs-bls-0-25g-branca-4-000un;BBS BLS 0.25G BRANCA 4.000UN;;feasso;FEASSO;descricao;alta;criar_marca;feasso;
+12727;LEG-12727;pistola-de-airsoft-ics-gbb-ble-xae-tan;PISTOLA DE AIRSOFT ICS GBB BLE XAE TAN;;ics;ICS;descricao;alta;criar_marca;ics;
+12720;LEG-12720;pistola-de-airsoft-ics-gbb-ble-xae-black;PISTOLA DE AIRSOFT ICS GBB BLE XAE Black;;ics;ICS;descricao;alta;criar_marca;ics;
+12715;LEG-12715;pistola-de-airsoft-we-gbb-f-ser-f226-virus-f006-pv;PISTOLA DE AIRSOFT WE GBB F-SER F226 VIRUS (USADA);we-airsoft;we-airsoft;WE Airsoft;descricao;alta;igual;we;
+12712;LEG-12712;rifle-de-airsoft-aps-aeg-asr-m4-asr114-black;RIFLE DE AIRSOFT APS AEG ASR M4 ASR114 BLACK;aps;aps;APS;descricao;alta;igual;aps;
+12093;LEG-12093;ares-amoeba-bbs-0-28-2700-rounds-bbs-premium;ARES AMOEBA BBS 0.28 / 2700 ROUNDS BBS PREMIUM;ares-amoeba;ares-amoeba;Ares Amoeba;nome;alta;igual;ares amoeba;
+11216;LEG-11216;pistola-airsoft-src-gbb-sr92-black;PISTOLA AIRSOFT SRC GBB SR92 BLACK;;src;SRC;nome;media;criar_marca;src;
+11210;LEG-11210;conjunto-contato-de-gatilho-v3;CONJUNTO CONTATO DE GATILHO V3;;shs;SHS;descricao;alta;criar_marca;shs;
+11098;LEG-11098;magazine-gbb-m92-we;MAGAZINE GBB M92 WE;;we-airsoft;WE Airsoft;nome;media;atualizar;we;
+11096;LEG-11096;pistola-sr1911-meu-full-metal-src;PISTOLA SR1911 MEU FULL METAL SRC;;src;SRC;nome;media;criar_marca;src;
+11088;LEG-11088;pistola-sr1911-silver-src;PISTOLA SR1911 SILVER SRC;;src;SRC;nome;media;criar_marca;src;
+11017;;pistola-sr-1911-inox-src;PISTOLA SR-1911 INOX SRC;;src;SRC;nome;media;criar_marca;src;nao importado (sem preco no legado)
+10965;LEG-10965;pistola-1911-kp-07-kjw;PISTOLA 1911 KP-07 KJW;;kjw;KJW;nome;media;criar_marca;kjw;
+10959;LEG-10959;pistola-1911-kp-11;PISTOLA 1911 KP-11 KJW;;kjw;KJW;nome;media;criar_marca;kjw;
+10954;LEG-10954;pistola-de-airsoft-src-gbb-sr-1911-desert-comando;PISTOLA DE AIRSOFT SRC GBB SR-1911 DESERT COMANDO;;src;SRC;descricao;alta;criar_marca;src;
+10941;LEG-10941;pistola-1911-kp-05-kjw;PISTOLA 1911 KP-05 KJW;;kjw;KJW;nome;media;criar_marca;kjw;
+10947;LEG-10947;pistola-de-airsoft-kjw-gbb-1911-od;PISTOLA DE AIRSOFT KJW GBB 1911 OD;;kjw;KJW;descricao;alta;criar_marca;kjw;
+10939;LEG-10939;pistola-de-airsoft-kjw-gbb-full-metal-kp-08-black;PISTOLA DE AIRSOFT KJW GBB FULL METAL KP-08 BLACK;;kjw;KJW;descricao;alta;criar_marca;kjw;
+10871;LEG-10871;pistola-de-airsoft-kjw-gbb-full-metal-kp-11-black-1911-hi-capa;PISTOLA DE AIRSOFT KJW GBB FULL METAL KP-11 Black (1911 HI-CAPA);;kjw;KJW;descricao;alta;criar_marca;kjw;
+10343;LEG-10343;gear-box-aps-ver-2-silver-shell-only-aps-22;GEAR BOX APS VER.2 SILVER SHELL ONLY APS-22;aps;aps;APS;nome;media;igual;aps;
+10289;LEG-10289;magazine-15bbs-para-ak-m24-airsoft-sniper-rifle;"magazine 15bbs para A&#038;K M24 Airsoft Sniper Rifle";;a-k;A&K;descricao;alta;criar_marca;a k;
+10250;LEG-10250;rifle-airsoft-apex-m4-keymod-classic-army;RIFLE AIRSOFT APEX M4 KEYMOD CLASSIC ARMY;;classic-army;Classic Army;nome;alta;criar_marca;classic army;
+9942;LEG-9942;colete-police;COLETE SWAT;;;;;;sem_marca;;sem evidencia de marca - revisar
+9896;LEG-9896;ares-amoeba-am-008;ARES AMOEBA AM-008;ares-amoeba;ares-amoeba;Ares Amoeba;descricao;alta;igual;ares;
+9884;LEG-9884;ics-gbb-ble-xae-slide-tan-frame-black;"ICS GBB BLE XAE &#8211; SLIDE TAN / FRAME BLACK";;ics;ICS;descricao;alta;criar_marca;ics;
+9883;LEG-9883;pistola-r17-green-army-armament-gen4;PISTOLA R17 GREEN ARMY ARMAMENT GEN4;army-armament;army-armament;Army Armament;descricao;alta;igual;army armament;
+9833;LEG-9833;pistola-airsoft-src-sr-92-gas-desert;PISTOLA AIRSOFT SRC SR-92 SAHARA;;src;SRC;descricao;alta;criar_marca;src;
+9791;LEG-9791;guia-de-mola-inox-vsr-10-rolamentado-kpp;GUIA DE MOLA INOX vsr-10 ROLAMENTADO KPP;kpp-airsoft;kpp-airsoft;KPP Airsoft;nome;media;igual;kpp;
+9622;;guia-de-mola-m28-vsr10-kpp;GUIA DE MOLA M28 VSR10 KPP;;kpp-airsoft;KPP Airsoft;nome;media;atualizar;kpp;nao importado (sem preco no legado)
+9616;LEG-9616;conversor-de-45o-p-90o-vsr-10-kpp;CONVERSOR DE 45º P/ 90º VSR-10 KPP;kpp-airsoft;kpp-airsoft;KPP Airsoft;nome;media;igual;kpp;
+9600;LEG-9600;9600;CILINDRO INOX VSR10 KPP;kpp-airsoft;kpp-airsoft;KPP Airsoft;nome;media;igual;kpp;
+9259;LEG-9259;colete-plate-carrier-couraca-br-force;COLETE PLATE CARRIER COURAÇA BR FORCE;br-force;br-force;BR Force;nome;alta;igual;br force;
+8938;LEG-8938;rifle-airsoft-m4a1-aps101;RIFLE AIRSOFT M4A1 APS101 (semi novo);aps;aps;APS;descricao;alta;igual;aps;
+8882;LEG-8882;sniper-airsoft-mb03-well-semi-nova;SNIPER AIRSOFT MB02 WELL (semi nova);;well;Well;nome;media;criar_marca;well;
+8863;LEG-8863;rifle-airsoft-neptune-pdw-5-5-rossi;"RIFLE AIRSOFT NEPTUNE PDW 5.5&#8243; ROSSI";;rossi;Rossi;nome;media;criar_marca;rossi;
+8852;LEG-8852;rifle-airsoft-gg-m4-predator-semi-nova;"RIFLE AIRSOFT G&#038;G M4 PREDATOR (semi nova)";;g-g-armament;G&G Armament;descricao;alta;criar_marca;g g;
+8817;LEG-8817;gasket-1911-tm;GASKET 1911 (TM);;;;;;sem_marca;;sem evidencia de marca - revisar
+8811;LEG-8811;gasket-atp-kwa;GASKET ATP KWA;kwa;kwa;KWA;nome;media;igual;kwa;
+8809;LEG-8809;gasket-1911-gbb-aps;GASKET 1911 GBB APS;aps;aps;APS;nome;media;igual;aps;
+8807;LEG-8807;valvula-entrada-gbb-we;VALVULA ENTRADA GBB WE;;we-airsoft;WE Airsoft;nome;media;atualizar;we;
+8803;LEG-8803;valvula-saida-gbb-glock-army-armament;VALVULA SAÍDA GBB GLOCK (TM);army-armament;army-armament;Army Armament;tag;media;igual;army armament;
+8799;LEG-8799;valvula-saida-magazine-gbb-we;VALVULA SAÍDA MAGAZINE GBB WE;;we-airsoft;WE Airsoft;nome;media;atualizar;we;
+8797;LEG-8797;valvula-saida-magazine-gbb-1911-army-armament;VALVULA SAÍDA MAGAZINE GBB 1911 (TM);;army-armament;Army Armament;slug;media;atualizar;army-armament;
+8646;LEG-8646;rifle-airsoft-aps-m4-ris-kompetitor;RIFLE AIRSOFT APS M4 RIS KOMPETITOR;aps;aps;APS;nome;media;igual;aps;
+8543;LEG-8543;pistola-airsoft-gbb-t-rex-dual-tone-we-semi-nova;PISTOLA AIRSOFT GBB T-REX DUAL TONE WE (semi nova);we-airsoft;we-airsoft;WE Airsoft;nome;media;igual;we;
+8537;LEG-8537;pistola-airsoft-g17-gbb-hfc;PISTOLA AIRSOFT G17 GBB HFC;;hfc;HFC;descricao;alta;criar_marca;hfc;
+8505;LEG-8505;calca-multiforce-belica;CALÇA MULTIFORCE BÉLICA;belica;belica;Belica;nome;media;igual;belica;
+8427;LEG-8427;calca-combat-belica;CALÇA COMBAT BÉLICA;belica;belica;Belica;nome;media;igual;belica;
+8374;LEG-8374;gandola-assault-multicam-belica;GANDOLA ASSAULT MULTICAM BÉLICA;belica;belica;Belica;nome;media;igual;belica;
+8326;LEG-8326;bermuda-tatica-hunter-belica;BERMUDA TÁTICA HUNTER BÉLICA;belica;belica;Belica;nome;media;igual;belica;
+8310;LEG-8310;camiseta-ranger-camuflada-belica;CAMISETA RANGER CAMUFLADA BÉLICA;belica;belica;Belica;nome;media;igual;belica;
+8285;LEG-8285;camiseta-ranger-lisa-belica;CAMISETA RANGER LISA BÉLICA;belica;belica;Belica;nome;media;igual;belica;
+8267;LEG-8267;camiseta-infantry-2-0-invictus-verde-oliva-p;CAMISETA INFANTRY 2.0 INVICTUS;invictus;invictus;Invictus;nome;media;igual;invictus;
+8229;LEG-8229;coldre-velado-destro-belica;COLDRE VELADO CANHOTO BÉLICA;belica;belica;Belica;nome;media;igual;belica;
+8220;LEG-8220;luva-tatica-crasher-invictus;LUVA TÁTICA CRASHER INVICTUS;invictus;invictus;Invictus;nome;media;igual;invictus;
+8215;LEG-8215;adaptador-speed-p-coldre-belica;ADAPTADOR SPEED P/ COLDRE BÉLICA;belica;belica;Belica;nome;media;igual;belica;
+8204;LEG-8204;fiel-retratil-belica;FIEL RETRATIL BÉLICA;belica;belica;Belica;nome;media;igual;belica;
+8200;LEG-8200;suporte-de-camera-dicam-ss1-belica;SUPORTE DE CAMERA DICAM SS1 BÉLICA;belica;belica;Belica;nome;media;igual;belica;
+8183;LEG-8183;coldre-hammer-ii-belica;COLDRE HAMMER II BÉLICA;belica;belica;Belica;nome;media;igual;belica;
+8174;LEG-8174;coldre-hunter-i-belica;COLDRE HUNTER I BÉLICA;belica;belica;Belica;nome;media;igual;belica;
+6857;LEG-6857;rifle-airsoft-ics-cxp-hog-qrs-semi-nova;RIFLE AIRSOFT ICS CXP HOG QRS (semi novo);;ics;ICS;nome;media;criar_marca;ics;
+6743;LEG-6743;rifle-de-airsoft-ares-octarms-m4-km13-black;RIFLE DE AIRSOFT ARES OCTARMS M4 KM13 BLACK;;ares-amoeba;Ares Amoeba;descricao;alta;atualizar;ares;
+6737;LEG-6737;rifle-de-airsoft-ares-amoeba-aeg-m4-am-016-black;RIFLE DE AIRSOFT ARES AMOEBA AEG M4 AM-016 BLACK;ares-amoeba;ares-amoeba;Ares Amoeba;descricao;alta;igual;ares amoeba;
+6605;LEG-6605;rifle-de-airsoft-ares-amoeba-aeg-m4-aeg-am-013-black;RIFLE DE AIRSOFT ARES AMOEBA AEG M4 AEG AM-013 BLACK;ares-amoeba;ares-amoeba;Ares Amoeba;descricao;alta;igual;ares amoeba;
+6494;LEG-6494;armadillo-luneta-2-7x-32aoe-rail-11mm;ARMADILLO LUNETA 2-7X 32AOE RAIL 11MM;;armadillo;Armadillo;nome;media;criar_marca;armadillo;
+6484;LEG-6484;armadillo-luneta-3-12x50aoe-rail-11mm;ARMADILLO LUNETA 3-12X50AOE RAIL 11MM;;armadillo;Armadillo;nome;media;criar_marca;armadillo;
+6481;LEG-6481;pistola-airsoft-src-gbb-sr-92-elite-ia-gb-0708;PISTOLA AIRSOFT SRC GBB SR-92 ELITE IA GB-0708;;src;SRC;descricao;alta;criar_marca;src;
+6479;LEG-6479;src-gbb-sr-92-dual-tone;SRC GBB SR-92 DUAL TONE;;src;SRC;descricao;alta;criar_marca;src;
+6475;LEG-6475;pistola-airsoft-src-gbb-sr-92-inox-full-metal;PISTOLA AIRSOFT SRC GBB SR-92 INOX FULL METAL;;src;SRC;nome;media;criar_marca;src;
+6188;LEG-6188;armadillo-luneta-3-9x40ao-rail-11mm;ARMADILLO LUNETA 3-9X40AO RAIL 11MM;;armadillo;Armadillo;nome;media;criar_marca;armadillo;
+6185;LEG-6185;armadillo-luneta-4-16x40aol-rail-11mm;ARMADILLO LUNETA 4-16X40AOL RAIL 11MM;;armadillo;Armadillo;nome;media;criar_marca;armadillo;
+6179;LEG-6179;armadillo-mira-holografica-mod-tt-1079-20mm-2;RED DOT ARMADILLO MIRA HOLOGRAFICA MOD TT-1079 20MM;;armadillo;Armadillo;nome;media;criar_marca;armadillo;
+6172;LEG-6172;armadillo-mira-holografica-mod-tt-556-black-2;RED DOT ARMADILLO MIRA HOLOGRAFICA MOD TT-556 BLACK;;armadillo;Armadillo;nome;media;criar_marca;armadillo;
+5878;LEG-5878;flash-hider-t4-r-e;FLASH HIDER T4 R.E;;kpp-airsoft;KPP Airsoft;descricao_livre;media;atualizar;kpp;
+5871;LEG-5871;flash-hider-t4-r-d;FLASH HIDER T4 R.D.;kpp-airsoft;kpp-airsoft;KPP Airsoft;tag;media;igual;kpp;
+5866;LEG-5866;flash-hider-t6-r-e;FLASH HIDER T6 R.E;;;;;;sem_marca;;sem evidencia de marca - revisar
+5863;LEG-5863;flash-hider-t6-r-d;FLASH HIDER T6 R.D.;;kpp-airsoft;KPP Airsoft;descricao_livre;media;atualizar;kpp;
+5861;LEG-5861;flash-hider-t3-r-d;FLASH HIDER T3 R.D;;kpp-airsoft;KPP Airsoft;descricao_livre;media;atualizar;kpp;
+5854;LEG-5854;flash-hider-t3-r-e;FLASH HIDER T3 R.E;;kpp-airsoft;KPP Airsoft;descricao_livre;media;atualizar;kpp;
+5821;LEG-5821;flash-hider-army-armament-gbb-kpp;FLASH HIDER ARMY ARMAMENT GBB KPP;army-armament;army-armament;Army Armament;nome;alta;igual;army armament;
+5818;LEG-5818;flash-hider-we-gbb-kpp;FLASH HIDER WE GBB KPP;;kpp-airsoft;KPP Airsoft;nome;media;atualizar;kpp;
+5813;LEG-5813;flash-hider-kwc-gbb-kpp;FLASH HIDER KWC GBB KPP;kwc;kpp-airsoft;KPP Airsoft;nome;media;atualizar;kpp;
+5808;LEG-5808;gatilho-armadillo;GATILHO ARMADILLO;;armadillo;Armadillo;nome;media;criar_marca;armadillo;
+5806;LEG-5806;pinhao-shs;PINHÃO SHS;;shs;SHS;nome;media;criar_marca;shs;
+5791;LEG-5791;kit-engrenagem-ares-181;KIT ENGRENAGEM ARES 18:1;;ares-amoeba;Ares Amoeba;nome;media;atualizar;ares;
+5792;LEG-5792;refil-de-hidratacao-amazonas;REFIL DE HIDRATAÇÃO AMAZONAS;br-force;br-force;BR Force;tag;media;igual;br force;
+5786;LEG-5786;hop-up-em-metal-m14-classic-army;HOP-UP EM METAL M14 CLASSIC ARMY;;classic-army;Classic Army;nome;alta;criar_marca;classic army;
+5749;LEG-5749;m-block-kpp;M-BLOCK KPP;;kpp-airsoft;KPP Airsoft;nome;media;atualizar;kpp;
+5744;LEG-5744;bucking-aps2-janela-fechada-70-kpp;BUCKING APS2 JANELA FECHADA 70° KPP;aps;kpp-airsoft;KPP Airsoft;nome;media;atualizar;kpp;
+5739;LEG-5739;bucking-vsr10-janela-fechada-70-kpp;BUCKING VSR10 JANELA FECHADA 70° KPP;;kpp-airsoft;KPP Airsoft;nome;media;atualizar;kpp;
+5734;LEG-5734;bucking-vsr10-janela-aberta-70-kpp;BUCKING VSR10 JANELA ABERTA 70° KPP;kpp-airsoft;kpp-airsoft;KPP Airsoft;nome;media;igual;kpp;
+5731;LEG-5731;bucking-aps2-janela-aberta-70-kpp;BUCKING APS2 JANELA ABERTA 70° KPP;;kpp-airsoft;KPP Airsoft;nome;media;atualizar;kpp;
+5719;LEG-5719;extensor-de-cano-tipo-m4a1-100mm-rosca-esquerda;Extensor de Cano Tipo M4A1 100mm Rosca Esquerda;;kpp-airsoft;KPP Airsoft;tag;media;atualizar;kpp;
+5685;LEG-5685;extensor-de-cano-m4a1-50mm-rosca-esquerda-kpp;EXTENSOR DE CANO M4A1 50mm ROSCA ESQUERDA KPP;kpp-airsoft;kpp-airsoft;KPP Airsoft;nome;media;igual;kpp;
+5684;LEG-5684;conversor-rosca-direita-p-esquerda-kpp;CONVERSOR ROSCA DIREITA  P/ ESQUERDA KPP;;kpp-airsoft;KPP Airsoft;nome;media;atualizar;kpp;
+5674;LEG-5674;conversor-rosca-esquerda-p-direita-kpp;CONVERSOR ROSCA ESQUERDA P/ DIREITA KPP;kpp-airsoft;kpp-airsoft;KPP Airsoft;nome;media;igual;kpp;
+5672;LEG-5672;motor-high-torque-magnetar-src;MOTOR HIGH TORQUE MAGNETAR SRC;;src;SRC;descricao;alta;criar_marca;src;
+5663;LEG-5663;terminais-p-motor-aeg;TERMINAIS P/ MOTOR AEG;;;;;;sem_marca;;sem evidencia de marca - revisar
+5661;LEG-5661;mola-aeg-zc-leopard-m120-m-82a;MOLA AEG ZC LEOPARD M120 M-82a;;zc-leopard;ZC Leopard;descricao;alta;criar_marca;zc leopard;
+5658;LEG-5658;mola-aeg-hta-m140;MOLA AEG HTA M140;hta-airsoft;hta-airsoft;HTA Airsoft;descricao;alta;igual;hta;
+5624;LEG-5624;mola-aeg-hta-m130;MOLA AEG HTA M130;hta-airsoft;hta-airsoft;HTA Airsoft;descricao;alta;igual;hta;
+5621;LEG-5621;mola-aeg-hta-m120;MOLA AEG HTA M120;hta-airsoft;hta-airsoft;HTA Airsoft;descricao;alta;igual;hta;
+5461;LEG-5461;magazine-airsoft-gg-rk74-mid-cap-preto-65-rounds-semi-novo;"MAGAZINE AIRSOFT G&#038;G RK74 – MID CAP – PRETO 65 ROUNDS (SEMI-NOVO)";;g-g-armament;G&G Armament;nome;alta;criar_marca;g g;
+5452;LEG-5452;rifle-de-airsoft-gg-armament-gt-advanced-rk74-e;"RIFLE DE AIRSOFT G&#038;G ARMAMENT GT ADVANCED RK74-E (SEMI-NOVA)";;g-g-armament;G&G Armament;nome;alta;criar_marca;g g armament;
+5397;LEG-5397;porta-carregador-invictus-reload-pistola;PORTA-CARREGADOR INVICTUS RELOAD PISTOLA;invictus;invictus;Invictus;nome;media;igual;invictus;
+5346;LEG-5346;porta-carregador-reload-invictus-5-56;PORTA-CARREGADOR RELOAD INVICTUS 5.56;invictus;invictus;Invictus;nome;media;igual;invictus;
+5295;LEG-5295;mascara-neoperene-coyote-ntk-tatico;MASCARA NEOPERENE COYOTE NTK TÁTICO;;ntk;NTK;nome;media;criar_marca;ntk;
+5270;LEG-5270;luva-mechanix-fast-fit-covert-preta;LUVA MECHANIX FAST FIT COVERT PRETA;mechanix;mechanix;Mechanix;nome;media;igual;mechanix;
+5246;LEG-5246;luva-tatica-patrol;LUVA TÁTICA PATROL;invictus;invictus;Invictus;tag;media;igual;invictus;
+5199;LEG-5199;bandoleira-tatica-invictus-strap-1-ponta;BANDOLEIRA TATICA INVICTUS STRAP 1 PONTA;invictus;invictus;Invictus;nome;media;igual;invictus;
+4909;LEG-4909;cano-de-precisao-para-gbb-110mm-janela-aberta-603;"CANO DE PRECISÃO PARA GBB 110MM JANELA ABERTA &#8211; 6,03";;;;;;sem_marca;;sem evidencia de marca - revisar
+4905;LEG-4905;cano-de-precisao-pistola-gbb-samurai-edge-110mm;"Cano de Precisão Pistola GBB Samurai Edge &#8211; 110mm";edge;edge;Edge;nome;media;igual;edge;
+4693;LEG-4693;cilindro-aps2-aco-niquel;CILINDRO APS2 AÇO NIQUEL;airpress;airpress;Airpress;descricao;alta;igual;airpress;
+4691;LEG-4691;gatilho-aps2-v1-airpress;GATILHO APS2 V1 AIRPRESS;airpress;airpress;Airpress;descricao;alta;igual;airpress;
+4686;LEG-4686;gatilho-vsr-90o-em-cnc-reforcado-airpress;GATILHO VSR 90º EM CNC REFORÇADO AIRPRESS;airpress;airpress;Airpress;descricao;alta;igual;airpress;
+4684;LEG-4684;guia-de-mola-aps2-9mm-inox-airpress;GUIA DE MOLA APS2 9MM INOX AIRPRESS;airpress;airpress;Airpress;descricao;alta;igual;airpress;
+4678;LEG-4678;airsoftpro-hopup-unit-for-well-mb-01040506081314-gen2;"HOPUP UNIT FOR WELL MB-01,04,05,06,08,13,14 &#8211; GEN2 AIRSOFTPRO";;well;Well;nome;media;criar_marca;well;
+4644;LEG-4644;torque-up-kit;TORQUE UP KIT;;classic-army;Classic Army;descricao_livre;media;criar_marca;classic army;
+4638;LEG-4638;receiver-left-hand-left-hand-bolt-action-army;RECEIVER LEFT-HAND + LEFT-HAND BOLT ACTION ARMY;;action-army;Action Army;descricao;alta;criar_marca;action army;
+4275;LEG-4275;fiel-retratil-liso-belica;FIEL RETRÁTIL LISO BÉLICA;belica;belica;Belica;nome;media;igual;belica;
+4241;LEG-4241;porta-carregador-duplo-em-polimero-cinto;"PORTA CARREGADOR DUPLO EM POLÍMERO &#8211; CINTO";belica;belica;Belica;tag;media;igual;belica;
+4215;LEG-4215;porta-carregador-simples-em-polimero-belica;PORTA CARREGADOR SIMPLES EM POLÍMERO BÉLICA;belica;belica;Belica;nome;media;igual;belica;
+4211;LEG-4211;coldre-hammer-pro-i;COLDRE HAMMER PRO I BÉLICA;belica;belica;Belica;nome;media;igual;belica;
+4164;LEG-4164;rifle-de-airsoft-vfc-umarex-aeg-hk-hk417-assauter-semi-nova;"RIFLE DE AIRSOFT VFC UMAREX AEG H&#038;K HK417 ASSAUTER (SEMI-NOVA)";umarex;umarex;Umarex;descricao;alta;igual;umarex;
+3960;LEG-3960;magazine-gbb-kjw-p229-gas-23rd-semi-novo;MAGAZINE GBB KJW P229 GÁS 23RD (SEMI-NOVO);;kjw;KJW;descricao;alta;criar_marca;kjw;
+3958;LEG-3958;mag-kjw-gbb-g27-14-rounds;MAG KJW GBB G27 14 Rounds;;kjw;KJW;descricao;alta;criar_marca;kjw;
+3920;LEG-3920;airsoft-rifle-rossi-ar15-neptune-8-sd-et-elet-6mm;AIRSOFT RIFLE ROSSI AR15 NEPTUNE 8 SD ET ELET 6MM;;rossi;Rossi;descricao;alta;criar_marca;rossi;
+3914;LEG-3914;rifle-airsoft-ar15-neptune-keymod-10;RIFLE AIRSOFT AR15 NEPTUNE KEYMOD 10”;;rossi;Rossi;descricao;alta;criar_marca;rossi;
+3860;LEG-3860;classic-army-magazine-aeg-m4-110-rounds;CLASSIC ARMY MAGAZINE AEG M4 110 ROUNDS;;classic-army;Classic Army;descricao;alta;criar_marca;classic army;
+3854;LEG-3854;carregador-de-baterias-li-po-qgk-l1p1;CARREGADOR DE BATERIAS LI-PO QGK L1P1;;qgk;QGK;nome;media;criar_marca;qgk;
+3842;LEG-3842;airsoft-bateria-leao-para-airsoft-7-4v-lipo-1100mah;AIRSOFT BATERIA LEÃO PARA AIRSOFT 7.4V LIPO 1100MAH;;leao;Leao;descricao;alta;criar_marca;leao;
+3840;LEG-3840;bateria-para-airsoft-11-1v-1200mah-20c-li-po-target;BATERIA PARA AIRSOFT 11.1v 1200MAH 20C LI-PO TARGET;;target-airsoft;Target Airsoft;descricao;alta;criar_marca;target airsoft;
+3837;LEG-3837;bbs-qgk-0-23-com-4350-bbs;BBS QGK 0.23 COM 4350 BBS;;qgk;QGK;nome;media;criar_marca;qgk;
+3109;LEG-3109;rifle-de-airsoft-ares-octarms-m4-km12-black-bateria;RIFLE DE AIRSOFT ARES OCTARMS M4 KM12 BLACK (semi-nova)+ BATERIA;;ares-amoeba;Ares Amoeba;descricao;alta;atualizar;ares;
+3103;LEG-3103;rifle-de-airsoft-ares-octarms-m4-km10-black-semi-nova;RIFLE DE AIRSOFT ARES OCTARMS M4 KM10 BLACK (semi-nova);;ares-amoeba;Ares Amoeba;nome;media;atualizar;ares;
+3097;LEG-3097;fuzil-de-precisao-kings-kalashnikov-dragunov-svd-airsoft-aeg-semi-nova;"FUZIL DE PRECISÃO KINGS KALASHNIKOV DRAGUNOV SVD AIRSOFT &#8211; AEG (SEMI-NOVA)";king-arms;king-arms;King Arms;nome;media;igual;kings;
+3047;LEG-3047;rifle-de-airsoft-m4-qgk-zulu-s1;RIFLE DE AIRSOFT M4 QGK ZULU S1;;qgk;QGK;nome;media;criar_marca;qgk;
+3006;LEG-3006;armorer-works-gbb-hi-capa-aw-hx1103;ARMORER WORKS GBB HI-CAPA AW-HX1103;armorer-works;armorer-works;Armorer Works;descricao;alta;igual;armorer works;
+2993;LEG-2993;armorer-works-gbb-hi-capa-aw-hx2501;ARMORER WORKS GBB HI-CAPA AW-HX2501;armorer-works;armorer-works;Armorer Works;descricao;alta;igual;armorer works;
+2795;LEG-2795;coldre-belica-eagle-em-polimero;COLDRE EAGLE BÉLICA;belica;belica;Belica;nome;media;igual;belica;
+2786;LEG-2786;coldre-belica-evolution-i-passador;COLDRE EVOLUTION I BÉLICA;belica;belica;Belica;nome;media;igual;belica;
+2777;LEG-2777;coldre-belica-axilar-em-polimero;COLDRE BÉLICA AXILAR EM POLÍMERO;belica;belica;Belica;nome;media;igual;belica;
+2610;LEG-2610;coldre-pro-sr1-cintura-destro;COLDRE PRO SR1 BÉLICA;belica;belica;Belica;nome;media;igual;belica;
+2604;LEG-2604;coldre-belica-evolution-2;COLDRE EVOLUTION II BÉLICA;belica;belica;Belica;nome;media;igual;belica;
+2596;LEG-2596;glock-r17-army-armament;GLOCK R17 ARMY ARMAMENT GEN 4;army-armament;army-armament;Army Armament;descricao;alta;igual;army armament;
+2590;LEG-2590;magazines-vsr-10-30bbs-sniper-airsoft;Magazines Vsr-10 30bbs (sniper airsoft);;double-bell;Double Bell;descricao;alta;atualizar;double bell;
+2547;LEG-2547;magazine-de-m4-mid-cap-140-bbs-caa-tan;MAGAZINE DE M4 MID-CAP 140 BBS CAA TAN;;caa;CAA;descricao;alta;criar_marca;caa;
+2545;LEG-2545;bbs-qgk-0-25-c-4000-unidades;BBS QGK 0.25 C/4000 UNIDADES;;qgk;QGK;descricao;alta;criar_marca;qgk;
+2395;LEG-2395;calca-invictus-war;CALÇA INVICTUS WAR;invictus;invictus;Invictus;nome;media;igual;invictus;
+1541;LEG-1541;bota-invictus-havoc-8-2-0;"BOTA INVICTUS HAVOC 8&#8243; 2.0";invictus;invictus;Invictus;nome;media;igual;invictus;
+1538;LEG-1538;bota-invictus-tractor-hiking;BOTA INVICTUS TRACTOR HIKING;invictus;invictus;Invictus;nome;media;igual;invictus;
+1526;LEG-1526;bota-havoc-8;"BOTA HAVOC 8&#8243;";invictus;invictus;Invictus;tag;media;igual;invictus;
+1525;LEG-1525;kit-oring-magazine-gbb-kpp;KIT ORING MAGAZINE GBB  KPP;;kpp-airsoft;KPP Airsoft;nome;media;atualizar;kpp;
+1515;LEG-1515;camiseta-invictus-concept-artilharia;CAMISETA CONCEPT ARTILHARIA INVICTUS;invictus;invictus;Invictus;nome;media;igual;invictus;
+1518;LEG-1518;calco-guia-de-mola-ajuste-de-fps-aeg-kpp;CALÇO GUIA DE MOLA (AJUSTE DE FPS) AEG KPP;;kpp-airsoft;KPP Airsoft;nome;media;atualizar;kpp;
+1511;LEG-1511;calco-guia-de-mola-ajuste-fps-vsr-10-aps-2-kpp;CALÇO GUIA DE MOLA (AJUSTE FPS) VSR-10/APS-2 KPP;aps;aps;APS;nome;media;igual;aps;
+1512;LEG-1512;camiseta-invictus-concept-airbone;CAMISETA CONCEPT AIRBONE INVICTUS;invictus;invictus;Invictus;descricao;alta;igual;invictus;
+1497;LEG-1497;camiseta-de-combate;CAMISETA DE COMBATE;;invictus;Invictus;descricao_livre;media;atualizar;invictus;
+1507;LEG-1507;kit-shim-set-03mm-kpp;"KIT SHIM SET 0,3mm KPP";;kpp-airsoft;KPP Airsoft;nome;media;atualizar;kpp;
+1498;LEG-1498;braco-concavo-vsr-10-kpp;BRAÇO CONCAVO VSR-10 KPP;;kpp-airsoft;KPP Airsoft;nome;media;atualizar;kpp;
+1488;LEG-1488;calca-cover;CALÇA COVER INVICTUS;invictus;invictus;Invictus;nome;media;igual;invictus;
+1489;LEG-1489;kit-cabeca-gaxeta-piston-braker-vsr-10-kpp;KIT CABEÇA/GAXETA/PISTON BRAKER VSR-10 KPP;;kpp-airsoft;KPP Airsoft;nome;media;atualizar;kpp;
+1479;LEG-1479;pistao-90-aps2-com-gaxeta-kpp;PISTÃO 90° APS2 COM GAXETA KPP;;kpp-airsoft;KPP Airsoft;nome;media;atualizar;kpp;
+1456;LEG-1456;retem-aep-cyma-cm030;RETEM AEP CYMA CM030;cyma;cyma;CYMA;nome;media;igual;cyma;
+1459;LEG-1459;calca-combat-invictus;CALÇA COMBAT INVICTUS;invictus;invictus;Invictus;nome;media;igual;invictus;
+1450;LEG-1450;gaxeta-p-pistao-aeg-kpp;GAXETA P/ PISTÃO AEG KPP;kpp-airsoft;kpp-airsoft;KPP Airsoft;nome;media;igual;kpp;
+1448;LEG-1448;guia-de-mola-rolamentada-v3-kpp;GUIA DE MOLA ROLAMENTADA V3 KPP;kpp-airsoft;kpp-airsoft;KPP Airsoft;nome;media;igual;kpp;
+1443;LEG-1443;1443;CILINDRO TIPO ZERO ALUMÍNIO KPP;;kpp-airsoft;KPP Airsoft;nome;media;atualizar;kpp;
+1441;LEG-1441;cabeca-de-cilindro-v2-v3-kpp;CABEÇA DE CILINDRO V2/V3 KPP;kpp-airsoft;kpp-airsoft;KPP Airsoft;nome;media;igual;kpp;
+1437;LEG-1437;nozzle-dupla-vedacao-214mm-kpp;"NOZZLE DUPLA VEDAÇÃO 21,4mm V2 KPP";kpp-airsoft;kpp-airsoft;KPP Airsoft;nome;media;igual;kpp;
+1434;LEG-1434;estabilizador-de-cano-amoeba-013;ESTABILIZADOR DE CANO AMOEBA 013;ares-amoeba;ares-amoeba;Ares Amoeba;nome;media;igual;amoeba;
+1431;LEG-1431;patch-r-hop-kpp;PATCH R-HOP KPP;;kpp-airsoft;KPP Airsoft;nome;media;atualizar;kpp;
+1422;LEG-1422;chequer-de-bateria;CHEQUER DE BATERIA;;;;;;sem_marca;;sem evidencia de marca - revisar
+1417;LEG-1417;mola-anti-reverso-v2-kpp;MOLA ANTI-REVERSO V2 KPP;kpp-airsoft;kpp-airsoft;KPP Airsoft;nome;media;igual;kpp;
+1415;LEG-1415;speed-loader-150-rouds-fidragon;SPEED LOADER 150 ROUDS FIDRAGON;;fidragon;Fidragon;descricao;alta;criar_marca;fidragon;
+1416;LEG-1416;kit-sorbo-pad-aeg-kpp;KIT SORBO PAD AEG KPP;kpp-airsoft;kpp-airsoft;KPP Airsoft;nome;media;igual;kpp;
+1413;LEG-1413;speed-loader-90-rouds-ntk;SPEED LOADER 90 ROUDS NTK;;ntk;NTK;descricao;alta;criar_marca;ntk;
+1408;LEG-1408;1408;ÓLEO DE SILICONE KPP;kpp-airsoft;kpp-airsoft;KPP Airsoft;nome;media;igual;kpp;
+1406;LEG-1406;gel-de-silicone-30g-kpp;GEL DE SILICONE 30g KPP;kpp-airsoft;kpp-airsoft;KPP Airsoft;nome;media;igual;kpp;
+1402;LEG-1402;graxa-alta-temperatura-de-engrenagens-10g-kpp;GRAXA ALTA TEMPERATURA DE ENGRENAGENS 10g KPP;kpp-airsoft;kpp-airsoft;KPP Airsoft;nome;media;igual;kpp;
+1399;LEG-1399;graxa-de-silicone-30g-kpp;GRAXA DE SILICONE 30g KPP;kpp-airsoft;kpp-airsoft;KPP Airsoft;nome;media;igual;kpp;
+1396;LEG-1396;graxa-de-silicone-10g-kpp;GRAXA DE SILICONE 10g KPP;;kpp-airsoft;KPP Airsoft;nome;media;atualizar;kpp;
+1394;LEG-1394;jogo-de-parafuso-gearbox-v2-kpp;JOGO DE PARAFUSO GEARBOX V2 KPP;;kpp-airsoft;KPP Airsoft;nome;media;atualizar;kpp;
+1390;LEG-1390;escova-motor-aeg;ESCOVA MOTOR AEG;;kpp-airsoft;KPP Airsoft;descricao_livre;media;atualizar;kpp;
+1388;LEG-1388;kit-mola-gearbox-kpp;KIT MOLA GEARBOX KPP;;kpp-airsoft;KPP Airsoft;nome;media;atualizar;kpp;
+1383;LEG-1383;1383;MOSFET KPP;kpp-airsoft;kpp-airsoft;KPP Airsoft;nome;media;igual;kpp;
+1381;LEG-1381;bucking-aeg-liso-p-r-hop;BUCKING AEG LISO P/ R-HOP KPP;kpp-airsoft;kpp-airsoft;KPP Airsoft;nome;media;igual;kpp;
+1377;LEG-1377;bucking-70-kpp;BUCKING 70° KPP;kpp-airsoft;kpp-airsoft;KPP Airsoft;nome;media;igual;kpp;
+1375;LEG-1375;bucking-aeg-concavo-70-kpp;BUCKING AEG CONCAVO 70° KPP;kpp-airsoft;kpp-airsoft;KPP Airsoft;nome;media;igual;kpp;
+1373;LEG-1373;bucking-aeg-concavo-60o-kpp;BUCKING AEG CONCAVO 60º KPP;;kpp-airsoft;KPP Airsoft;nome;media;atualizar;kpp;
+1372;LEG-1372;zarelho-p-ares-linha-km;ZARELHO P/ ARES LINHA KM;;ares-amoeba;Ares Amoeba;nome;media;atualizar;ares;
+1370;LEG-1370;zarelho-ambidestro-rapido-sea-parts;ZARELHO AMBIDESTRO RÁPIDO SEA PARTS;sea-parts;sea-parts;Sea Parts;nome;alta;igual;sea parts;
+1367;LEG-1367;zarelho-sling;ZARELHO SLING;;;;;;sem_marca;;sem evidencia de marca - revisar
+1366;LEG-1366;zarelho-de-trilho;ZARELHO DE TRILHO;;;;;;sem_marca;;sem evidencia de marca - revisar
+1359;LEG-1359;zarelho-ambidestro-sea-parts;ZARELHO AMBIDESTRO SEA PARTS;sea-parts;sea-parts;Sea Parts;nome;alta;igual;sea parts;
+1345;LEG-1345;conjunto-de-gatilho-ares;CONJUNTO DE GATILHO ARES;ares-amoeba;ares-amoeba;Ares Amoeba;nome;media;igual;ares;
+1341;LEG-1341;conjunto-contato-de-gatilho-v2;CONJUNTO CONTATO DE GATILHO V2;;;;;;sem_marca;;sem evidencia de marca - revisar
+1335;LEG-1335;alavanca-seletora-m4-armadillo;ALAVANCA SELETORA M4 ARMADILLO;;armadillo;Armadillo;nome;media;criar_marca;armadillo;
+1334;LEG-1334;pistao-shs-14-dentes-metal;PISTÃO SHS 14 DENTES METAL;;shs;SHS;nome;media;criar_marca;shs;
+1328;LEG-1328;select-plat-v2-p-m4-m16;SELECT PLAT V2 P/ M4/M16;;shs;SHS;descricao;alta;criar_marca;shs;
+1319;LEG-1319;hop-up-modelo-pro-win-plastico;HOP UP MODELO PRO WIN PLÁSTICO;;pro-win;Pro Win;nome;alta;criar_marca;pro win;
+1298;LEG-1298;canos-de-precisao-precision-shot;CANOS DE PRECISÃO PRECISION SHOT;;precision-shot;Precision Shot;nome;alta;criar_marca;precision shot;
+1280;LEG-1280;canos-de-precisao-kpp;CANOS DE PRECISÃO KPP;;kpp-airsoft;KPP Airsoft;nome;media;atualizar;kpp;
+1272;LEG-1272;cano-de-precisao-610-airsoft-americana-precision-shot;"CANO DE PRECISÃO 6,10 AIRSOFT AMERICANA &#8211; PRECISION SHOT";;airsoft-americana;Airsoft Americana;nome;alta;criar_marca;airsoft americana;
+1270;LEG-1270;cilindro-c02-12g-leao-modelismo;CILINDRO C02  12G ROSSI;;rossi;Rossi;descricao;alta;criar_marca;rossi;
+1202;LEG-1202;calca-invictus-sabre;CALÇA SABRE INVICTUS;invictus;invictus;Invictus;nome;media;igual;invictus;
+1242;LEG-1242;green-gas-qgk;GREEN GÁS QGK;;qgk;QGK;nome;media;criar_marca;qgk;
+1237;LEG-1237;green-gas-ntk;GREEN GÁS NTK;nautika;ntk;NTK;nome;media;criar_marca;ntk;
+1232;LEG-1232;refil-de-hidratacao-advanced-invictus;REFIL DE HIDRATAÇÃO ADVANCED INVICTUS;invictus;invictus;Invictus;nome;media;igual;invictus;
+1223;LEG-1223;refil-de-hidratacao-viper-invictus;REFIL DE HIDRATAÇÃO VIPER INVICTUS;invictus;invictus;Invictus;nome;media;igual;invictus;
+1204;LEG-1204;mochila-assalt-invictus;MOCHILA ASSALT INVICTUS;invictus;invictus;Invictus;nome;media;igual;invictus;
+1180;LEG-1180;bandoleira-attach-invictus;BANDOLEIRA ATTACH INVICTUS;invictus;invictus;Invictus;nome;media;igual;invictus;
+1170;LEG-1170;bandoleira-ms3-belica;BANDOLEIRA MS3 BÉLICA;belica;belica;Belica;nome;media;igual;belica;
+1158;LEG-1158;bandoleira-1-ponta;BANDOLEIRA 1 PONTA;;;;;;sem_marca;;sem evidencia de marca - revisar
+1145;LEG-1145;front-grip-45o-moe;FRONT GRIP 90º MOE;;;;;;sem_marca;;sem evidencia de marca - revisar
+1135;LEG-1135;front-grip-45o;MAG GRIP STRAC;;;;;;sem_marca;;sem evidencia de marca - revisar
+1114;LEG-1114;front-grip-90o;FRONT GRIP 45º;;;;;;sem_marca;;sem evidencia de marca - revisar
+1072;LEG-1072;gandola-armor-invictus;GANDOLA ARMOR INVICTUS;invictus;invictus;Invictus;nome;media;igual;invictus;
+1071;LEG-1071;oculos-tryway-3-lentes-uv400;ÓCULOS TRYWAY 3 LENTES UV400;;tryway;Tryway;nome;media;criar_marca;tryway;
+1051;LEG-1051;capa-de-capacete;CAPA DE CAPACETE;;;;;;sem_marca;;sem evidencia de marca - revisar
+1013;LEG-1013;combat-shirt-raptor-invictus;COMBAT SHIRT RAPTOR INVICTUS;invictus;invictus;Invictus;nome;media;igual;invictus;
+1000;LEG-1000;headset-bowman-elite-ii-ptt;HEADSET BOWMAN ELITE II + PTT;;bowman;Bowman;nome;media;criar_marca;bowman;
+962;LEG-962;camisa-de-combate-hawk;CAMISA DE COMBATE HAWK INVICTUS;invictus;invictus;Invictus;nome;media;igual;invictus;
+973;LEG-973;fone-ptt-p992;FONE PTT P992;;baofeng;Baofeng;tag;media;criar_marca;baofeng;
+969;LEG-969;fone-ptt-pt09;FONE PTT PT09;;baofeng;Baofeng;tag;media;criar_marca;baofeng;
+960;LEG-960;fone-ptt-2pin;FONE PTT 2PIN;;baofeng;Baofeng;tag;media;criar_marca;baofeng;
+952;LEG-952;ptt-bar-fone;PTT BAR FONE;;baofeng;Baofeng;tag;media;criar_marca;baofeng;
+846;LEG-846;camisa-de-combate-operator-invictus;CAMISA DE COMBATE OPERATOR INVICTUS;invictus;invictus;Invictus;nome;media;igual;invictus;
+915;LEG-915;boonie-hat-tropic-invictus;BOONIE HAT TROPIC INVICTUS;invictus;invictus;Invictus;nome;media;igual;invictus;
+891;LEG-891;shemagh-camuflado;SHEMAGH CAMUFLADO;;;;;;sem_marca;;sem evidencia de marca - revisar
+877;LEG-877;shemagh-poliester;SHEMAGH POLIÉSTER;;;;;;sem_marca;;sem evidencia de marca - revisar
+849;LEG-849;boonie-hat;BOONIE HAT;;;;;;sem_marca;;sem evidencia de marca - revisar
+809;LEG-809;cap-camuflado;CAP CAMUFLADO;;;;;;sem_marca;;sem evidencia de marca - revisar
+807;LEG-807;bone-operator-belica;BONÉ OPERATOR BÉLICA;belica;belica;Belica;nome;media;igual;belica;
+776;LEG-776;mascara-meia-face-c-protetor-de-orelha;MASCARA MEIA FACE C/ PROTETOR DE ORELHA;;;;;;sem_marca;;sem evidencia de marca - revisar
+738;LEG-738;bone-trigger;BONÉ TRIGGER INVICTUS;invictus;invictus;Invictus;nome;media;igual;invictus;
+742;LEG-742;mascara-meia-face;MASCARA MEIA FACE;;;;;;sem_marca;;sem evidencia de marca - revisar
+725;LEG-725;oculos-x800;ÓCULOS X800;;;;;;sem_marca;;sem evidencia de marca - revisar
+713;LEG-713;joelheira-ares-invictus;JOELHEIRA ARES INVICTUS;invictus;ares-amoeba;Ares Amoeba;nome;media;atualizar;ares;
+703;LEG-703;mascara-telada-feasso;MASCARA TELADA FEASSO;;feasso;FEASSO;nome;media;criar_marca;feasso;
+684;LEG-684;joelheira-protec-invictus;JOELHEIRA PROTEC INVICTUS;invictus;invictus;Invictus;nome;media;igual;invictus;
+680;LEG-680;oculos-uvex-vapor-ii;ÓCULOS UVEX VAPOR II;;uvex;Uvex;nome;media;criar_marca;uvex;
+670;LEG-670;oculos-uvex-genesis;ÓCULOS UVEX GENESIS;;uvex;Uvex;nome;media;criar_marca;uvex;
+658;LEG-658;joelheira-feasso;JOELHEIRA FEASSO;;feasso;FEASSO;nome;media;criar_marca;feasso;
+627;LEG-627;bbs-bls;"BB&#8217;S BLS";;feasso;FEASSO;tag;media;criar_marca;feasso;
+598;LEG-598;bbs-bio-attack-sniper-2000un;"BB&#8217;S BIO ATTACK SNIPER 2000UN";;bio-attack;Bio Attack;nome;alta;criar_marca;bio attack;
+579;LEG-579;bbs-target;"BB&#8217;S TARGET";;target-airsoft;Target Airsoft;descricao;alta;criar_marca;target airsoft;
+556;LEG-556;acog-4x32-ret-luminoso-armadillo;ACOG 4X32 RET. LUMINOSO ARMADILLO;;armadillo;Armadillo;nome;media;criar_marca;armadillo;
+534;LEG-534;bipe-ares-bip-003;BIPÉ ARES BIP-003;;ares-amoeba;Ares Amoeba;descricao;alta;atualizar;amoeba;
+511;LEG-511;sniper-spring-ak-m24;"SNIPER SPRING A&#038;K M24";;a-k;A&K;descricao;alta;criar_marca;a k;
+486;LEG-486;bipe-armadillo-trilho-picatinny-8;BIPÉ ARMADILLO TRILHO PICATINNY 8;;armadillo;Armadillo;nome;media;criar_marca;armadillo;
+482;LEG-482;bipe-armadillo-tactical-tan;BIPÉ ARMADILLO TACTICAL TAN;;armadillo;Armadillo;nome;media;criar_marca;armadillo;
+454;LEG-454;bipe-armadillo-qd;BIPÉ ARMADILLO QD;;armadillo;Armadillo;nome;media;criar_marca;armadillo;
+448;LEG-448;bipe-armadillo-tactical;BIPÉ ARMADILLO TACTICAL;;armadillo;Armadillo;nome;media;criar_marca;armadillo;
+314;LEG-314;pistola-airsoft-cm030;PISTOLA AIRSOFT CM030;cyma;cyma;CYMA;descricao;alta;igual;cyma;
+299;LEG-299;zarelho-duplo-kpp;ZARELHO DUPLO KPP;;kpp-airsoft;KPP Airsoft;nome;media;atualizar;kpp;
+291;LEG-291;pistola-airsoft-g17-double-bell;PISTOLA AIRSOFT G17 DOUBLE BELL;double-bell;double-bell;Double Bell;descricao;alta;igual;double bell;
+275;LEG-275;pistola-airsoft-g17-aw-custom-vx0111;PISTOLA AIRSOFT G17 AW CUSTOM VX0111;;armorer-works;Armorer Works;descricao;alta;atualizar;armorer works;
+273;LEG-273;radio-baofeng-uv5r;RADIO BAOFENG UV5R;;baofeng;Baofeng;nome;media;criar_marca;baofeng;
+267;LEG-267;pistola-airsoft-1911-hicapa-aw-custom-hx2202;PISTOLA AIRSOFT 1911 HICAPA AW CUSTOM HX2202;armorer-works;armorer-works;Armorer Works;descricao;alta;igual;armorer works;
+266;LEG-266;armadillo-mira-magnifer-mod-tt-3xfts-black;ARMADILLO MIRA MAGNIFER MOD TT-3XFTS BLACK;;armadillo;Armadillo;nome;media;criar_marca;armadillo;
+258;LEG-258;pistola-airsoft-1911-hicapa-aw-custom-38-supercomp-hx2402;PISTOLA AIRSOFT 1911 HICAPA AW CUSTOM .38 SUPERCOMP HX2402;armorer-works;armorer-works;Armorer Works;descricao;alta;igual;armorer works;
+257;LEG-257;red-dot-armadillo-mira-holografica-cxhd22d;RED DOT ARMADILLO MIRA HOLOGRAFICA CXHD22D;;armadillo;Armadillo;nome;media;criar_marca;armadillo;
+242;LEG-242;242;PISTOLA AIRSOFT 1911 HICAPA AW CUSTOM .38 SUPERCOMP HX2401;armorer-works;armorer-works;Armorer Works;descricao;alta;igual;armorer works;
+239;LEG-239;armadillo-mira-holografica-airsoft-mod-tt2-69-de;RED DOT ARMADILLO MIRA HOLOGRAFICA AIRSOFT MOD TT2-69 DE SEMI-NOVO;;armadillo;Armadillo;nome;media;criar_marca;armadillo;
+233;LEG-233;pistola-airsoft-1911-hicapa-aw-custom-hx2302;PISTOLA AIRSOFT 1911 HICAPA AW CUSTOM HX2302;armorer-works;armorer-works;Armorer Works;descricao;alta;igual;armorer works;
+229;LEG-229;red-dot-1x22-scas-rd122-vector-optics;RED DOT 1X22 SCAS-RD122 VECTOR OPTICS;vector-optics;vector-optics;Vector Optics;nome;alta;igual;vector optics;
+224;LEG-224;pistola-airsoft-1911-hicapa-aw-custom-hx1102;PISTOLA AIRSOFT 1911 HICAPA AW CUSTOM HX1102;armorer-works;armorer-works;Armorer Works;descricao;alta;igual;armorer works;
+220;LEG-220;pistola-airsoft-1911-aw-custom-ne2101;PISTOLA AIRSOFT 1911 AW CUSTOM NE2101;armorer-works;armorer-works;Armorer Works;descricao;alta;igual;armorer works;
+206;LEG-206;rifle-de-airsoft-gg-tgr-016-mr5-bbb-ncm;"RIFLE DE AIRSOFT G&#038;G TR16 R4 (semi-nova) vem com mid-cap no lugar do hi-cap";;g-g-armament;G&G Armament;nome;alta;criar_marca;g g;
+199;LEG-199;rifle-de-airsoft-gg-raider-l;"RIFLE DE AIRSOFT G&#038;G RAIDER-L";;g-g-armament;G&G Armament;nome;alta;criar_marca;g g;
+197;LEG-197;pistola-airsoft-1911-aw-custom-ne2002-%ce%bc%ce%bf%ce%bb%cf%89%ce%bd-%ce%bb%ce%b1%ce%b2%ce%b5;PISTOLA AIRSOFT 1911 AW CUSTOM NE2002 ΜΟΛΩΝ ΛΑΒΕ;armorer-works;armorer-works;Armorer Works;descricao;alta;igual;armorer works;
+185;LEG-185;rifle-de-airsoft-sniper-king-arms-blaser;RIFLE DE AIRSOFT SNIPER KING ARMS BLASER;king-arms;king-arms;King Arms;nome;alta;igual;king arms;
+160;LEG-160;pistola-1911-aw-custom-hx2001;PISTOLA AIRSOFT 1911 AW CUSTOM HX2031;armorer-works;armorer-works;Armorer Works;descricao;alta;igual;armorer works;

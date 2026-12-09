@@ -187,7 +187,7 @@ export default function DashboardPage() {
       label: "Entrega atrasada",
       hint: "passou do prazo estimado da etiqueta",
       value: action.deliveryOverdue,
-      href: "/orders?status=enviado",
+      href: "/orders?delivery=overdue",
       tone: action.deliveryOverdue > 0 ? "bad" : "idle",
     },
     {
@@ -195,7 +195,7 @@ export default function DashboardPage() {
       label: "Chargebacks com prazo próximo",
       hint: "defesa vence em até 7 dias",
       value: action.chargebacksDueSoon,
-      href: "/chargebacks",
+      href: "/chargebacks?due=7d",
       tone: action.chargebacksDueSoon > 0 ? "bad" : "idle",
     },
   ];
@@ -213,7 +213,7 @@ export default function DashboardPage() {
         </div>
         <div className="dash-head__actions">
           {action.deliveryProblems > 0 ? (
-            <Link href="/orders?status=enviado" className="dash-pill dash-pill--bad">
+            <Link href="/orders?delivery=problem" className="dash-pill dash-pill--bad">
               {action.deliveryProblems} problema(s) de entrega
             </Link>
           ) : null}

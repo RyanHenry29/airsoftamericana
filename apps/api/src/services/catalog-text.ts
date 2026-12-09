@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import type { Db } from "../db/index.js";
 import { schema } from "../db/index.js";
 import { cleanText } from "../db/text.js";
+import { bannerCompat, bannerSelectCols } from "../lib/banner-columns.js";
 
 /**
  * Higiene de texto já gravado.
@@ -88,7 +89,7 @@ export async function normalizeCatalogText(db: Db): Promise<CatalogTextCounts> {
       counts.categories += 1;
     }
 
-    const bannerRows = await tx.select().from(schema.banners);
+    const bannerRows = await tx.select(bannerSelectCols(await bannerCompat(tx as unknown as Db))).from(schema.banners);
     for (const row of bannerRows) {
       const patch = diff(row, ["title", "subtitle", "eyebrow", "ctaLabel"]);
       if (!patch) continue;

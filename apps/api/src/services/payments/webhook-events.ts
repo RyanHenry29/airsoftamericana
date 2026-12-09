@@ -28,6 +28,7 @@
 import { and, eq, gt, isNull, inArray, lte, or, sql } from "drizzle-orm";
 import type { Db } from "../../db/index.js";
 import { schema } from "../../db/index.js";
+import { chargebackCompat, chargebackSelectCols } from "../../lib/chargeback-columns.js";
 import type { NormalizedWebhookEvent } from "./types.js";
 import { getAdapter, loadGatewayConfig, decryptCredentials } from "./types.js";
 import { initAdapters } from "./index.js";
@@ -694,8 +695,9 @@ async function upsertChargebackRecord(
     sql`SELECT pg_advisory_xact_lock(hashtextextended(${`${input.provider}:${input.providerDisputeId}`}, 0))`,
   );
 
+  const compat = await chargebackCompat(tx);
   const existing = await tx
-    .select()
+    .select(chargebackSelectCols(compat))
     .from(schema.chargebacks)
     .where(
       and(
@@ -721,22 +723,25 @@ async function upsertChargebackRecord(
   }
 
   if (!input.orderId || !input.paymentId) return null;
+  const values: Record<string, unknown> = {
+    orderId: input.orderId,
+    paymentId: input.paymentId,
+    provider: input.provider,
+    providerDisputeId: input.providerDisputeId,
+    status: input.status ?? "notificado",
+    amountCents: input.amountCents,
+    reason: input.reason ?? null,
+    respondBy: input.respondBy ?? null,
+    notifiedAt: new Date(),
+  };
+  // Coluna legada (passo 009) — NOT NULL no banco migrado. É o MESMO
+  // provedor de `provider`: sem preenchê-la, NENHUMA disputa é registrada.
+  // O banco de produção atual ainda não tem a coluna; nesse caso o INSERT
+  // segue sem ela em vez de falhar.
+  if (compat.gateway) values.gateway = input.provider;
   const inserted = await tx
     .insert(schema.chargebacks)
-    .values({
-      orderId: input.orderId,
-      paymentId: input.paymentId,
-      provider: input.provider,
-      // Coluna legada (passo 009) — NOT NULL no banco migrado. É o MESMO
-      // provedor de `provider`: sem preenchê-la, NENHUMA disputa é registrada.
-      gateway: input.provider,
-      providerDisputeId: input.providerDisputeId,
-      status: input.status ?? "notificado",
-      amountCents: input.amountCents,
-      reason: input.reason ?? null,
-      respondBy: input.respondBy ?? null,
-      notifiedAt: new Date(),
-    })
+    .values(values as typeof schema.chargebacks.$inferInsert)
     .returning();
   return (inserted[0] as { id?: string } | undefined)?.id ?? null;
 }

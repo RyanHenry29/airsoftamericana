@@ -28,9 +28,29 @@ export function ProductCard({ product, settings, compact = false }: Props) {
   const inst = installmentsFor(price, settings);
   const out = product.available <= 0;
   const [peek, setPeek] = useState(false);
+  const [notify, setNotify] = useState(false);
+  const [notifyEmail, setNotifyEmail] = useState("");
+  const [notifyState, setNotifyState] = useState<"idle" | "sending" | "done" | "error">("idle");
   // Identidade estável: sem ela, cada render do card re-executa o efeito do
   // QuickView (listener de teclado e trava de scroll do fundo).
   const closePeek = useCallback(() => setPeek(false), []);
+
+  async function notifyWhenAvailable(e: React.FormEvent) {
+    e.preventDefault();
+    setNotifyState("sending");
+    try {
+      const res = await fetch("/api/newsletter", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ email: notifyEmail, source: `aviso:${product.slug}`.slice(0, 40) }),
+      });
+      if (!res.ok) throw new Error("falha");
+      setNotifyState("done");
+    } catch {
+      setNotifyState("error");
+    }
+  }
 
   return (
     <li className="pcard-item">
@@ -40,7 +60,8 @@ export function ProductCard({ product, settings, compact = false }: Props) {
             src={image}
             alt={product.images?.[0]?.alt ?? product.name}
             fill
-            sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
+            quality={82}
+            sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
             className="pcard-img__el"
           />
         ) : (
@@ -98,15 +119,53 @@ export function ProductCard({ product, settings, compact = false }: Props) {
             <Eye size={14} strokeWidth={2} aria-hidden="true" />
             ESPIAR
           </button>
-          <Link
-            href={`/${product.slug}#comprar`}
-            className="pcard-btn pcard-btn--buy"
-            aria-label={`Comprar ${product.name}`}
-          >
-            <ShoppingCart size={14} strokeWidth={2} aria-hidden="true" />
-            COMPRAR
-          </Link>
+          {out ? (
+            <button
+              type="button"
+              className="pcard-btn pcard-btn--buy"
+              onClick={() => setNotify(true)}
+              aria-label={`Avise-me quando ${product.name} chegar`}
+            >
+              <ShoppingCart size={14} strokeWidth={2} aria-hidden="true" />
+              AVISE-ME
+            </button>
+          ) : (
+            <Link
+              href={`/${product.slug}#comprar`}
+              className="pcard-btn pcard-btn--buy"
+              aria-label={`Comprar ${product.name}`}
+            >
+              <ShoppingCart size={14} strokeWidth={2} aria-hidden="true" />
+              COMPRAR
+            </Link>
+          )}
         </div>
+
+        {out && notify && (
+          <form className="footer__newsletter pcard-notify" onSubmit={notifyWhenAvailable}>
+            <label className="sr-only" htmlFor={`notify-${product.id}`}>
+              E-mail para aviso de reposição de {product.name}
+            </label>
+            <input
+              id={`notify-${product.id}`}
+              className="footer__input"
+              type="email"
+              required
+              placeholder="seu e-mail"
+              value={notifyEmail}
+              onChange={(e) => setNotifyEmail(e.target.value)}
+            />
+            <button className="footer__btn" type="submit" disabled={notifyState === "sending"}>
+              {notifyState === "sending" ? "Enviando" : "Avisar"}
+            </button>
+            {notifyState === "done" && (
+              <span className="pcard-notify__msg" role="status">Você será avisado.</span>
+            )}
+            {notifyState === "error" && (
+              <span className="pcard-notify__msg" role="alert">Não foi possível cadastrar. Tente de novo.</span>
+            )}
+          </form>
+        )}
       </div>
 
       {peek && <QuickView product={product} settings={settings} onClose={closePeek} />}

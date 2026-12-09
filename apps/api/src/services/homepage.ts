@@ -5,6 +5,8 @@ import { schema } from "../db/index.js";
 import { listProducts, fold, escapeLike, folded, type SortKey } from "./catalog.js";
 import { countProductsByCategory } from "./taxonomy.js";
 import { getCommercialSettings, type CommercialSettings, DEFAULT_COMMERCIAL } from "./settings.js";
+import { bannerCompat, bannerSelectCols } from "../lib/banner-columns.js";
+import { decodeHtmlEntities } from "@airsoft/shared";
 
 // Re-exporta a fonte única — quem importava daqui continua compilando, mas a
 // regra comercial mora em settings.ts e em lugar nenhum mais.
@@ -26,17 +28,26 @@ async function hydrate(db: Db, ids: string[]) {
 export async function buildHome(db: Db) {
   const now = new Date();
 
+  const compat = await bannerCompat(db);
   const bannerRows = await db
-    .select()
+    .select(bannerSelectCols(compat))
     .from(schema.banners)
     .where(eq(schema.banners.active, true))
     .orderBy(asc(schema.banners.position));
 
-  const banners = bannerRows.filter((b) => {
-    if (b.startsAt && b.startsAt > now) return false;
-    if (b.endsAt && b.endsAt < now) return false;
-    return true;
-  });
+  const banners = bannerRows
+    .filter((b) => {
+      if (b.startsAt && b.startsAt > now) return false;
+      if (b.endsAt && b.endsAt < now) return false;
+      return true;
+    })
+    .map((b) => ({
+      ...b,
+      title: decodeHtmlEntities(b.title),
+      subtitle: b.subtitle ? decodeHtmlEntities(b.subtitle) : b.subtitle,
+      eyebrow: b.eyebrow ? decodeHtmlEntities(b.eyebrow) : b.eyebrow,
+      ctaLabel: b.ctaLabel ? decodeHtmlEntities(b.ctaLabel) : b.ctaLabel,
+    }));
 
   const sections = await db
     .select()
@@ -63,9 +74,9 @@ export async function buildHome(db: Db) {
 
   const departments = roots.map((root) => ({
     id: root.id,
-    name: root.name,
+    name: decodeHtmlEntities(root.name),
     slug: root.slug,
-    description: root.description,
+    description: root.description ? decodeHtmlEntities(root.description) : root.description,
     imageUrl: root.imageUrl,
     ageRestricted: root.ageRestricted,
     productCount: subtreeIds(root).reduce((sum, id) => sum + (deptCounts.get(id) ?? 0), 0),
@@ -73,19 +84,21 @@ export async function buildHome(db: Db) {
       .filter((c) => c.parentId === root.id)
       .map((c) => ({
         id: c.id,
-        name: c.name,
+        name: decodeHtmlEntities(c.name),
         slug: c.slug,
         imageUrl: c.imageUrl,
         ageRestricted: c.ageRestricted,
         children: categories
           .filter((g) => g.parentId === c.id)
-          .map((g) => ({ id: g.id, name: g.name, slug: g.slug, ageRestricted: g.ageRestricted })),
+          .map((g) => ({ id: g.id, name: decodeHtmlEntities(g.name), slug: g.slug, ageRestricted: g.ageRestricted })),
       })),
   }));
 
-  // Vitrines
-  const featured = await listProducts(db, { page: 1, limit: 8, sort: "featured_first" });
-  const news = await listProducts(db, { page: 1, limit: 8, sort: "news" });
+  // Vitrines comerciais: só novo e disponível. Seminovos/usados e esgotados
+  // têm seções próprias mais abaixo — misturá-los no topo passa loja parada.
+  const inStockNew = { page: 1, limit: 8, onlyAvailable: true, condicao: "novo" as const };
+  const featured = await listProducts(db, { ...inStockNew, sort: "featured_first" });
+  const news = await listProducts(db, { ...inStockNew, sort: "news" });
 
   const saleRows = await db
     .select({ id: schema.products.id })
@@ -94,12 +107,15 @@ export async function buildHome(db: Db) {
     .where(
       and(
         eq(schema.products.published, true),
+        eq(schema.products.condicao, "novo"),
         sql`${schema.productVariants.promoPriceCents} is not null`,
       ),
     )
     .groupBy(schema.products.id)
     .limit(8);
-  const sale = await hydrate(db, saleRows.map((r) => r.id));
+  const sale = (await hydrate(db, saleRows.map((r) => r.id)))
+    .filter((p) => p.available > 0 && p.condicao === "novo")
+    .slice(0, 8);
 
   // Mais vendidos: por venda real. Sem venda, a vitrine não inventa ranking.
   const bestRows = await db.execute(sql`
@@ -114,7 +130,19 @@ export async function buildHome(db: Db) {
     LIMIT 8
   `);
   const bestIds = (bestRows as unknown as { rows: { id: string }[] }).rows.map((r) => r.id);
-  const bestsellers = await hydrate(db, bestIds);
+  const bestsellers = (await hydrate(db, bestIds))
+    .filter((p) => p.available > 0 && p.condicao === "novo")
+    .slice(0, 8);
+
+  // Vitrines específicas pedidas pela auditoria: usados/seminovos com estoque
+  // e esgotados separados, para não contaminar a vitrine principal.
+  const [preownedNew, preownedUsed, soldOutCandidates] = await Promise.all([
+    listProducts(db, { page: 1, limit: 8, sort: "featured_first", onlyAvailable: true, condicao: "seminovo" }),
+    listProducts(db, { page: 1, limit: 8, sort: "featured_first", onlyAvailable: true, condicao: "usado" }),
+    listProducts(db, { page: 1, limit: 24, sort: "featured_first" }),
+  ]);
+  const preowned = [...preownedNew.products, ...preownedUsed.products].slice(0, 8);
+  const soldOut = soldOutCandidates.products.filter((p) => p.available <= 0).slice(0, 8);
 
   // Contagem em lote (evita N+1 por marca).
   const brandCounts = brands.length
@@ -127,10 +155,10 @@ export async function buildHome(db: Db) {
   const countByBrand = new Map(brandCounts.map((c) => [c.brandId, Number(c.count)]));
   const brandViews = brands.map((brand) => ({
     id: brand.id,
-    name: brand.name,
+    name: decodeHtmlEntities(brand.name),
     slug: brand.slug,
     logoUrl: brand.logoUrl,
-    description: brand.description,
+    description: brand.description ? decodeHtmlEntities(brand.description) : brand.description,
     productCount: countByBrand.get(brand.id) ?? 0,
   }));
 
@@ -139,8 +167,8 @@ export async function buildHome(db: Db) {
     sections: sections.map((s) => ({
       id: s.id,
       kind: s.kind,
-      title: s.title,
-      subtitle: s.subtitle,
+      title: s.title ? decodeHtmlEntities(s.title) : s.title,
+      subtitle: s.subtitle ? decodeHtmlEntities(s.subtitle) : s.subtitle,
       position: s.position,
       config: (s.config ?? {}) as Record<string, unknown>,
     })),
@@ -150,6 +178,8 @@ export async function buildHome(db: Db) {
     news: news.products,
     sale,
     bestsellers,
+    preowned,
+    soldOut,
     settings,
     totals: {
       products: featured.total,
@@ -203,9 +233,10 @@ export async function searchSuggestions(db: Db, term: string) {
   return {
     products: products.map((p) => ({
       ...p,
+      name: decodeHtmlEntities(p.name),
       imageUrl: productImages.find((i) => i.productId === p.id)?.url ?? null,
     })),
-    categories,
-    brands,
+    categories: categories.map((c) => ({ ...c, name: decodeHtmlEntities(c.name) })),
+    brands: brands.map((b) => ({ ...b, name: decodeHtmlEntities(b.name) })),
   };
 }

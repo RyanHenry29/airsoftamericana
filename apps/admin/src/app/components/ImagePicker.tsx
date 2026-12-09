@@ -1,14 +1,16 @@
 // language: TSX, file: apps/admin/src/app/components/ImagePicker.tsx, target: Next.js App Router
-// Seletor de imagem para banners: upload → canvas crop 3:4 retrato → webp →
-// POST /api/admin/banners/upload → devolve uploadId para preencher o banner.
+// Seletor de imagem: upload → canvas → WebP → POST → uploadId.
+// Com `ratio`, recorta para aquela proporção (foto de produto, arte de celular).
+// Sem `ratio`, preserva o formato natural da imagem (banner desktop): a loja
+// adapta o palco à arte — nada é cortado no upload nem na exibição.
 "use client";
 
 import { useCallback, useRef, useState } from "react";
 import { adminFetch, messageOf } from "../../lib/api";
 import { Upload, X, RotateCcw } from "lucide-react";
 
-const TARGET_RATIO = 3 / 4; // retrato ~3:4 (hero box = clamp(30rem,60vw,52rem) tall, cover)
-const MAX_DIMENSION = 1920; // downscale para performance
+const MAX_DIMENSION = 1920; // crop com proporção: largura final
+const NATURAL_MAX_DIMENSION = 2400; // sem crop: maior lado da arte original
 const WEBP_QUALITY = 0.82;
 
 type ImagePickerProps = {
@@ -20,26 +22,28 @@ type ImagePickerProps = {
   currentUploadId?: string | null;
   /** Callback para remover a imagem atual. */
   onRemove?: () => void;
+  /** Proporção do crop (largura/altura). Ausente = formato natural, sem recorte. */
+  ratio?: number;
+  /** Texto da dica sob o botão. */
+  hint?: string;
+  /** Endpoint de upload. Padrão: banners (guard banners:create). */
+  uploadPath?: string;
 };
 
-export function ImagePicker({ onUpload, label = "Escolher imagem", currentUploadId, onRemove }: ImagePickerProps) {
+export function ImagePicker({ onUpload, label = "Escolher imagem", currentUploadId, onRemove, ratio, hint, uploadPath }: ImagePickerProps) {
+  const targetRatio: number | null = ratio ?? null;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  // Preview local (dataURL do canvas) enquanto o upload ainda não está
+  // vinculado a um banner — o endpoint público só serve imagem vinculada.
+  const [localPreview, setLocalPreview] = useState<string | null>(null);
   const [crop, setCrop] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const imgRef = useRef<HTMLImageElement>(null);
 
-  // Quando currentUploadId muda, atualiza preview
   const buildPreviewUrl = useCallback((id: string) => `/api/banners/image/${id}`, []);
-  const updatePreviewFromId = useCallback(() => {
-    if (currentUploadId) {
-      setPreviewUrl(buildPreviewUrl(currentUploadId));
-    } else {
-      setPreviewUrl(null);
-    }
-  }, [currentUploadId, buildPreviewUrl]);
+  const previewUrl = localPreview ?? (currentUploadId ? buildPreviewUrl(currentUploadId) : null);
 
   // Carrega a imagem no canvas para crop
   const loadImageToCanvas = useCallback((file: File) => {
@@ -52,28 +56,37 @@ export function ImagePicker({ onUpload, label = "Escolher imagem", currentUpload
         const ctx = canvas?.getContext("2d");
         if (!canvas || !ctx) return reject(new Error("Canvas não disponível"));
 
-        // Calcula crop central 3:4
+        // Calcula crop central na proporção alvo
         const srcW = img.width;
         const srcH = img.height;
         const srcRatio = srcW / srcH;
 
         let cropW: number, cropH: number, cropX: number, cropY: number;
-        if (srcRatio > TARGET_RATIO) {
-          // Imagem mais larga que 3:4 — corta nas laterais
+        if (targetRatio == null) {
+          // Formato natural: a arte entra inteira, sem recorte.
+          cropW = srcW;
           cropH = srcH;
-          cropW = srcH * TARGET_RATIO;
+          cropX = 0;
+          cropY = 0;
+        } else if (srcRatio > targetRatio) {
+          // Imagem mais larga que a proporção — corta nas laterais
+          cropH = srcH;
+          cropW = srcH * targetRatio;
           cropX = (srcW - cropW) / 2;
           cropY = 0;
         } else {
-          // Imagem mais alta que 3:4 — corta no topo/base
+          // Imagem mais alta que a proporção — corta no topo/base
           cropW = srcW;
-          cropH = srcW / TARGET_RATIO;
+          cropH = srcW / targetRatio;
           cropX = 0;
           cropY = (srcH - cropH) / 2;
         }
 
-        // Downscale se necessário
-        const scale = Math.min(1, MAX_DIMENSION / cropW);
+        // Downscale se necessário (crop: pela largura; natural: pelo maior lado)
+        const scale =
+          targetRatio == null
+            ? Math.min(1, NATURAL_MAX_DIMENSION / Math.max(cropW, cropH))
+            : Math.min(1, MAX_DIMENSION / cropW);
         const outW = Math.round(cropW * scale);
         const outH = Math.round(cropH * scale);
 
@@ -91,7 +104,7 @@ export function ImagePicker({ onUpload, label = "Escolher imagem", currentUpload
       img.src = url;
       imgRef.current = img;
     });
-  }, []);
+  }, [targetRatio]);
 
   // Converte canvas para base64 WebP
   const canvasToBase64 = useCallback((): string => {
@@ -103,7 +116,7 @@ export function ImagePicker({ onUpload, label = "Escolher imagem", currentUpload
 
   // Upload para a API
   const upload = useCallback(async (base64: string) => {
-    const res = await adminFetch("/api/admin/banners/upload", {
+    const res = await adminFetch(uploadPath ?? "/api/admin/banners/upload", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ image: base64 }),
@@ -123,7 +136,7 @@ export function ImagePicker({ onUpload, label = "Escolher imagem", currentUpload
       mime: json.mime ?? "image/webp",
       sizeBytes: json.sizeBytes ?? base64.length,
     };
-  }, []);
+  }, [uploadPath]);
 
   const handleFileSelect = useCallback(async (file: File) => {
     if (!file.type.startsWith("image/")) {
@@ -131,16 +144,16 @@ export function ImagePicker({ onUpload, label = "Escolher imagem", currentUpload
       return;
     }
     if (file.size > 10 * 1024 * 1024) {
-      setError("Arquivo muito grande (máx. 10 MB antes do crop)");
+      setError("Arquivo muito grande (máx. 10 MB antes do processamento)");
       return;
     }
     setBusy(true);
     setError("");
     try {
       await loadImageToCanvas(file);
+      setLocalPreview(canvasRef.current?.toDataURL("image/webp", WEBP_QUALITY) ?? null);
       const base64 = canvasToBase64();
       const result = await upload(base64);
-      setPreviewUrl(buildPreviewUrl(result.uploadId));
       onUpload(result.uploadId, result.mime ?? "image/webp", result.sizeBytes ?? base64.length);
     } catch (e) {
       setError(messageOf(e, "Falha ao processar imagem"));
@@ -168,7 +181,7 @@ export function ImagePicker({ onUpload, label = "Escolher imagem", currentUpload
   };
 
   const handleRemove = () => {
-    setPreviewUrl(null);
+    setLocalPreview(null);
     setCrop(null);
     onRemove?.();
   };
@@ -224,7 +237,9 @@ export function ImagePicker({ onUpload, label = "Escolher imagem", currentUpload
         >
           <Upload size={28} strokeWidth={1.5} className="image-picker__icon" />
           <span className="image-picker__label">{label}</span>
-          <span className="image-picker__hint">JPEG, PNG ou WebP · crop automático 3:4 · WebP 82%</span>
+          <span className="image-picker__hint">
+            {hint ?? (targetRatio ? "JPEG, PNG ou WebP · recorte automático · WebP 82%" : "JPEG, PNG ou WebP · qualquer proporção, sem recorte · WebP 82%")}
+          </span>
         </button>
       )}
 

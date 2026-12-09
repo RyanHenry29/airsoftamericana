@@ -5,7 +5,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Header } from "../components/Header";
 import { SiteFooter } from "../components/SiteFooter";
-import { loadHome, type CommercialSettings } from "../lib/store";
+import { formatBRL, loadHome, type CommercialSettings } from "../lib/store";
 
 export const metadata: Metadata = {
   title: "Termos de Uso e Compra",
@@ -23,6 +23,8 @@ function buildSections(s: CommercialSettings) {
   const pix = s.pix_discount_percent ?? 0;
   const inst = s.installments ?? 1;
   const interestFree = s.installment_interest_free !== false;
+  const carriers = s.shipping_carriers.filter(Boolean).join(", ");
+  const free = s.free_shipping_from_cents;
 
   return [
     {
@@ -47,8 +49,13 @@ function buildSections(s: CommercialSettings) {
   {
     h: "Envio",
     p: [
-      "Envio para todo o Brasil via PAC, SEDEX ou transportadora.",
-      "Prazos são estimativas dos Correios/transportadora; eventos de fiscalização podem atrasar a entrega.",
+      carriers
+        ? `Envio para todo o Brasil via ${carriers}, conforme as modalidades disponíveis no checkout.`
+        : "O frete é calculado por CEP no carrinho e no checkout.",
+      free > 0
+        ? `Frete grátis pode ser aplicado acima de ${formatBRL(free)}, conforme a modalidade e o destino.`
+        : "As condições de frete grátis, quando disponíveis, aparecem no carrinho e no checkout.",
+      "Prazos são estimativas calculadas por CEP; eventos de fiscalização podem atrasar a entrega.",
       "Em caso de extravio: reenvio do pedido ou reembolso integral, conforme a escolha do cliente.",
     ],
   },

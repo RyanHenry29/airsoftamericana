@@ -20,8 +20,8 @@
 }
 .crumbs a { color: var(--dim); text-decoration: none; }
 .crumbs a:hover { color: var(--primary); }
-.crumbs svg { color: #4d534d; }
-.crumbs span { color: #f4f5f2; }
+.crumbs svg { color: var(--dim); }
+.crumbs span { color: var(--foreground); }
 
 /* ————— Coluna principal do catálogo ————— */
 .catalog {
@@ -47,7 +47,23 @@
   background: var(--panel);
   padding: 1.1rem 1.15rem 1.35rem;
 }
-@media (max-width: 900px) { .catalog__side { position: static; } }
+@media (max-width: 900px) {
+  /* No celular o painel de filtros ocupava a primeira tela inteira antes de
+     qualquer produto. Vira duas colunas com listas roláveis. */
+  .catalog__side {
+    position: static;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 1.1rem;
+    align-items: start;
+  }
+  .filters__head { grid-column: 1 / -1; }
+  .filters__group { padding-top: 0.9rem; min-width: 0; }
+  .filters__list { max-height: 11.5rem; overflow-y: auto; }
+}
+@media (max-width: 420px) {
+  .filters__list { max-height: 9.5rem; }
+}
 .filters__head {
   display: flex;
   align-items: center;
@@ -59,7 +75,7 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.18em;
-  color: #f4f5f2;
+  color: var(--foreground);
 }
 .filters__head svg { color: var(--primary); }
 .filters__clear {
@@ -89,7 +105,7 @@
   justify-content: space-between;
   gap: 0.6rem;
   padding: 0.42rem 0.5rem;
-  color: #c8cbc8;
+  color: var(--dim);
   text-decoration: none;
   font-size: 0.85rem;
   border-left: 2px solid transparent;
@@ -98,9 +114,9 @@
 .filters__item span {
   font-family: var(--font-mono);
   font-size: 0.75rem;
-  color: #6f766f;
+  color: var(--dim);
 }
-.filters__item:hover { color: #ffffff; background: rgb(139 207 22 / 0.06); }
+.filters__item:hover { color: var(--foreground); background: rgb(122 154 90 / 0.12); }
 .filters__item.is-active {
   color: var(--primary);
   border-left-color: var(--primary);
@@ -111,7 +127,7 @@
   margin: 0.6rem 0 0;
   font-family: var(--font-mono);
   font-size: 0.75rem;
-  color: #6f766f;
+  color: var(--dim);
 }
 
 /* ————— Cabeçalho do catálogo ————— */
@@ -133,7 +149,7 @@
   line-height: 0.95;
   letter-spacing: 0.005em;
   font-size: clamp(1.75rem, 4vw, 2.75rem);
-  color: #ffffff;
+  color: var(--foreground);
 }
 .catalog__count {
   margin: 0.5rem 0 0;
@@ -153,8 +169,8 @@
   color: var(--dim);
 }
 .catalog__sort select {
-  background: #0d100d;
-  color: #f4f5f2;
+  background: var(--card);
+  color: var(--foreground);
   border: 1px solid var(--line);
   border-radius: 2px;
   padding: 0.5rem 0.7rem;
@@ -184,7 +200,7 @@
   font-weight: 800;
   font-size: 3.5rem;
   line-height: 1;
-  color: #2c322c;
+  color: var(--border-strong);
 }
 .catalog__empty h2 {
   margin: 0;
@@ -192,7 +208,7 @@
   font-weight: 700;
   text-transform: uppercase;
   font-size: 1.35rem;
-  color: #ffffff;
+  color: var(--foreground);
 }
 .catalog__empty p { margin: 0 0 0.75rem; color: var(--dim); font-size: 0.9rem; }
 

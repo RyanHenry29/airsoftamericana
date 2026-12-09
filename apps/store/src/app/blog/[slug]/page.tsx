@@ -79,7 +79,7 @@ export default async function BlogPostPage({ params }: Props) {
         {post.coverImage ? (
           <div className="blog-article__cover">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={post.coverImage} alt="" />
+            <img src={post.coverImage} alt={post.title} loading="lazy" decoding="async" />
           </div>
         ) : null}
 

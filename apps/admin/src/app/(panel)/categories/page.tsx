@@ -41,6 +41,9 @@ export default function CategoriesPage() {
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState({ name: "", slug: "", parentId: "", ageRestricted: false });
+  const [query, setQuery] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editForm, setEditForm] = useState({ name: "", slug: "", ageRestricted: false });
   useGateRedirect(failure);
 
   const load = useCallback(async () => {
@@ -65,6 +68,29 @@ export default function CategoriesPage() {
   }, [load]);
 
   const parents = useMemo(() => items.filter((c) => c.depth === 0), [items]);
+
+  const visible = useMemo(() => {
+    const t = query.trim().toLowerCase();
+    if (!t) return items;
+    return items.filter((c) => `${c.name} ${c.slug}`.toLowerCase().includes(t));
+  }, [items, query]);
+
+  function startEdit(c: FlatCategory) {
+    setEditingId(c.id);
+    setEditForm({ name: c.name, slug: c.slug, ageRestricted: c.ageRestricted });
+    setError("");
+  }
+
+  async function saveEdit(id: string) {
+    if (!editForm.name.trim()) { setError("Informe o nome da categoria."); return; }
+    await patch(id, {
+      name: editForm.name.trim(),
+      slug: editForm.slug.trim() || slugify(editForm.name),
+      ageRestricted: editForm.ageRestricted,
+    });
+    setEditingId(null);
+    setNotice("Categoria atualizada.");
+  }
 
   async function patch(id: string, body: Record<string, unknown>) {
     setError("");
@@ -139,8 +165,8 @@ export default function CategoriesPage() {
       <div className="admin-section-head">
         <div>
           <span className="admin-section-head__kicker">Catálogo</span>
-          <h1 className="admin-section-head__title">Gestão de Categorias</h1>
-          <p className="admin-section-head__subtitle">Árvore do catálogo · restrição de idade 18+ · {items.length} categoria(s)</p>
+          <h1 className="admin-section-head__title">Categorias</h1>
+          <p className="admin-section-head__subtitle">As gavetas da loja: departamentos e o que vai dentro deles. {items.length} categoria(s) em {parents.length} departamento(s).</p>
         </div>
       </div>
 
@@ -153,9 +179,9 @@ export default function CategoriesPage() {
 
       <form
         onSubmit={create}
-        className="admin-form grid grid-cols-1 md:grid-cols-4 gap-4 items-end mb-12"
+        className="admin-form grid grid-cols-1 md:grid-cols-12 gap-4 items-end mb-12"
       >
-        <div className="field">
+        <div className="field md:col-span-4">
           <label htmlFor="cat-name">Nome</label>
           <input
             id="cat-name"
@@ -165,34 +191,25 @@ export default function CategoriesPage() {
             required
           />
         </div>
-        <div className="field">
-          <label htmlFor="cat-slug">Slug</label>
-          <input
-            id="cat-slug"
-            className="input w-full"
-            value={form.slug}
-            onChange={(e) => setForm({ ...form, slug: e.target.value })}
-            placeholder="gerado pelo nome"
-          />
-        </div>
-        <div className="field">
-          <label htmlFor="cat-parent">Departamento</label>
+        <div className="field md:col-span-4">
+          <label htmlFor="cat-parent">Dentro de qual departamento?</label>
           <select
             id="cat-parent"
             className="select w-full"
             value={form.parentId}
             onChange={(e) => setForm({ ...form, parentId: e.target.value })}
           >
-            <option value="">— raiz —</option>
+            <option value="">É um departamento novo</option>
             {parents.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
               </option>
             ))}
           </select>
+          <p className="font-mono text-[0.75rem] text-[#666] mt-1">Ex.: “Pistolas” dentro de “Airsoft”.</p>
         </div>
-        <div className="flex items-center gap-4">
-          <label className="font-mono text-[0.75rem] uppercase tracking-widest text-[#666] flex items-center gap-2">
+        <div className="md:col-span-2 flex items-center pb-3">
+          <label className="text-sm text-[#a8ada8] flex items-center gap-2 cursor-pointer">
             <input
               type="checkbox"
               checked={form.ageRestricted}
@@ -200,63 +217,134 @@ export default function CategoriesPage() {
                 setForm({ ...form, ageRestricted: e.target.checked })
               }
             />
-            18+
+            Só maior de 18 anos
           </label>
-          <button type="submit" className="btn-primary py-3" disabled={busy}>
-            {busy ? "Criando..." : "Criar"}
+        </div>
+        <div className="md:col-span-2">
+          <button type="submit" className="btn-primary py-3 w-full whitespace-nowrap" disabled={busy}>
+            {busy ? "Criando..." : "Criar categoria"}
           </button>
         </div>
+        <details className="md:col-span-12">
+          <summary className="font-mono text-[0.75rem] uppercase tracking-widest text-[#666] cursor-pointer py-1">
+            Endereço na loja (opcional)
+          </summary>
+          <div className="field mt-2 max-w-md">
+            <label htmlFor="cat-slug">Endereço</label>
+            <input
+              id="cat-slug"
+              className="input w-full"
+              value={form.slug}
+              onChange={(e) => setForm({ ...form, slug: e.target.value })}
+              placeholder="gerado pelo nome se ficar vazio"
+            />
+            <p className="font-mono text-[0.75rem] text-[#666] mt-1">É o final do endereço da página da categoria. Só mexa se já tiver link divulgado.</p>
+          </div>
+        </details>
       </form>
+
+      <div className="field mb-6" style={{ maxWidth: 420 }}>
+        <label htmlFor="cat-search">Buscar categoria</label>
+        <input
+          id="cat-search"
+          className="input w-full"
+          value={query}
+          placeholder="Nome da categoria…"
+          onChange={(e) => setQuery(e.target.value)}
+        />
+      </div>
 
       {items.length === 0 ? (
         <div className="admin-empty">
           <div className="admin-empty__num">0</div>
           <h2 className="admin-empty__title">Nenhuma categoria ainda</h2>
-          <p className="admin-empty__text">As categorias aparecem aqui quando o seed é executado no banco.</p>
+          <p className="admin-empty__text">Crie a primeira gaveta da loja no formulário acima.</p>
+        </div>
+      ) : visible.length === 0 ? (
+        <div className="admin-empty">
+          <h2 className="admin-empty__title">Nada com “{query}”</h2>
+          <p className="admin-empty__text">Tente outra palavra ou limpe a busca.</p>
+          <button type="button" className="btn-primary px-6 py-2" onClick={() => setQuery("")}>Limpar busca</button>
         </div>
       ) : (
         <div className="admin-table-wrap">
           <table className="admin-table">
             <thead>
               <tr>
-                <th>Nome</th>
-                <th>Slug</th>
+                <th>Categoria</th>
                 <th>18+</th>
-                <th>Ativo</th>
-                <th>Posição</th>
+                <th>Situação</th>
                 <th>Ações</th>
               </tr>
             </thead>
             <tbody>
-              {items.map((c) => (
-                <tr key={c.id}>
-                  <td>
-                    <span
-                      className="font-mono text-sm font-bold text-white"
-                      style={{ paddingLeft: `${c.depth * 16}px` }}
-                    >
-                      {c.depth > 0 ? "↳ " : ""}
-                      {c.name}
-                    </span>
-                  </td>
-                  <td className="font-mono text-sm text-[#666]">{c.slug}</td>
-                  <td>
-                    <span className={`admin-badge ${c.ageRestricted ? "admin-badge--warn" : "admin-badge--ok"}`}>
-                      {c.ageRestricted ? "Sim" : "Não"}
-                    </span>
-                  </td>
-                  <td>
-                    <span className={`admin-badge ${c.active ? "admin-badge--ok" : "admin-badge--err"}`}>
-                      {c.active ? "Sim" : "Não"}
-                    </span>
-                  </td>
-                  <td className="font-mono text-sm text-[#666]">{c.position}</td>
-                  <td className="flex flex-wrap gap-2 items-center">
-                    <span className="font-mono text-[0.75rem] uppercase tracking-widest text-[#333]">{c.depth === 0 ? "departamento" : "subcategoria"}</span>
-                    <button type="button" className="font-mono text-[0.75rem] uppercase font-bold py-1 px-2 border border-[#dc2626]/40 text-[#dc2626]" onClick={() => remove(c)} disabled={busy}>Excluir</button>
-                  </td>
-                </tr>
-              ))}
+              {visible.map((c) => {
+                const editing = editingId === c.id;
+                return (
+                  <tr key={c.id}>
+                    <td>
+                      {c.depth === 0 && !query ? (
+                        <span className="font-mono text-sm font-bold text-[#8bcf16] uppercase tracking-wide block pb-1" style={{ paddingLeft: 0 }}>
+                          {c.name}
+                        </span>
+                      ) : null}
+                      {editing ? (
+                        <div className="grid gap-2" style={{ paddingLeft: `${c.depth * 16}px` }}>
+                          <input className="input" value={editForm.name} onChange={(e) => setEditForm({ ...editForm, name: e.target.value })} aria-label="Nome da categoria" />
+                          <input className="input" value={editForm.slug} onChange={(e) => setEditForm({ ...editForm, slug: e.target.value })} aria-label="Endereço" placeholder="endereço (slug)" />
+                          <label className="font-mono text-[0.75rem] text-[#666] flex items-center gap-2">
+                            <input type="checkbox" checked={editForm.ageRestricted} onChange={(e) => setEditForm({ ...editForm, ageRestricted: e.target.checked })} />
+                            Só maior de 18 anos
+                          </label>
+                        </div>
+                      ) : (
+                        <>
+                          <span className="font-mono text-sm font-bold text-white" style={{ paddingLeft: `${c.depth * 16}px` }}>
+                            {c.depth > 0 ? "↳ " : ""}
+                            {c.name}
+                          </span>
+                          <span className="font-mono text-[0.7rem] text-[#555] block" style={{ paddingLeft: `${c.depth * 16}px` }}>
+                            /{c.slug}{c.depth === 0 ? " · departamento" : ""}
+                          </span>
+                        </>
+                      )}
+                    </td>
+                    <td>
+                      {c.ageRestricted ? <span className="admin-badge admin-badge--warn">Sim</span> : <span className="text-[#555] font-mono text-xs">—</span>}
+                    </td>
+                    <td>
+                      <span className={`admin-badge ${c.active ? "admin-badge--ok" : "admin-badge--err"}`}>
+                        {c.active ? "Ativa" : "Desativada"}
+                      </span>
+                    </td>
+                    <td>
+                      {editing ? (
+                        <span className="flex flex-wrap gap-2 items-center">
+                          <button type="button" className="btn-primary px-3 py-1 text-xs" onClick={() => void saveEdit(c.id)} disabled={busy}>Salvar</button>
+                          <button type="button" className="font-mono text-xs underline text-[#666]" onClick={() => setEditingId(null)}>Cancelar</button>
+                        </span>
+                      ) : (
+                        <span className="flex flex-wrap gap-2 items-center">
+                          <button type="button" className="font-mono text-[0.75rem] uppercase font-bold py-1 px-2 border border-[#111] text-[#666] hover:border-[#8bcf16] hover:text-[#8bcf16]" onClick={() => startEdit(c)}>
+                            Editar
+                          </button>
+                          <button
+                            type="button"
+                            className="font-mono text-[0.75rem] uppercase font-bold py-1 px-2 border border-[#111] text-[#666] hover:border-[#8bcf16] hover:text-[#8bcf16]"
+                            onClick={() => void patch(c.id, { active: !c.active })}
+                            disabled={busy}
+                          >
+                            {c.active ? "Desativar" : "Ativar"}
+                          </button>
+                          <button type="button" className="font-mono text-[0.75rem] text-[#dc2626] underline" onClick={() => remove(c)} disabled={busy}>
+                            Excluir
+                          </button>
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

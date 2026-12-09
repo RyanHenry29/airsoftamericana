@@ -7,6 +7,28 @@ import { useGateRedirect } from "../../../lib/useGate";
 
 type Customer = { id: string; name: string; email: string; cpf?: string | null; phone?: string | null; createdAt?: string };
 
+/**
+ * Defesa em profundidade na renderização: a API já devolve CPF/telefone
+ * mascarados; se um valor completo chegar aqui, a lista nunca o exibe.
+ * (Espelho de maskCpf/maskPhone de @airsoft/shared.)
+ */
+function maskCpf(cpf: string | null | undefined): string {
+  if (!cpf) return "—";
+  if (cpf.includes("*")) return cpf;
+  const digits = cpf.replace(/\D/g, "");
+  return digits.length === 11 ? `***.***.***-${digits.slice(-2)}` : "CPF inválido";
+}
+
+function maskPhone(phone: string | null | undefined): string {
+  if (!phone) return "—";
+  if (phone.includes("*")) return phone;
+  const formatted = phone.startsWith("+55") ? phone : `+55 ${phone}`;
+  const m = formatted.match(/^\+55 \((\d{2})\) (\d{4,5})-(\d{4})$/);
+  if (!m) return "***";
+  const [, ddd, head, tail] = m;
+  return `+55 (${ddd}) ${head!.length === 5 ? head!.slice(0, 1) : ""}****-${tail}`;
+}
+
 export default function CustomersPage() {
   const [items, setItems] = useState<Customer[]>([]);
   const [q, setQ] = useState("");
@@ -119,8 +141,8 @@ export default function CustomersPage() {
                 <tr key={c.id} className="group">
                   <td className="font-mono text-sm font-bold text-white">{c.name}</td>
                   <td className="font-mono text-sm text-white">{c.email}</td>
-                  <td className="font-mono text-sm text-[#666]">{c.cpf ?? "—"}</td>
-                  <td className="font-mono text-sm text-[#666]">{c.phone ?? "—"}</td>
+                  <td className="font-mono text-sm text-[#666]">{maskCpf(c.cpf)}</td>
+                  <td className="font-mono text-sm text-[#666]">{maskPhone(c.phone)}</td>
                   <td className="font-mono text-sm text-[#666]">
                     {c.createdAt ? new Date(c.createdAt).toLocaleDateString("pt-BR") : "—"}
                   </td>

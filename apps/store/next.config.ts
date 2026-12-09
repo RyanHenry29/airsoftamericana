@@ -4,7 +4,9 @@ import type { NextConfig } from "next";
 const API_ORIGIN =
   process.env.API_PROXY_TARGET?.trim() ||
   process.env.NEXT_PUBLIC_API_URL?.trim() ||
-  "https://airsoftamericana-api.vercel.app";
+  (process.env.NODE_ENV === "production"
+    ? "https://airsoftamericana-api.vercel.app"
+    : "http://localhost:4000");
 
 const securityHeaders = [
   { key: "X-Frame-Options", value: "DENY" },

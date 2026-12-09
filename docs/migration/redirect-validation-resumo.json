@@ -1,0 +1,332 @@
+{
+  "total": 1921,
+  "por_status": {
+    "ok_categoria": 1,
+    "404_intencional": 5,
+    "ok_pagina": 7,
+    "nativo_loja": 5,
+    "ok_produto": 309,
+    "produto_inexistente": 1,
+    "bloqueado_sem_preco": 3,
+    "ok_catalogo": 2,
+    "ok_busca": 289,
+    "busca_vazia_mas_resolve_com_espaco": 1243,
+    "categoria_inexistente": 27,
+    "sem_padrao": 3,
+    "categoria_vazia": 19,
+    "busca_vazia": 7
+  },
+  "por_padrao": {
+    "/airsofts": 1,
+    "/politica-de-privacidade": 1,
+    "/carrinho": 1,
+    "/finalizar-compra": 1,
+    "/minha-conta": 1,
+    "/contato": 1,
+    "/produto/:slug": 313,
+    "/category/:slug": 2,
+    "/tag/:slug": 2,
+    "/categoria-produto/:cat": 4,
+    "/categoria-produto/:cat/:sub": 42,
+    "/produto-tag/:slug": 1537,
+    "/author/:slug": 2
+  },
+  "divergencias": [
+    {
+      "url": "https://airsoftamericana.com.br/produto/pistola-airsoft-1911-aw-custom-ne2002-%ce%bc%ce%bf%ce%bb%cf%89%ce%bd-%ce%bb%ce%b1%ce%b2%ce%b5/",
+      "padrao": "/produto/:slug",
+      "destino_padrao": "/pistola-airsoft-1911-aw-custom-ne2002-μολων-λαβε",
+      "destino_inventario": "/pistola-airsoft-1911-aw-custom-ne2002-%ce%bc%ce%bf%ce%bb%cf%89%ce%bd-%ce%bb%ce%b1%ce%b2%ce%b5"
+    },
+    {
+      "url": "https://airsoftamericana.com.br/category/airsofts/",
+      "padrao": "/category/:slug",
+      "destino_padrao": "/catalogo",
+      "destino_inventario": "/catalogo?categoria=airsoft"
+    },
+    {
+      "url": "https://airsoftamericana.com.br/categoria-produto/sem-categoria/",
+      "padrao": "/categoria-produto/:cat",
+      "destino_padrao": "/catalogo?categoria=sem-categoria",
+      "destino_inventario": "/catalogo"
+    },
+    {
+      "url": "https://airsoftamericana.com.br/categoria-produto/airsofts/rifleseletricos/",
+      "padrao": "/categoria-produto/:cat/:sub",
+      "destino_padrao": "/catalogo?categoria=airsofts",
+      "destino_inventario": "/catalogo?categoria=airsoft"
+    },
+    {
+      "url": "https://airsoftamericana.com.br/categoria-produto/airsofts/pistolasagas/",
+      "padrao": "/categoria-produto/:cat/:sub",
+      "destino_padrao": "/catalogo?categoria=airsofts",
+      "destino_inventario": "/catalogo?categoria=airsoft"
+    },
+    {
+      "url": "https://airsoftamericana.com.br/categoria-produto/airsofts/pistolaseletricas/",
+      "padrao": "/categoria-produto/:cat/:sub",
+      "destino_padrao": "/catalogo?categoria=airsofts",
+      "destino_inventario": "/catalogo?categoria=airsoft"
+    },
+    {
+      "url": "https://airsoftamericana.com.br/categoria-produto/airsofts/snipers/",
+      "padrao": "/categoria-produto/:cat/:sub",
+      "destino_padrao": "/catalogo?categoria=airsofts",
+      "destino_inventario": "/catalogo?categoria=airsoft"
+    },
+    {
+      "url": "https://airsoftamericana.com.br/categoria-produto/equipamentos/miras/",
+      "padrao": "/categoria-produto/:cat/:sub",
+      "destino_padrao": "/catalogo?categoria=equipamentos",
+      "destino_inventario": "/catalogo?categoria=loadout"
+    },
+    {
+      "url": "https://airsoftamericana.com.br/categoria-produto/equipamentos/",
+      "padrao": "/categoria-produto/:cat",
+      "destino_padrao": "/catalogo?categoria=equipamentos",
+      "destino_inventario": "/catalogo?categoria=loadout"
+    },
+    {
+      "url": "https://airsoftamericana.com.br/categoria-produto/pecas-externas/",
+      "padrao": "/categoria-produto/:cat",
+      "destino_padrao": "/catalogo?categoria=pecas-externas",
+      "destino_inventario": "/catalogo?categoria=upgrades"
+    },
+    {
+      "url": "https://airsoftamericana.com.br/categoria-produto/pecas-externas/zarelhos/",
+      "padrao": "/categoria-produto/:cat/:sub",
+      "destino_padrao": "/catalogo?categoria=pecas-externas",
+      "destino_inventario": "/catalogo?categoria=upgrades"
+    },
+    {
+      "url": "https://airsoftamericana.com.br/categoria-produto/pecas-externas/adaptadoresderosca/",
+      "padrao": "/categoria-produto/:cat/:sub",
+      "destino_padrao": "/catalogo?categoria=pecas-externas",
+      "destino_inventario": "/catalogo?categoria=upgrades"
+    },
+    {
+      "url": "https://airsoftamericana.com.br/categoria-produto/equipamentos/bipes/",
+      "padrao": "/categoria-produto/:cat/:sub",
+      "destino_padrao": "/catalogo?categoria=equipamentos",
+      "destino_inventario": "/catalogo?categoria=loadout"
+    },
+    {
+      "url": "https://airsoftamericana.com.br/categoria-produto/equipamentos/comunicacao/",
+      "padrao": "/categoria-produto/:cat/:sub",
+      "destino_padrao": "/catalogo?categoria=equipamentos",
+      "destino_inventario": "/catalogo?categoria=loadout"
+    },
+    {
+      "url": "https://airsoftamericana.com.br/categoria-produto/equipamentos/granadas/",
+      "padrao": "/categoria-produto/:cat/:sub",
+      "destino_padrao": "/catalogo?categoria=equipamentos",
+      "destino_inventario": "/catalogo?categoria=loadout"
+    },
+    {
+      "url": "https://airsoftamericana.com.br/categoria-produto/municao/",
+      "padrao": "/categoria-produto/:cat",
+      "destino_padrao": "/catalogo?categoria=municao",
+      "destino_inventario": "/catalogo?categoria=tiro-esportivo"
+    },
+    {
+      "url": "https://airsoftamericana.com.br/categoria-produto/municao/bbs/",
+      "padrao": "/categoria-produto/:cat/:sub",
+      "destino_padrao": "/catalogo?categoria=municao",
+      "destino_inventario": "/catalogo?categoria=tiro-esportivo"
+    },
+    {
+      "url": "https://airsoftamericana.com.br/categoria-produto/protecao/oculos/",
+      "padrao": "/categoria-produto/:cat/:sub",
+      "destino_padrao": "/catalogo?categoria=protecao",
+      "destino_inventario": "/catalogo?categoria=loadout"
+    },
+    {
+      "url": "https://airsoftamericana.com.br/categoria-produto/protecao/joelheiras/",
+      "padrao": "/categoria-produto/:cat/:sub",
+      "destino_padrao": "/catalogo?categoria=protecao",
+      "destino_inventario": "/catalogo?categoria=loadout"
+    },
+    {
+      "url": "https://airsoftamericana.com.br/categoria-produto/protecao/mascaras/",
+      "padrao": "/categoria-produto/:cat/:sub",
+      "destino_padrao": "/catalogo?categoria=protecao",
+      "destino_inventario": "/catalogo?categoria=loadout"
+    },
+    {
+      "url": "https://airsoftamericana.com.br/categoria-produto/protecao/bones/",
+      "padrao": "/categoria-produto/:cat/:sub",
+      "destino_padrao": "/catalogo?categoria=protecao",
+      "destino_inventario": "/catalogo?categoria=loadout"
+    },
+    {
+      "url": "https://airsoftamericana.com.br/categoria-produto/protecao/shemagh/",
+      "padrao": "/categoria-produto/:cat/:sub",
+      "destino_padrao": "/catalogo?categoria=protecao",
+      "destino_inventario": "/catalogo?categoria=loadout"
+    },
+    {
+      "url": "https://airsoftamericana.com.br/categoria-produto/vestuario/combat-shirt/",
+      "padrao": "/categoria-produto/:cat/:sub",
+      "destino_padrao": "/catalogo?categoria=vestuario",
+      "destino_inventario": "/catalogo?categoria=life-style"
+    },
+    {
+      "url": "https://airsoftamericana.com.br/categoria-produto/protecao/capacetes/",
+      "padrao": "/categoria-produto/:cat/:sub",
+      "destino_padrao": "/catalogo?categoria=protecao",
+      "destino_inventario": "/catalogo?categoria=loadout"
+    },
+    {
+      "url": "https://airsoftamericana.com.br/categoria-produto/equipamentos/grips/",
+      "padrao": "/categoria-produto/:cat/:sub",
+      "destino_padrao": "/catalogo?categoria=equipamentos",
+      "destino_inventario": "/catalogo?categoria=loadout"
+    },
+    {
+      "url": "https://airsoftamericana.com.br/categoria-produto/vestuario/calcas/",
+      "padrao": "/categoria-produto/:cat/:sub",
+      "destino_padrao": "/catalogo?categoria=vestuario",
+      "destino_inventario": "/catalogo?categoria=life-style"
+    },
+    {
+      "url": "https://airsoftamericana.com.br/categoria-produto/vestuario/gandola/",
+      "padrao": "/categoria-produto/:cat/:sub",
+      "destino_padrao": "/catalogo?categoria=vestuario",
+      "destino_inventario": "/catalogo?categoria=life-style"
+    },
+    {
+      "url": "https://airsoftamericana.com.br/categoria-produto/equipamentos/bandoleiras/",
+      "padrao": "/categoria-produto/:cat/:sub",
+      "destino_padrao": "/catalogo?categoria=equipamentos",
+      "destino_inventario": "/catalogo?categoria=loadout"
+    },
+    {
+      "url": "https://airsoftamericana.com.br/categoria-produto/equipamentos/mochilas-e-hidratacao/",
+      "padrao": "/categoria-produto/:cat/:sub",
+      "destino_padrao": "/catalogo?categoria=equipamentos",
+      "destino_inventario": "/catalogo?categoria=loadout"
+    },
+    {
+      "url": "https://airsoftamericana.com.br/categoria-produto/municao/gas/",
+      "padrao": "/categoria-produto/:cat/:sub",
+      "destino_padrao": "/catalogo?categoria=municao",
+      "destino_inventario": "/catalogo?categoria=tiro-esportivo"
+    },
+    {
+      "url": "https://airsoftamericana.com.br/categoria-produto/pecas-internas/precisao-e-canos/",
+      "padrao": "/categoria-produto/:cat/:sub",
+      "destino_padrao": "/catalogo?categoria=pecas-internas",
+      "destino_inventario": "/catalogo?categoria=upgrades"
+    },
+    {
+      "url": "https://airsoftamericana.com.br/categoria-produto/pecas-internas/gearbox/",
+      "padrao": "/categoria-produto/:cat/:sub",
+      "destino_padrao": "/catalogo?categoria=pecas-internas",
+      "destino_inventario": "/catalogo?categoria=upgrades"
+    },
+    {
+      "url": "https://airsoftamericana.com.br/categoria-produto/pecas-internas/pecas-sniper/",
+      "padrao": "/categoria-produto/:cat/:sub",
+      "destino_padrao": "/catalogo?categoria=pecas-internas",
+      "destino_inventario": "/catalogo?categoria=upgrades"
+    },
+    {
+      "url": "https://airsoftamericana.com.br/categoria-produto/pecas-internas/pecas-pistolas/",
+      "padrao": "/categoria-produto/:cat/:sub",
+      "destino_padrao": "/catalogo?categoria=pecas-internas",
+      "destino_inventario": "/catalogo?categoria=upgrades"
+    },
+    {
+      "url": "https://airsoftamericana.com.br/categoria-produto/pecas-internas/graxas-e-silicones/",
+      "padrao": "/categoria-produto/:cat/:sub",
+      "destino_padrao": "/catalogo?categoria=pecas-internas",
+      "destino_inventario": "/catalogo?categoria=upgrades"
+    },
+    {
+      "url": "https://airsoftamericana.com.br/categoria-produto/municao/baterias-e-carregadores/",
+      "padrao": "/categoria-produto/:cat/:sub",
+      "destino_padrao": "/catalogo?categoria=municao",
+      "destino_inventario": "/catalogo?categoria=tiro-esportivo"
+    },
+    {
+      "url": "https://airsoftamericana.com.br/categoria-produto/vestuario/camisetas/",
+      "padrao": "/categoria-produto/:cat/:sub",
+      "destino_padrao": "/catalogo?categoria=vestuario",
+      "destino_inventario": "/catalogo?categoria=life-style"
+    },
+    {
+      "url": "https://airsoftamericana.com.br/categoria-produto/protecao/calcados/",
+      "padrao": "/categoria-produto/:cat/:sub",
+      "destino_padrao": "/catalogo?categoria=protecao",
+      "destino_inventario": "/catalogo?categoria=loadout"
+    },
+    {
+      "url": "https://airsoftamericana.com.br/categoria-produto/municao/magazines/",
+      "padrao": "/categoria-produto/:cat/:sub",
+      "destino_padrao": "/catalogo?categoria=municao",
+      "destino_inventario": "/catalogo?categoria=tiro-esportivo"
+    },
+    {
+      "url": "https://airsoftamericana.com.br/categoria-produto/equipamentos/coldres/",
+      "padrao": "/categoria-produto/:cat/:sub",
+      "destino_padrao": "/catalogo?categoria=equipamentos",
+      "destino_inventario": "/catalogo?categoria=loadout"
+    },
+    {
+      "url": "https://airsoftamericana.com.br/categoria-produto/equipamentos/porta-carregadores/",
+      "padrao": "/categoria-produto/:cat/:sub",
+      "destino_padrao": "/catalogo?categoria=equipamentos",
+      "destino_inventario": "/catalogo?categoria=loadout"
+    },
+    {
+      "url": "https://airsoftamericana.com.br/categoria-produto/protecao/luvas/",
+      "padrao": "/categoria-produto/:cat/:sub",
+      "destino_padrao": "/catalogo?categoria=protecao",
+      "destino_inventario": "/catalogo?categoria=loadout"
+    },
+    {
+      "url": "https://airsoftamericana.com.br/categoria-produto/pecas-internas/molas/",
+      "padrao": "/categoria-produto/:cat/:sub",
+      "destino_padrao": "/catalogo?categoria=pecas-internas",
+      "destino_inventario": "/catalogo?categoria=upgrades"
+    },
+    {
+      "url": "https://airsoftamericana.com.br/categoria-produto/pecas-internas/motor/",
+      "padrao": "/categoria-produto/:cat/:sub",
+      "destino_padrao": "/catalogo?categoria=pecas-internas",
+      "destino_inventario": "/catalogo?categoria=upgrades"
+    },
+    {
+      "url": "https://airsoftamericana.com.br/categoria-produto/pecas-externas/flash-hiders/",
+      "padrao": "/categoria-produto/:cat/:sub",
+      "destino_padrao": "/catalogo?categoria=pecas-externas",
+      "destino_inventario": "/catalogo?categoria=upgrades"
+    },
+    {
+      "url": "https://airsoftamericana.com.br/categoria-produto/equipamentos/fiel/",
+      "padrao": "/categoria-produto/:cat/:sub",
+      "destino_padrao": "/catalogo?categoria=equipamentos",
+      "destino_inventario": "/catalogo?categoria=loadout"
+    },
+    {
+      "url": "https://airsoftamericana.com.br/categoria-produto/vestuario/bermuda/",
+      "padrao": "/categoria-produto/:cat/:sub",
+      "destino_padrao": "/catalogo?categoria=vestuario",
+      "destino_inventario": "/catalogo?categoria=life-style"
+    },
+    {
+      "url": "https://airsoftamericana.com.br/categoria-produto/protecao/colete/",
+      "padrao": "/categoria-produto/:cat/:sub",
+      "destino_padrao": "/catalogo?categoria=protecao",
+      "destino_inventario": "/catalogo?categoria=loadout"
+    },
+    {
+      "url": "https://airsoftamericana.com.br/produto-tag/%ce%bc%ce%bf%ce%bb%cf%89%ce%bd-%ce%bb%ce%b1%ce%b2%ce%b5/",
+      "padrao": "/produto-tag/:slug",
+      "destino_padrao": "/busca?q=μολων-λαβε",
+      "destino_inventario": "/busca?q=%25ce%25bc%25ce%25bf%25ce%25bb%25cf%2589%25ce%25bd-%25ce%25bb%25ce%25b1%25ce%25b2%25ce%25b5"
+    }
+  ],
+  "padroes_explicitos": 61,
+  "categorias_mapeadas": 49
+}

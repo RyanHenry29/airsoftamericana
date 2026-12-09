@@ -179,7 +179,9 @@ export async function getDashboard(db: Db, now = new Date()) {
       .orderBy(desc(schema.orders.createdAt))
       .limit(6),
     db
-      .select({ n: count() })
+      // Um pedido reenviado pode ter mais de uma etiqueta; o painel conta
+      // pedidos, não etiquetas — senão o cartão mostra 2 e a lista 1 linha.
+      .select({ n: sql<number>`count(distinct ${schema.shipments.orderId})` })
       .from(schema.shipments)
       .innerJoin(schema.orders, eq(schema.orders.id, schema.shipments.orderId))
       .where(
@@ -189,7 +191,8 @@ export async function getDashboard(db: Db, now = new Date()) {
           and ${schema.shipments.shippedAt} + (${schema.shipments.estimatedDays} || ' days')::interval < now()`,
       ),
     db
-      .select({ n: count() })
+      // Vários eventos de exceção no mesmo pedido continuam sendo um problema.
+      .select({ n: sql<number>`count(distinct ${schema.shipments.orderId})` })
       .from(schema.shippingEvents)
       .innerJoin(schema.shipments, eq(schema.shipments.id, schema.shippingEvents.shipmentId))
       .innerJoin(schema.orders, eq(schema.orders.id, schema.shipments.orderId))

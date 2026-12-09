@@ -9,7 +9,7 @@ import "./css/pdp.css";
 import "./css/pages.css";
 import "./css/responsive.css"; // por último: vence layout/home/catalog/pdp/pages
 import type { Metadata } from "next";
-import { Barlow_Condensed, IBM_Plex_Mono, Inter } from "next/font/google";
+import { Barlow_Condensed, IBM_Plex_Mono, Source_Sans_3 } from "next/font/google";
 import { cache } from "react";
 import { AutoLayout } from "./components/AutoLayout";
 import { COOKIE_CONSENT_KEY, COOKIE_DISMISSED_CLASS } from "./lib/cookie-consent";
@@ -25,7 +25,7 @@ const display = Barlow_Condensed({
   display: "swap",
 });
 
-const body = Inter({
+const body = Source_Sans_3({
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
   variable: "--font-body",
@@ -150,7 +150,7 @@ export default async function RootLayout({
 }) {
   const org = await orgJsonLd();
   return (
-    <html lang="pt-BR">
+    <html lang="pt-BR" suppressHydrationWarning>
       <body
         className={`${display.variable} ${body.variable} ${mono.variable} bg-background font-sans antialiased`}
       >
@@ -159,7 +159,7 @@ export default async function RootLayout({
             da primeira pintura, sem depender da hidratação. */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{var v=localStorage.getItem("${COOKIE_CONSENT_KEY}");if(v==="accepted"||v==="rejected"){document.documentElement.classList.add("${COOKIE_DISMISSED_CLASS}")}}catch(e){}`,
+            __html: `try{var t=localStorage.getItem("aa-theme");if(t==="light"||t==="dark"){document.documentElement.dataset.theme=t}}catch(e){}try{var v=localStorage.getItem("${COOKIE_CONSENT_KEY}");if(v==="accepted"||v==="rejected"){document.documentElement.classList.add("${COOKIE_DISMISSED_CLASS}")}}catch(e){}`,
           }}
         />
         <script

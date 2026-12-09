@@ -206,6 +206,25 @@ describe("painel Início", () => {
     expect(after.action.deliveryProblems).toBe(before.action.deliveryProblems + 1);
     expect(after.action.chargebacksDueSoon).toBe(before.action.chargebacksDueSoon + 1);
 
+    // Reenvio (segunda etiqueta) e segundo evento de exceção no MESMO pedido
+    // não podem inflar os cartões: o painel conta pedidos, não etiquetas/eventos.
+    await db.insert(schema.shipments).values({
+      orderId: shipped.id,
+      carrier: "Correios",
+      shippedAt: new Date(Date.now() - 9 * 24 * 60 * 60 * 1000),
+      estimatedDays: 2,
+    } as any);
+    await db.insert(schema.shippingEvents).values({
+      shipmentId: shipment!.id,
+      status: "failed",
+      description: "Segunda tentativa de entrega",
+    } as any);
+    const again = (
+      await app.inject({ method: "GET", url: "/api/admin/dashboard", cookies: { aa_session: sa.token } })
+    ).json();
+    expect(again.action.deliveryOverdue).toBe(after.action.deliveryOverdue);
+    expect(again.action.deliveryProblems).toBe(after.action.deliveryProblems);
+
     const pago = after.funnel.find((s: any) => s.key === "pagamento_aprovado");
     expect(pago.count).toBe(before.funnel.find((s: any) => s.key === "pagamento_aprovado").count + 1);
     expect(after.funnel.find((s: any) => s.key === "enviado").count).toBe(

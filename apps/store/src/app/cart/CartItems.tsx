@@ -2,6 +2,7 @@
 // Carrinho profissional — dark theme, dados reais, cálculo no servidor
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { ShoppingCart, Trash2 } from "lucide-react";
@@ -83,13 +84,17 @@ export function CartItems() {
   if (items.length === 0) {
     return (
       <div className="cart-empty">
-        <div className="cart-empty__icon" aria-hidden="true">🛒</div>
+        <div className="cart-empty__icon" aria-hidden="true">
+          <ShoppingCart size={32} strokeWidth={1.5} aria-hidden="true" />
+        </div>
         <h2 className="cart-empty__title">Carrinho vazio</h2>
         <p className="cart-empty__text">Você ainda não adicionou nenhum item. Navegue pelo catálogo e monte sua missão.</p>
         <Link href="/catalogo" className="btn-primary">CATÁLOGO</Link>
       </div>
     );
   }
+
+  const blocked = items.some((i) => i.available < i.quantity);
 
   return (
     <div className="cart">
@@ -108,13 +113,22 @@ export function CartItems() {
                   className="cart__item-img"
                 />
               ) : (
-                <div className="cart__item-img cart__item-img--empty" aria-hidden="true" />
+                <div className="cart__item-img cart__item-img--empty" aria-hidden="true">
+                  {item.name.slice(0, 2).toUpperCase()}
+                </div>
               )}
             </div>
 
             <div className="cart__item-info">
               <Link href={`/${item.slug}`} className="cart__item-title">{item.name}</Link>
-              <p className="cart__item-meta">SKU {item.sku} · {item.available} un. em estoque</p>
+              <p className={`cart__item-meta${item.available < item.quantity ? " cart__item-meta--warn" : ""}`}>
+                SKU {item.sku} ·{" "}
+                {item.available <= 0
+                  ? "Esgotado no momento"
+                  : item.available < item.quantity
+                    ? `Só ${item.available} un. disponíveis`
+                    : `${item.available} un. em estoque`}
+              </p>
             </div>
 
             <div className="cart__item-qty">
@@ -123,7 +137,7 @@ export function CartItems() {
                 disabled={busy || item.quantity <= 1}
                 onClick={() => mutate("PATCH", `${API_URL}/api/cart/items/${item.variantId}`, { quantity: item.quantity - 1 })}
                 className="cart__qty-btn"
-                aria-label="Diminuir quantidade"
+                aria-label={`Diminuir quantidade de ${item.name}`}
               >
                 <span aria-hidden="true">−</span>
               </button>
@@ -133,7 +147,7 @@ export function CartItems() {
                 disabled={busy || item.quantity >= item.available}
                 onClick={() => mutate("PATCH", `${API_URL}/api/cart/items/${item.variantId}`, { quantity: item.quantity + 1 })}
                 className="cart__qty-btn"
-                aria-label="Aumentar quantidade"
+                aria-label={`Aumentar quantidade de ${item.name}`}
               >
                 <span aria-hidden="true">+</span>
               </button>
@@ -166,7 +180,7 @@ export function CartItems() {
           <input
             id="cart-coupon"
             type="text"
-            placeholder="Cupom (ex: PIX5)"
+            placeholder="Código do cupom"
             value={couponCode}
             onChange={(e) => setCouponCode(e.target.value)}
             className="cart__coupon-input"
@@ -179,13 +193,22 @@ export function CartItems() {
 
         <p className="cart__note">Frete e desconto final calculados no servidor ao finalizar.</p>
 
-        <Link href="/checkout" className="btn-primary cart__checkout-btn">
-          FINALIZAR COMPRA
-        </Link>
+        {blocked && (
+          <p className="cart__error" role="alert">
+            Um item não tem estoque suficiente para esta quantidade. Ajuste a quantidade ou remova o item para finalizar.
+          </p>
+        )}
+
+        {blocked ? (
+          <button type="button" className="btn-primary cart__checkout-btn" disabled>
+            FINALIZAR COMPRA
+          </button>
+        ) : (
+          <Link href="/checkout" className="btn-primary cart__checkout-btn">
+            FINALIZAR COMPRA
+          </Link>
+        )}
       </div>
     </div>
   );
 }
-
-// Image import for Next.js
-import Image from "next/image";

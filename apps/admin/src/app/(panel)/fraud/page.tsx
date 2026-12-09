@@ -174,7 +174,7 @@ export default function FraudPage() {
       <div className="admin-section-head">
         <div>
           <span className="admin-section-head__kicker">Segurança</span>
-          <h1 className="admin-section-head__title">Antifraude</h1>
+          <h1 className="admin-section-head__title">Segurança</h1>
           <p className="admin-section-head__subtitle">Fila de avaliações, revisão manual, regras de score e watchlist. Revisão pode aplicar transição no pedido quando válida.</p>
         </div>
       </div>

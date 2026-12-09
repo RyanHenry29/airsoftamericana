@@ -1,6 +1,7 @@
-import { eq, and, sql } from "drizzle-orm";
+import { eq, and, isNull, or, sql } from "drizzle-orm";
 import type { Db } from "../db/index.js";
 import { schema } from "../db/index.js";
+import { audit } from "../lib/audit.js";
 
 export interface CouponValidation {
   valid: boolean;
@@ -31,7 +32,9 @@ export async function validateCoupon(
 
   let discountCents = 0;
   if (coupon.kind === "percentual") {
-    discountCents = Math.floor((input.subtotalCents * coupon.value) / 100);
+    // Nunca desconta mais que o subtotal: cupom de 150% não pode virar
+    // crédito nem zerar o frete por tabela.
+    discountCents = Math.min(input.subtotalCents, Math.floor((input.subtotalCents * coupon.value) / 100));
   } else if (coupon.kind === "fixo") {
     discountCents = Math.min(coupon.value, input.subtotalCents);
   } else if (coupon.kind === "frete") {
@@ -42,9 +45,31 @@ export async function validateCoupon(
   return { valid: true, discountCents, kind: coupon.kind, couponId: coupon.id };
 }
 
-export async function incrementCouponUsage(db: Db, couponId: string): Promise<void> {
-  await db
+/**
+ * Incrementa o uso do cupom SE ainda houver limite. O limite é conferido no
+ * próprio UPDATE (atômico, sob o lock da linha): dois checkouts simultâneos do
+ * último uso não podem ambos incrementar. Devolve false quando o cupom
+ * esgotou na corrida.
+ */
+export async function incrementCouponUsage(db: Db, couponId: string): Promise<boolean> {
+  const rows = await db
     .update(schema.coupons)
     .set({ usedCount: sql`${schema.coupons.usedCount} + 1` })
-    .where(eq(schema.coupons.id, couponId));
+    .where(
+      and(
+        eq(schema.coupons.id, couponId),
+        or(isNull(schema.coupons.maxUses), sql`${schema.coupons.usedCount} < ${schema.coupons.maxUses}`),
+      ),
+    )
+    .returning();
+  if (rows.length === 0) return false;
+  // Rastro do resgate em audit_logs (roda na transação do checkout quando
+  // chamado de lá): quem lê o histórico vê o cupom sendo usado, não só criado.
+  await audit(db, {
+    action: "coupon.redeemed",
+    entity: "coupons",
+    entityId: couponId,
+    after: { usedCountIncremented: true },
+  });
+  return true;
 }

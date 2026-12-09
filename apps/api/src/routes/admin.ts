@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lt, or, sql } from "drizzle-orm";
 import { appendProductHistory, canSeeCost } from "../services/product-history.js";
 import { createHash, randomUUID } from "node:crypto";
 import type { Db } from "../db/index.js";
@@ -20,6 +20,7 @@ import { getDashboard } from "../services/dashboard.js";
 import { canTransition, decodeHtmlEntities, maskCpf, maskPhone, ORDER_TRANSITIONS, type OrderStatus } from "@airsoft/shared";
 import { sniffImageMime } from "../services/ai-assistant.js";
 import { badRequest } from "../lib/errors.js";
+import { bannerCompat, bannerSelectCols } from "../lib/banner-columns.js";
 
 /** Extrai o userId da sessão anexada pelo authMiddleware. */
 function userIdOf(request: FastifyRequest): string {
@@ -299,7 +300,8 @@ export function registerAdminRoutes(app: FastifyInstance, db: Db): void {
     reply.send({ revoked: true });
   });
   app.get("/api/admin/banners", { preHandler: [A, adminGuard("banners","read")] }, async (_request, reply) => {
-    const rows = await db.select().from(schema.banners).orderBy(asc(schema.banners.position));
+    const compat = await bannerCompat(db);
+    const rows = await db.select(bannerSelectCols(compat)).from(schema.banners).orderBy(asc(schema.banners.position));
     reply.send({
       items: rows.map((b) => ({
         ...b,
@@ -331,33 +333,52 @@ export function registerAdminRoutes(app: FastifyInstance, db: Db): void {
       reply.send({ error: { code: "invalid_input", message: "Link do banner inválido: use caminho interno (/catalogo) ou URL http(s)." } });
       return;
     }
+    const compat = await bannerCompat(db);
     const hasImage = Boolean(body.imageUploadId || body.imageDesktop);
-    const altError = bannerAltError(hasImage, body.imageAlt);
+    // Sem a coluna em produção (migração 034 pendente de DDL), o alt não tem
+    // onde gravar: não bloqueia o cadastro — ativa sozinho pós-migração.
+    const altError = compat.imageAlt ? bannerAltError(hasImage, body.imageAlt) : null;
     if (altError) {
       reply.status(400);
       reply.send({ error: { code: "alt_required", message: altError } });
       return;
     }
-    const [row] = await db
-      .insert(schema.banners)
-      .values({
-        title: body.title,
-        subtitle: body.subtitle ?? "",
-        eyebrow: body.eyebrow ?? "",
-        ctaLabel: body.ctaLabel ?? "",
-        imageDesktop: body.imageDesktop ?? null,
-        imageMobile: body.imageMobile ?? null,
-        imageUploadId: body.imageUploadId ?? null,
-        imageMobileUploadId: body.imageMobileUploadId ?? null,
-        imageAlt: body.imageAlt?.trim() ? body.imageAlt.trim() : null,
-        link: body.link ?? null,
-        kind,
-        startsAt: body.startsAt ? new Date(body.startsAt) : null,
-        endsAt: body.endsAt ? new Date(body.endsAt) : null,
-        active: body.active ?? true,
-        position: body.position ?? 0,
-      })
-      .returning();
+    const newBannerId = randomUUID();
+    // INSERT em SQL explícito: o Drizzle lista TODAS as colunas da tabela no
+    // INSERT (usando `default` nas ausentes), o que quebra em banco cuja
+    // migração ainda não criou `image_alt`/`image_mobile_upload_id`. Aqui a
+    // lista de colunas é montada conforme o esquema vivo — nada de coluna
+    // inexistente no SQL.
+    const columns = [
+      "id", "title", "subtitle", "eyebrow", "cta_label",
+      "image_desktop", "image_mobile", "image_upload_id",
+      ...(compat.imageMobileUploadId ? ["image_mobile_upload_id"] : []),
+      ...(compat.imageAlt ? ["image_alt"] : []),
+      "link", "kind", "starts_at", "ends_at", "active", "position",
+    ];
+    const insertParams: unknown[] = [
+      newBannerId,
+      body.title,
+      body.subtitle ?? "",
+      body.eyebrow ?? "",
+      body.ctaLabel ?? "",
+      body.imageDesktop ?? null,
+      body.imageMobile ?? null,
+      body.imageUploadId ?? null,
+      ...(compat.imageMobileUploadId ? [body.imageMobileUploadId ?? null] : []),
+      ...(compat.imageAlt ? [body.imageAlt?.trim() ? body.imageAlt.trim() : null] : []),
+      body.link ?? null,
+      kind,
+      body.startsAt ? new Date(body.startsAt) : null,
+      body.endsAt ? new Date(body.endsAt) : null,
+      body.active ?? true,
+      body.position ?? 0,
+    ];
+    await db.execute(
+      sql`insert into "banners" (${sql.raw(columns.map((c) => `"${c}"`).join(", "))})
+          values (${sql.join(insertParams.map((v) => sql`${v}`), sql`, `)})`,
+    );
+    const [row] = await db.select(bannerSelectCols(compat)).from(schema.banners).where(eq(schema.banners.id, newBannerId)).limit(1);
     await audit(request, "banner.created", "banners", row?.id);
     reply.status(201);
     reply.send({ banner: row });
@@ -366,7 +387,8 @@ export function registerAdminRoutes(app: FastifyInstance, db: Db): void {
   app.patch("/api/admin/banners/:id", { preHandler: [A, adminGuard("banners","update")] }, async (request, reply) => {
     const { id } = request.params as { id: string };
     const body = request.body as Partial<BannerInput>;
-    const [current] = await db.select().from(schema.banners).where(eq(schema.banners.id, id)).limit(1);
+    const compat = await bannerCompat(db);
+    const [current] = await db.select(bannerSelectCols(compat)).from(schema.banners).where(eq(schema.banners.id, id)).limit(1);
     if (!current) {
       reply.status(404);
       reply.send({ error: { code: "not_found", message: "Banner não encontrado" } });
@@ -385,14 +407,14 @@ export function registerAdminRoutes(app: FastifyInstance, db: Db): void {
       reply.send({ error: { code: "invalid_input", message: "Link do banner inválido: use caminho interno (/catalogo) ou URL http(s)." } });
       return;
     }
-    const nextAlt = body.imageAlt !== undefined ? body.imageAlt : current.imageAlt;
-    const patchAltError = bannerAltError(Boolean(nextImage || nextDesktop), nextAlt);
+    const nextAlt = body.imageAlt !== undefined ? body.imageAlt : (current as { imageAlt?: string | null }).imageAlt;
+    const patchAltError = compat.imageAlt ? bannerAltError(Boolean(nextImage || nextDesktop), nextAlt) : null;
     if (patchAltError) {
       reply.status(400);
       reply.send({ error: { code: "alt_required", message: patchAltError } });
       return;
     }
-    const [row] = await db
+    await db
       .update(schema.banners)
       .set({
         ...(body.title !== undefined ? { title: body.title } : {}),
@@ -402,8 +424,8 @@ export function registerAdminRoutes(app: FastifyInstance, db: Db): void {
         ...(body.imageDesktop !== undefined ? { imageDesktop: body.imageDesktop } : {}),
         ...(body.imageMobile !== undefined ? { imageMobile: body.imageMobile } : {}),
         ...(body.imageUploadId !== undefined ? { imageUploadId: body.imageUploadId } : {}),
-        ...(body.imageMobileUploadId !== undefined ? { imageMobileUploadId: body.imageMobileUploadId } : {}),
-        ...(body.imageAlt !== undefined ? { imageAlt: body.imageAlt?.trim() ? body.imageAlt.trim() : null } : {}),
+        ...(compat.imageMobileUploadId && body.imageMobileUploadId !== undefined ? { imageMobileUploadId: body.imageMobileUploadId } : {}),
+        ...(compat.imageAlt && body.imageAlt !== undefined ? { imageAlt: body.imageAlt?.trim() ? body.imageAlt.trim() : null } : {}),
         ...(body.link !== undefined ? { link: body.link } : {}),
         ...(body.kind !== undefined ? { kind: body.kind } : {}),
         ...(body.startsAt !== undefined ? { startsAt: body.startsAt ? new Date(body.startsAt) : null } : {}),
@@ -411,8 +433,8 @@ export function registerAdminRoutes(app: FastifyInstance, db: Db): void {
         ...(body.active !== undefined ? { active: body.active } : {}),
         ...(body.position !== undefined ? { position: body.position } : {}),
       })
-      .where(eq(schema.banners.id, id))
-      .returning();
+      .where(eq(schema.banners.id, id));
+    const row = (await db.select(bannerSelectCols(compat)).from(schema.banners).where(eq(schema.banners.id, id)).limit(1))[0];
     if (!row) {
       reply.status(404);
       reply.send({ error: { code: "not_found", message: "Banner não encontrado" } });
@@ -480,6 +502,53 @@ export function registerAdminRoutes(app: FastifyInstance, db: Db): void {
     reply.send({ uploadId: row?.id, mime: row?.mime, sizeBytes: row?.sizeBytes });
   });
 
+  // Upload de foto de produto (mesmo armazenamento de banner_images):
+  // quem cadastra produto (papel estoque) nem sempre pode mexer em banners,
+  // então o guard aqui é products:create, não banners:create.
+  app.post("/api/admin/products/images/upload", { bodyLimit: 4 * 1024 * 1024, preHandler: [A, csrfGuard, adminGuard("products","create")] }, async (request, reply) => {
+    const userId = userIdOf(request);
+    void userId;
+    const body = request.body as { image: string };
+    if (!body?.image) {
+      reply.status(400);
+      reply.send({ error: { code: "invalid_input", message: "Campo 'image' (base64) é obrigatório" } });
+      return;
+    }
+    const MAX_BYTES = 1024 * 1024;
+    const b64 = body.image.startsWith("data:") ? body.image.slice(body.image.indexOf(",") + 1) : body.image;
+    if (!b64 || b64.length > Math.ceil((MAX_BYTES * 4) / 3) + 1024) {
+      reply.status(400);
+      reply.send({ error: { code: "image_too_large", message: "Imagem excede 1 MB. Comprima antes de enviar." } });
+      return;
+    }
+    let buf: Buffer;
+    try {
+      buf = Buffer.from(b64, "base64");
+    } catch {
+      reply.status(400);
+      reply.send({ error: { code: "image_invalid", message: "Imagem em base64 inválida." } });
+      return;
+    }
+    if (buf.length === 0 || buf.length > MAX_BYTES) {
+      reply.status(400);
+      reply.send({ error: { code: "image_too_large", message: "Imagem excede 1 MB." } });
+      return;
+    }
+    const mime = sniffImageMime(buf);
+    if (!mime) {
+      reply.status(400);
+      reply.send({ error: { code: "image_type", message: "Formato não suportado: envie JPEG, PNG ou WebP." } });
+      return;
+    }
+    const [row] = await db
+      .insert(schema.bannerImages)
+      .values({ mime, bytes: buf, sizeBytes: buf.length })
+      .returning();
+    await audit(request, "product.image.uploaded", "banner_images", row?.id);
+    reply.status(201);
+    reply.send({ uploadId: row?.id, mime: row?.mime, sizeBytes: row?.sizeBytes });
+  });
+
   // Arte pública do banner: a loja carrega /api/banners/image/:id direto.
   // Serve SOMENTE upload vinculado a um banner (desktop ou celular), com
   // mime da lista permitida — upload órfão, id inválido e SVG viram 404.
@@ -499,14 +568,28 @@ export function registerAdminRoutes(app: FastifyInstance, db: Db): void {
       notFound();
       return;
     }
+    const compat = await bannerCompat(db);
     const [linked] = await db
       .select({ id: schema.banners.id })
       .from(schema.banners)
-      .where(or(eq(schema.banners.imageUploadId, id), eq(schema.banners.imageMobileUploadId, id)))
+      .where(
+        compat.imageMobileUploadId
+          ? or(eq(schema.banners.imageUploadId, id), eq(schema.banners.imageMobileUploadId, id))
+          : eq(schema.banners.imageUploadId, id),
+      )
       .limit(1);
     if (!linked) {
-      notFound();
-      return;
+      // Foto de produto cadastrada na criação usa o mesmo armazenamento:
+      // o vínculo é a URL pública gravada em product_images.
+      const [productLinked] = await db
+        .select({ id: schema.productImages.id })
+        .from(schema.productImages)
+        .where(eq(schema.productImages.url, `/api/banners/image/${id}`))
+        .limit(1);
+      if (!productLinked) {
+        notFound();
+        return;
+      }
     }
     reply
       .header("content-type", img.mime)
@@ -1096,7 +1179,7 @@ await db.delete(schema.categories).where(eq(schema.categories.id, id));
     const body = request.body as { priceCents?: number; promoPriceCents?: number | null; weightGrams?: number; active?: boolean; stockPhysical?: number; stockMin?: number };
     const badNum = (v: unknown) => typeof v === "number" && (!Number.isFinite(v) || v < 0);
     if (badNum(body.priceCents) || badNum(body.promoPriceCents as any) || badNum(body.weightGrams) || badNum(body.stockPhysical) || badNum(body.stockMin)) {
-      return reply.status(400).send({ error: { code: "invalid_input", message: "Preco, estoque e peso nao podem ser negativos." } });
+      return reply.status(400).send({ error: { code: "invalid_input", message: "Preço, estoque e peso não podem ser negativos." } });
     }
     const actor = (request as any).user as { sub?: string; email?: string; role?: string } | undefined;
     const actorId = actor?.sub ?? actorOf(request);
@@ -1118,9 +1201,9 @@ await db.delete(schema.categories).where(eq(schema.categories.id, id));
         const reserved = inv.reserved ?? 0;
         const nextPhysical = body.stockPhysical !== undefined ? (body.stockPhysical | 0) : inv.physical;
         const nextMin = body.stockMin !== undefined ? (body.stockMin | 0) : inv.minQuantity;
-        if (nextPhysical < 0 || nextMin < 0) throw Object.assign(new Error("negative"), { statusCode: 400, code: "invalid_input", message: "Estoque nao pode ser negativo." });
+        if (nextPhysical < 0 || nextMin < 0) throw Object.assign(new Error("negative"), { statusCode: 400, code: "invalid_input", message: "Estoque não pode ser negativo." });
         // regra: f?sico nunca abaixo do reservado (alinhado a adjustStock/reserveStock)
-        if (nextPhysical < reserved) throw Object.assign(new Error("below_reserved"), { statusCode: 409, code: "below_reserved", message: "Estoque fisico nao pode ficar abaixo do reservado (" + reserved + ")." });
+        if (nextPhysical < reserved) throw Object.assign(new Error("below_reserved"), { statusCode: 409, code: "below_reserved", message: "Estoque físico não pode ficar abaixo do reservado (" + reserved + ")." });
 
         const vSet: any = {};
         if (body.priceCents !== undefined) vSet.priceCents = body.priceCents | 0;
@@ -1433,7 +1516,7 @@ await db.delete(schema.categories).where(eq(schema.categories.id, id));
 
   app.put("/api/admin/gateways/:provider", { preHandler: [A, adminGuard("settings", "update")] }, async (request, reply) => {
     const { provider } = request.params as { provider: string };
-    const allowed = new Set(["sandbox", "mercadopago", "pagbank", "cielo"]);
+    const allowed = new Set(["mercadopago", "pagbank", "cielo"]);
     if (!allowed.has(provider)) {
       return reply.status(400).send({ error: { code: "invalid_provider", message: "Provedor inválido." } });
     }
@@ -1578,6 +1661,245 @@ await db.delete(schema.categories).where(eq(schema.categories.id, id));
       openTickets: Number(tickets[0]?.count ?? 0),
       chargebacks: Number(chargebacks[0]?.count ?? 0),
       topProducts: (topVariants as { rows: unknown[] }).rows,
+    });
+  });
+
+  /**
+   * Relatório operacional com período explícito: vendas do período, produtos
+   * mais vendidos, meios de pagamento, estoque parado (90 dias sem venda),
+   * conteúdo incompleto e margem (só para papéis autorizados a ver custo).
+   *
+   * Todo número vem do banco. Dia comercial é o de São Paulo (America/Sao_Paulo),
+   * não o UTC do servidor.
+   */
+  app.get("/api/admin/reports/overview", { preHandler: [A, adminGuard("reports","read")] }, async (request, reply) => {
+    const SP_TZ = "America/Sao_Paulo";
+    const PAID = ["pagamento_aprovado", "separacao", "preparando_envio", "enviado", "entregue", "em_disputa"] as const;
+    const PAID_SQL = PAID.map((s) => `'${s}'`).join(", ");
+    const DAY_MS = 24 * 60 * 60 * 1000;
+
+    const dayKey = (d: Date): string =>
+      new Intl.DateTimeFormat("en-CA", { timeZone: SP_TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+    const isDay = (v: string | undefined): v is string => Boolean(v && /^\d{4}-\d{2}-\d{2}$/.test(v));
+    const invalid = (msg: string) => {
+      reply.status(400);
+      reply.send({ error: { code: "invalid_input", message: msg } });
+    };
+
+    const q = request.query as Record<string, string | undefined>;
+    const todayKey = dayKey(new Date());
+    const toKey = isDay(q.to) ? q.to : todayKey;
+    const defaultFrom = new Date(`${toKey}T12:00:00Z`);
+    defaultFrom.setUTCDate(defaultFrom.getUTCDate() - 29);
+    const fromKey = isDay(q.from) ? q.from : defaultFrom.toISOString().slice(0, 10);
+    if (fromKey > toKey) return invalid("Período inválido: 'from' é depois de 'to'.");
+    // Fronteiras do dia comercial de São Paulo (UTC−3, sem horário de verão).
+    const from = new Date(`${fromKey}T00:00:00-03:00`);
+    const toExclusive = new Date(`${toKey}T00:00:00-03:00`);
+    toExclusive.setUTCDate(toExclusive.getUTCDate() + 1);
+    const spanDays = Math.round((toExclusive.getTime() - from.getTime()) / DAY_MS);
+    if (spanDays > 366) return invalid("Período máximo: 366 dias.");
+
+    const paidInPeriod = and(
+      inArray(schema.orders.status, [...PAID]),
+      gte(schema.orders.createdAt, from),
+      lt(schema.orders.createdAt, toExclusive),
+    );
+
+    const [paidOrders, refundRows, topProductRows, outOfStockRow, lowStockRow, deadCount, deadList, publishedRows, marginRows] =
+      await Promise.all([
+        db
+          .select({
+            totalCents: schema.orders.totalCents,
+            discountCents: schema.orders.discountCents,
+            shippingCents: schema.orders.shippingCents,
+            paymentMethod: schema.orders.paymentMethod,
+            createdAt: schema.orders.createdAt,
+          })
+          .from(schema.orders)
+          .where(paidInPeriod),
+        db
+          .select({ amountCents: schema.refunds.amountCents })
+          .from(schema.refunds)
+          .where(and(gte(schema.refunds.createdAt, from), lt(schema.refunds.createdAt, toExclusive))),
+        db
+          .select({
+            name: schema.orderItems.name,
+            sku: schema.orderItems.sku,
+            qty: sql<number>`sum(${schema.orderItems.quantity})`,
+            revenueCents: sql<number>`sum(${schema.orderItems.totalCents})`,
+          })
+          .from(schema.orderItems)
+          .innerJoin(schema.orders, eq(schema.orders.id, schema.orderItems.orderId))
+          .where(paidInPeriod)
+          .groupBy(schema.orderItems.name, schema.orderItems.sku)
+          .orderBy(sql`sum(${schema.orderItems.quantity}) desc`)
+          .limit(10),
+        db
+          .select({ n: sql<number>`count(*)` })
+          .from(schema.inventory)
+          .where(sql`${schema.inventory.physical} - ${schema.inventory.reserved} <= 0`),
+        db
+          .select({ n: sql<number>`count(*)` })
+          .from(schema.inventory)
+          .where(
+            sql`${schema.inventory.physical} - ${schema.inventory.reserved} > 0
+              and ${schema.inventory.physical} - ${schema.inventory.reserved} <= ${schema.inventory.minQuantity}`,
+          ),
+        db.execute(sql`
+          SELECT count(*)::int AS n
+          FROM product_variants pv
+          JOIN products p ON p.id = pv.product_id
+          JOIN inventory inv ON inv.variant_id = pv.id
+          WHERE pv.active = true AND inv.physical - inv.reserved > 0
+            AND NOT EXISTS (
+              SELECT 1 FROM order_items oi JOIN orders o ON o.id = oi.order_id
+              WHERE oi.variant_id = pv.id AND o.status IN (${sql.raw(PAID_SQL)})
+                AND o.created_at >= now() - interval '90 days'
+            )`),
+        db.execute(sql`
+          SELECT pv.sku AS sku, pv.name AS variant, p.name AS product,
+                 inv.physical - inv.reserved AS available,
+                 (SELECT max(o.created_at) FROM order_items oi JOIN orders o ON o.id = oi.order_id
+                  WHERE oi.variant_id = pv.id AND o.status IN (${sql.raw(PAID_SQL)})) AS last_sold_at
+          FROM product_variants pv
+          JOIN products p ON p.id = pv.product_id
+          JOIN inventory inv ON inv.variant_id = pv.id
+          WHERE pv.active = true AND inv.physical - inv.reserved > 0
+            AND NOT EXISTS (
+              SELECT 1 FROM order_items oi JOIN orders o ON o.id = oi.order_id
+              WHERE oi.variant_id = pv.id AND o.status IN (${sql.raw(PAID_SQL)})
+                AND o.created_at >= now() - interval '90 days'
+            )
+          ORDER BY inv.physical - inv.reserved DESC
+          LIMIT 20`),
+        db.execute(sql`
+          SELECT p.name AS name, p.slug AS slug,
+            NOT EXISTS (SELECT 1 FROM product_images img WHERE img.product_id = p.id) AS no_image,
+            (coalesce(p.description, '') = '' AND coalesce(p.short_description, '') = '') AS no_description,
+            NOT EXISTS (SELECT 1 FROM product_variants pv WHERE pv.product_id = p.id AND pv.weight_grams > 0) AS no_weight
+          FROM products p
+          WHERE p.published = true`),
+        db.execute(sql`
+          SELECT
+            coalesce(sum(oi.total_cents), 0)::int AS revenue,
+            coalesce(sum(oi.total_cents) FILTER (WHERE p.cost_cents IS NOT NULL), 0)::int AS covered_revenue,
+            coalesce(sum(oi.quantity * p.cost_cents) FILTER (WHERE p.cost_cents IS NOT NULL), 0)::int AS cost,
+            count(*) FILTER (WHERE p.cost_cents IS NULL)::int AS items_without_cost
+          FROM order_items oi
+          JOIN orders o ON o.id = oi.order_id
+          LEFT JOIN product_variants pv ON pv.id = oi.variant_id
+          LEFT JOIN products p ON p.id = pv.product_id
+          WHERE o.status IN (${sql.raw(PAID_SQL)}) AND o.created_at >= ${from.toISOString()}::timestamptz AND o.created_at < ${toExclusive.toISOString()}::timestamptz`),
+      ]);
+
+    const rowsOf = (result: unknown): Array<Record<string, unknown>> =>
+      (Array.isArray(result) ? result : ((result as { rows?: Array<Record<string, unknown>> })?.rows ?? [])) as Array<
+        Record<string, unknown>
+      >;
+    const num = (v: unknown): number => Number(v ?? 0);
+
+    // Série diária no calendário de São Paulo, preenchendo dias sem venda.
+    const byDay = new Map<string, { cents: number; orders: number }>();
+    for (let t = from.getTime(); t < toExclusive.getTime(); t += DAY_MS) {
+      byDay.set(dayKey(new Date(t + 12 * 60 * 60 * 1000)), { cents: 0, orders: 0 });
+    }
+    let grossCents = 0;
+    let discountCents = 0;
+    let shippingCents = 0;
+    const byMethod = new Map<string, { orders: number; cents: number }>();
+    for (const row of paidOrders) {
+      grossCents += row.totalCents;
+      discountCents += row.discountCents;
+      shippingCents += row.shippingCents;
+      const key = dayKey(new Date(row.createdAt));
+      const bucket = byDay.get(key);
+      if (bucket) {
+        bucket.cents += row.totalCents;
+        bucket.orders += 1;
+      }
+      const method = row.paymentMethod ?? "não informado";
+      const m = byMethod.get(method) ?? { orders: 0, cents: 0 };
+      m.orders += 1;
+      m.cents += row.totalCents;
+      byMethod.set(method, m);
+    }
+    const refundCents = refundRows.reduce((acc, r) => acc + r.amountCents, 0);
+    const orderCount = paidOrders.length;
+
+    const published = rowsOf(publishedRows);
+    const content = {
+      published: published.length,
+      noImage: published.filter((r) => r.no_image === true || r.no_image === "t").length,
+      noDescription: published.filter((r) => r.no_description === true || r.no_description === "t").length,
+      noWeight: published.filter((r) => r.no_weight === true || r.no_weight === "t").length,
+      sample: published
+        .filter((r) => r.no_image === true || r.no_image === "t" || r.no_description === true || r.no_description === "t" || r.no_weight === true || r.no_weight === "t")
+        .slice(0, 10)
+        .map((r) => ({
+          name: String(r.name),
+          slug: String(r.slug),
+          missing: [
+            r.no_image === true || r.no_image === "t" ? "foto" : null,
+            r.no_description === true || r.no_description === "t" ? "descrição" : null,
+            r.no_weight === true || r.no_weight === "t" ? "peso" : null,
+          ].filter(Boolean),
+        })),
+    };
+
+    const role = normalizeRole(((request as any).user?.role as string | undefined) ?? null);
+    const marginRow = rowsOf(marginRows)[0] ?? {};
+    const canSeeMargin = canSeeCost(role);
+    const margin = canSeeMargin
+      ? {
+          revenueCents: num(marginRow.revenue),
+          coveredRevenueCents: num(marginRow.covered_revenue),
+          costCents: num(marginRow.cost),
+          marginCents: num(marginRow.covered_revenue) - num(marginRow.cost),
+          marginPercent:
+            num(marginRow.covered_revenue) > 0
+              ? Math.round(((num(marginRow.covered_revenue) - num(marginRow.cost)) / num(marginRow.covered_revenue)) * 1000) / 10
+              : null,
+          itemsWithoutCost: num(marginRow.items_without_cost),
+        }
+      : null;
+
+    reply.send({
+      generatedAt: new Date().toISOString(),
+      timezone: SP_TZ,
+      period: { from: fromKey, to: toKey },
+      sales: {
+        grossCents,
+        discountCents,
+        shippingCents,
+        refundCents,
+        netCents: grossCents - refundCents,
+        orderCount,
+        averageTicketCents: orderCount > 0 ? Math.round(grossCents / orderCount) : 0,
+        daily: [...byDay.entries()].map(([date, v]) => ({ date, ...v })),
+        byPaymentMethod: [...byMethod.entries()].map(([method, v]) => ({ method, ...v })),
+      },
+      topProducts: topProductRows.map((p) => ({
+        name: p.name,
+        sku: p.sku,
+        qty: num(p.qty),
+        revenueCents: num(p.revenueCents),
+      })),
+      stock: {
+        outOfStockVariants: num(outOfStockRow[0]?.n),
+        lowStockVariants: num(lowStockRow[0]?.n),
+        deadStockDays: 90,
+        deadStockCount: num(rowsOf(deadCount)[0]?.n),
+        deadStock: rowsOf(deadList).map((r) => ({
+          sku: String(r.sku),
+          variant: String(r.variant),
+          product: String(r.product),
+          available: num(r.available),
+          lastSoldAt: r.last_sold_at ? new Date(String(r.last_sold_at)).toISOString() : null,
+        })),
+      },
+      content,
+      margin,
     });
   });
 
@@ -1761,7 +2083,9 @@ await db.delete(schema.categories).where(eq(schema.categories.id, id));
   app.get("/api/admin/chargebacks", { preHandler: [A, adminGuard("chargebacks", "read")] }, async (request, reply) => {
     const q = request.query as Record<string, string | undefined>;
     const status = (q.status ?? "").trim() || undefined;
-    const items = await listChargebacks(db, status);
+    // ?due=7d é o filtro do cartão "Chargebacks com prazo próximo" do painel.
+    const dueSoon = q.due === "7d";
+    const items = await listChargebacks(db, { status, dueSoon });
     reply.send({ items });
   });
 

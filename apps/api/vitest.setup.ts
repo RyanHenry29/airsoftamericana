@@ -8,7 +8,9 @@ import { afterAll } from "vitest";
 const here = path.dirname(fileURLToPath(import.meta.url));
 
 process.env.DATABASE_URL = "";
-process.env.PGLITE_DIR = path.join(here, "data-test");
+// AA_TEST_PGLITE_DIR permite uma suíte isolada (ex.: rodar em paralelo com
+// outro `verify` no mesmo checkout) sem jamais apontar para o banco de dev.
+process.env.PGLITE_DIR = process.env.AA_TEST_PGLITE_DIR || path.join(here, "data-test");
 process.env.NODE_ENV = "test";
 process.env.JWT_SECRET = "test-secret-do-not-use-in-production";
 process.env.GATEWAY_SECRETS_KEY = "";

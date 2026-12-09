@@ -1,0 +1,462 @@
+sku;slug;campo;valor_atual;valor_pretendido;tipo;aplicavel_agora
+LEG-21060;rifle-ics-mars-cxp-dual-tone-gatilho-eletronico-semi-nova;category_slug;airsoft;rifles-de-airsoft;reatribuicao de categoria;sim
+LEG-21060;rifle-ics-mars-cxp-dual-tone-gatilho-eletronico-semi-nova;brand_slug;(sem marca);ics;atribuicao de marca;sim
+LEG-21057;mira-olografica-551-black-armadillo;category_slug;loadout;red-green-dot;reatribuicao de categoria;sim
+LEG-21057;mira-olografica-551-black-armadillo;brand_slug;(sem marca);armadillo;atribuicao de marca;sim
+LEG-19929;pistola-airsoft-gbb-army-armament-glock-r17-silver-semi-metal;category_slug;airsoft;pistolas-a-gas-gbb;reatribuicao de categoria;sim
+LEG-18130;glock-g19x-umarex-gbb-semi-nova;category_slug;airsoft;pistolas-a-gas-gbb;reatribuicao de categoria;sim
+LEG-18122;desert-eagle-cybergun-armorer-works-usada;category_slug;airsoft;pistolas-a-gas-gbb;reatribuicao de categoria;sim
+LEG-18107;ares-knights-pro-sr16-long-semi-nova;category_slug;airsoft;rifles-de-airsoft;reatribuicao de categoria;sim
+LEG-18107;ares-knights-pro-sr16-long-semi-nova;brand_slug;(sem marca);ares-amoeba;atribuicao de marca;sim
+LEG-18063;ares-amoeba-am-001;category_slug;airsoft;rifles-de-airsoft;reatribuicao de categoria;sim
+LEG-18060;luneta-3-9x50eg-armadillo;category_slug;loadout;lunetas;reatribuicao de categoria;sim
+LEG-18060;luneta-3-9x50eg-armadillo;brand_slug;(sem marca);armadillo;atribuicao de marca;sim
+LEG-17951;luneta-4-16x50-aoir-rail-armadillo;category_slug;loadout;lunetas;reatribuicao de categoria;sim
+LEG-17951;luneta-4-16x50-aoir-rail-armadillo;brand_slug;(sem marca);armadillo;atribuicao de marca;sim
+LEG-17949;luneta-titan-4x28-c;category_slug;loadout;lunetas;reatribuicao de categoria;sim
+LEG-17949;luneta-titan-4x28-c;brand_slug;(sem marca);titan;atribuicao de marca;sim
+LEG-17860;sniper-well-mb03-upada-semi-nova;category_slug;airsoft;snipers-de-airsoft;reatribuicao de categoria;sim
+LEG-17860;sniper-well-mb03-upada-semi-nova;brand_slug;(sem marca);well;atribuicao de marca;sim
+LEG-17853;tr4-mod-0-gg-armament-semi-nova;category_slug;airsoft;rifles-de-airsoft;reatribuicao de categoria;sim
+LEG-17853;tr4-mod-0-gg-armament-semi-nova;brand_slug;(sem marca);g-g-armament;atribuicao de marca;sim
+LEG-17840;black-rain-ordance-king-arms;category_slug;airsoft;rifles-de-airsoft;reatribuicao de categoria;sim
+LEG-17805;ares-knights-pro-sr16-short;category_slug;airsoft;rifles-de-airsoft;reatribuicao de categoria;sim
+LEG-17805;ares-knights-pro-sr16-short;brand_slug;(sem marca);ares-amoeba;atribuicao de marca;sim
+LEG-17798;ares-octarms-km07;category_slug;airsoft;rifles-de-airsoft;reatribuicao de categoria;sim
+LEG-17798;ares-octarms-km07;brand_slug;(sem marca);ares-amoeba;atribuicao de marca;sim
+LEG-17793;granada-de-fumaca-ot-smoke-eletrica;category_slug;loadout;dispositivos-taticos;reatribuicao de categoria;sim
+LEG-17787;granadinha-infantil;category_slug;loadout;dispositivos-taticos;reatribuicao de categoria;sim
+LEG-17784;alavanca-de-corte-cut-off-src;category_slug;upgrades;gearbox;reatribuicao de categoria;sim
+LEG-17784;alavanca-de-corte-cut-off-src;brand_slug;(sem marca);src;atribuicao de marca;sim
+LEG-17776;valvula-de-entrada-glock-army;category_slug;upgrades;upgrade-pistola;reatribuicao de categoria;sim
+LEG-15834;frame-para-glock-r17-18-army-armament;category_slug;upgrades;upgrade-pistola;reatribuicao de categoria;sim
+LEG-15830;slide-em-metal-glock-r17-army-armament;category_slug;upgrades;upgrade-pistola;reatribuicao de categoria;sim
+LEG-15814;sniper-airsoft-barrett-spring;category_slug;airsoft;snipers-de-airsoft;reatribuicao de categoria;sim
+LEG-15814;sniper-airsoft-barrett-spring;brand_slug;(sem marca);qgk;atribuicao de marca;sim
+LEG-15806;rifle-airsoft-bolt-br47-cobra-semi-nova;category_slug;airsoft;rifles-de-airsoft;reatribuicao de categoria;sim
+LEG-15806;rifle-airsoft-bolt-br47-cobra-semi-nova;brand_slug;(sem marca);bolt;atribuicao de marca;sim
+LEG-15801;rifle-airsoft-sa-c06-specna-arms-usada;category_slug;airsoft;rifles-de-airsoft;reatribuicao de categoria;sim
+LEG-15756;sniper-sa-s02-specna-arms-tan-upada-usada;category_slug;airsoft;snipers-de-airsoft;reatribuicao de categoria;sim
+LEG-15738;sniper-rossi-m24-storm;category_slug;airsoft;snipers-de-airsoft;reatribuicao de categoria;sim
+LEG-15738;sniper-rossi-m24-storm;brand_slug;(sem marca);rossi;atribuicao de marca;sim
+LEG-15732;bateria-lipo-1300mah-11-1v-15c-a-30c-1stick;category_slug;tiro-esportivo;baterias-e-carregadores;reatribuicao de categoria;sim
+LEG-15730;magazine-m4-mid-cap-140bbs-king-cinza;category_slug;tiro-esportivo;magazines;reatribuicao de categoria;sim
+LEG-15730;magazine-m4-mid-cap-140bbs-king-cinza;brand_slug;(sem marca);king-arms;atribuicao de marca;sim
+LEG-15728;sling-ada-urx4-qd-armadillo;category_slug;upgrades;hand-guards;reatribuicao de categoria;sim
+LEG-15728;sling-ada-urx4-qd-armadillo;brand_slug;(sem marca);armadillo;atribuicao de marca;sim
+LEG-15692;zarelho-sling-ambidestro-armadillo;category_slug;upgrades;hand-guards;reatribuicao de categoria;sim
+LEG-15692;zarelho-sling-ambidestro-armadillo;brand_slug;(sem marca);armadillo;atribuicao de marca;sim
+LEG-15689;zarelho-sling-adap-keymod;category_slug;upgrades;hand-guards;reatribuicao de categoria;sim
+LEG-15681;sling-adaptador-dd-stral-loop-armadillo;category_slug;upgrades;hand-guards;reatribuicao de categoria;sim
+LEG-15681;sling-adaptador-dd-stral-loop-armadillo;brand_slug;(sem marca);armadillo;atribuicao de marca;sim
+LEG-15675;magazine-m4-mid-cap-130bbs;category_slug;tiro-esportivo;magazines;reatribuicao de categoria;sim
+LEG-15131;bbs-airsoft-premium-hta-5300un;category_slug;tiro-esportivo;esferas-de-aco-e-chumbinho;reatribuicao de categoria;sim
+LEG-14856;bbs-assault-tango-down-0-25-0-28;category_slug;tiro-esportivo;esferas-de-aco-e-chumbinho;reatribuicao de categoria;sim
+LEG-14856;bbs-assault-tango-down-0-25-0-28;brand_slug;(sem marca);tango-down;atribuicao de marca;sim
+LEG-13511;rifle-de-airsoft-kingarms-aeg-m4-tws-mlok-ag-211bk;category_slug;airsoft;rifles-de-airsoft;reatribuicao de categoria;sim
+LEG-13352;fone-headset-z-tac-s-cancelamento-ou-amplificacao-de-ruido;category_slug;loadout;comunicacao;reatribuicao de categoria;sim
+LEG-13352;fone-headset-z-tac-s-cancelamento-ou-amplificacao-de-ruido;brand_slug;(sem marca);z-tac;atribuicao de marca;sim
+LEG-13345;fone-de-ouvido-headsets-para-capacete-airsoft-alta-qualidade;category_slug;loadout;comunicacao;reatribuicao de categoria;sim
+LEG-13184;bbs-bls-0-25g-branca-4-000un;category_slug;tiro-esportivo;esferas-de-aco-e-chumbinho;reatribuicao de categoria;sim
+LEG-13184;bbs-bls-0-25g-branca-4-000un;brand_slug;(sem marca);feasso;atribuicao de marca;sim
+LEG-12727;pistola-de-airsoft-ics-gbb-ble-xae-tan;category_slug;airsoft;pistolas-a-gas-gbb;reatribuicao de categoria;sim
+LEG-12727;pistola-de-airsoft-ics-gbb-ble-xae-tan;brand_slug;(sem marca);ics;atribuicao de marca;sim
+LEG-12720;pistola-de-airsoft-ics-gbb-ble-xae-black;category_slug;airsoft;pistolas-a-gas-gbb;reatribuicao de categoria;sim
+LEG-12720;pistola-de-airsoft-ics-gbb-ble-xae-black;brand_slug;(sem marca);ics;atribuicao de marca;sim
+LEG-12715;pistola-de-airsoft-we-gbb-f-ser-f226-virus-f006-pv;category_slug;airsoft;pistolas-a-gas-gbb;reatribuicao de categoria;sim
+LEG-12712;rifle-de-airsoft-aps-aeg-asr-m4-asr114-black;category_slug;airsoft;rifles-de-airsoft;reatribuicao de categoria;sim
+LEG-12093;ares-amoeba-bbs-0-28-2700-rounds-bbs-premium;category_slug;tiro-esportivo;esferas-de-aco-e-chumbinho;reatribuicao de categoria;sim
+LEG-11216;pistola-airsoft-src-gbb-sr92-black;category_slug;airsoft;pistolas-a-gas-gbb;reatribuicao de categoria;sim
+LEG-11216;pistola-airsoft-src-gbb-sr92-black;brand_slug;(sem marca);src;atribuicao de marca;sim
+LEG-11210;conjunto-contato-de-gatilho-v3;category_slug;upgrades;gearbox;reatribuicao de categoria;sim
+LEG-11210;conjunto-contato-de-gatilho-v3;brand_slug;(sem marca);shs;atribuicao de marca;sim
+LEG-11098;magazine-gbb-m92-we;category_slug;tiro-esportivo;magazines;reatribuicao de categoria;sim
+LEG-11098;magazine-gbb-m92-we;brand_slug;(sem marca);we-airsoft;atribuicao de marca;sim
+LEG-11096;pistola-sr1911-meu-full-metal-src;category_slug;airsoft;pistolas-a-gas-gbb;reatribuicao de categoria;sim
+LEG-11096;pistola-sr1911-meu-full-metal-src;brand_slug;(sem marca);src;atribuicao de marca;sim
+LEG-11088;pistola-sr1911-silver-src;category_slug;airsoft;pistolas-a-gas-gbb;reatribuicao de categoria;sim
+LEG-11088;pistola-sr1911-silver-src;brand_slug;(sem marca);src;atribuicao de marca;sim
+LEG-10965;pistola-1911-kp-07-kjw;category_slug;airsoft;pistolas-a-gas-gbb;reatribuicao de categoria;sim
+LEG-10965;pistola-1911-kp-07-kjw;brand_slug;(sem marca);kjw;atribuicao de marca;sim
+LEG-10959;pistola-1911-kp-11;category_slug;airsoft;pistolas-a-gas-gbb;reatribuicao de categoria;sim
+LEG-10959;pistola-1911-kp-11;brand_slug;(sem marca);kjw;atribuicao de marca;sim
+LEG-10954;pistola-de-airsoft-src-gbb-sr-1911-desert-comando;category_slug;airsoft;pistolas-a-gas-gbb;reatribuicao de categoria;sim
+LEG-10954;pistola-de-airsoft-src-gbb-sr-1911-desert-comando;brand_slug;(sem marca);src;atribuicao de marca;sim
+LEG-10941;pistola-1911-kp-05-kjw;category_slug;airsoft;pistolas-a-gas-gbb;reatribuicao de categoria;sim
+LEG-10941;pistola-1911-kp-05-kjw;brand_slug;(sem marca);kjw;atribuicao de marca;sim
+LEG-10947;pistola-de-airsoft-kjw-gbb-1911-od;category_slug;airsoft;pistolas-a-gas-gbb;reatribuicao de categoria;sim
+LEG-10947;pistola-de-airsoft-kjw-gbb-1911-od;brand_slug;(sem marca);kjw;atribuicao de marca;sim
+LEG-10939;pistola-de-airsoft-kjw-gbb-full-metal-kp-08-black;category_slug;airsoft;pistolas-a-gas-gbb;reatribuicao de categoria;sim
+LEG-10939;pistola-de-airsoft-kjw-gbb-full-metal-kp-08-black;brand_slug;(sem marca);kjw;atribuicao de marca;sim
+LEG-10871;pistola-de-airsoft-kjw-gbb-full-metal-kp-11-black-1911-hi-capa;category_slug;airsoft;pistolas-a-gas-gbb;reatribuicao de categoria;sim
+LEG-10871;pistola-de-airsoft-kjw-gbb-full-metal-kp-11-black-1911-hi-capa;brand_slug;(sem marca);kjw;atribuicao de marca;sim
+LEG-10343;gear-box-aps-ver-2-silver-shell-only-aps-22;category_slug;upgrades;gearbox;reatribuicao de categoria;sim
+LEG-10289;magazine-15bbs-para-ak-m24-airsoft-sniper-rifle;category_slug;tiro-esportivo;magazines;reatribuicao de categoria;sim
+LEG-10289;magazine-15bbs-para-ak-m24-airsoft-sniper-rifle;brand_slug;(sem marca);a-k;atribuicao de marca;sim
+LEG-10250;rifle-airsoft-apex-m4-keymod-classic-army;category_slug;airsoft;rifles-de-airsoft;reatribuicao de categoria;sim
+LEG-10250;rifle-airsoft-apex-m4-keymod-classic-army;brand_slug;(sem marca);classic-army;atribuicao de marca;sim
+LEG-9942;colete-police;category_slug;loadout;coletes;reatribuicao de categoria;sim
+LEG-9896;ares-amoeba-am-008;category_slug;airsoft;rifles-de-airsoft;reatribuicao de categoria;sim
+LEG-9884;ics-gbb-ble-xae-slide-tan-frame-black;category_slug;airsoft;pistolas-a-gas-gbb;reatribuicao de categoria;sim
+LEG-9884;ics-gbb-ble-xae-slide-tan-frame-black;brand_slug;(sem marca);ics;atribuicao de marca;sim
+LEG-9883;pistola-r17-green-army-armament-gen4;category_slug;airsoft;pistolas-a-gas-gbb;reatribuicao de categoria;sim
+LEG-9833;pistola-airsoft-src-sr-92-gas-desert;category_slug;airsoft;pistolas-a-gas-gbb;reatribuicao de categoria;sim
+LEG-9833;pistola-airsoft-src-sr-92-gas-desert;brand_slug;(sem marca);src;atribuicao de marca;sim
+LEG-9791;guia-de-mola-inox-vsr-10-rolamentado-kpp;category_slug;upgrades;upgrade-sniper;reatribuicao de categoria;sim
+LEG-9616;conversor-de-45o-p-90o-vsr-10-kpp;category_slug;upgrades;upgrade-sniper;reatribuicao de categoria;sim
+LEG-9600;9600;category_slug;upgrades;upgrade-sniper;reatribuicao de categoria;sim
+LEG-9259;colete-plate-carrier-couraca-br-force;category_slug;loadout;coletes;reatribuicao de categoria;sim
+LEG-8938;rifle-airsoft-m4a1-aps101;category_slug;airsoft;rifles-de-airsoft;reatribuicao de categoria;sim
+LEG-8882;sniper-airsoft-mb03-well-semi-nova;category_slug;airsoft;snipers-de-airsoft;reatribuicao de categoria;sim
+LEG-8882;sniper-airsoft-mb03-well-semi-nova;brand_slug;(sem marca);well;atribuicao de marca;sim
+LEG-8863;rifle-airsoft-neptune-pdw-5-5-rossi;category_slug;airsoft;rifles-de-airsoft;reatribuicao de categoria;sim
+LEG-8863;rifle-airsoft-neptune-pdw-5-5-rossi;brand_slug;(sem marca);rossi;atribuicao de marca;sim
+LEG-8852;rifle-airsoft-gg-m4-predator-semi-nova;category_slug;airsoft;rifles-de-airsoft;reatribuicao de categoria;sim
+LEG-8852;rifle-airsoft-gg-m4-predator-semi-nova;brand_slug;(sem marca);g-g-armament;atribuicao de marca;sim
+LEG-8817;gasket-1911-tm;category_slug;upgrades;upgrade-pistola;reatribuicao de categoria;sim
+LEG-8811;gasket-atp-kwa;category_slug;upgrades;upgrade-pistola;reatribuicao de categoria;sim
+LEG-8809;gasket-1911-gbb-aps;category_slug;upgrades;upgrade-pistola;reatribuicao de categoria;sim
+LEG-8807;valvula-entrada-gbb-we;category_slug;upgrades;upgrade-pistola;reatribuicao de categoria;sim
+LEG-8807;valvula-entrada-gbb-we;brand_slug;(sem marca);we-airsoft;atribuicao de marca;sim
+LEG-8803;valvula-saida-gbb-glock-army-armament;category_slug;upgrades;upgrade-pistola;reatribuicao de categoria;sim
+LEG-8799;valvula-saida-magazine-gbb-we;category_slug;upgrades;upgrade-pistola;reatribuicao de categoria;sim
+LEG-8799;valvula-saida-magazine-gbb-we;brand_slug;(sem marca);we-airsoft;atribuicao de marca;sim
+LEG-8797;valvula-saida-magazine-gbb-1911-army-armament;category_slug;upgrades;upgrade-pistola;reatribuicao de categoria;sim
+LEG-8797;valvula-saida-magazine-gbb-1911-army-armament;brand_slug;(sem marca);army-armament;atribuicao de marca;sim
+LEG-8646;rifle-airsoft-aps-m4-ris-kompetitor;category_slug;airsoft;rifles-de-airsoft;reatribuicao de categoria;sim
+LEG-8543;pistola-airsoft-gbb-t-rex-dual-tone-we-semi-nova;category_slug;airsoft;pistolas-a-gas-gbb;reatribuicao de categoria;sim
+LEG-8537;pistola-airsoft-g17-gbb-hfc;category_slug;airsoft;pistolas-a-gas-gbb;reatribuicao de categoria;sim
+LEG-8537;pistola-airsoft-g17-gbb-hfc;brand_slug;(sem marca);hfc;atribuicao de marca;sim
+LEG-8505;calca-multiforce-belica;category_slug;life-style;calcas-taticas;reatribuicao de categoria;sim
+LEG-8427;calca-combat-belica;category_slug;life-style;calcas-taticas;reatribuicao de categoria;sim
+LEG-8374;gandola-assault-multicam-belica;category_slug;life-style;combat-shirts-e-gandolas;reatribuicao de categoria;sim
+LEG-8326;bermuda-tatica-hunter-belica;category_slug;life-style;bermudas;reatribuicao de categoria;sim
+LEG-8310;camiseta-ranger-camuflada-belica;category_slug;life-style;camisetas;reatribuicao de categoria;sim
+LEG-8285;camiseta-ranger-lisa-belica;category_slug;life-style;camisetas;reatribuicao de categoria;sim
+LEG-8267;camiseta-infantry-2-0-invictus-verde-oliva-p;category_slug;life-style;camisetas;reatribuicao de categoria;sim
+LEG-8229;coldre-velado-destro-belica;category_slug;loadout;coldres;reatribuicao de categoria;sim
+LEG-8220;luva-tatica-crasher-invictus;category_slug;loadout;luvas-taticas;reatribuicao de categoria;sim
+LEG-8215;adaptador-speed-p-coldre-belica;category_slug;loadout;coldres;reatribuicao de categoria;sim
+LEG-8204;fiel-retratil-belica;category_slug;loadout;coldres;reatribuicao de categoria;sim
+LEG-8200;suporte-de-camera-dicam-ss1-belica;category_slug;loadout;dispositivos-taticos;reatribuicao de categoria;sim
+LEG-8183;coldre-hammer-ii-belica;category_slug;loadout;coldres;reatribuicao de categoria;sim
+LEG-8174;coldre-hunter-i-belica;category_slug;loadout;coldres;reatribuicao de categoria;sim
+LEG-6857;rifle-airsoft-ics-cxp-hog-qrs-semi-nova;category_slug;airsoft;rifles-de-airsoft;reatribuicao de categoria;sim
+LEG-6857;rifle-airsoft-ics-cxp-hog-qrs-semi-nova;brand_slug;(sem marca);ics;atribuicao de marca;sim
+LEG-6743;rifle-de-airsoft-ares-octarms-m4-km13-black;category_slug;airsoft;rifles-de-airsoft;reatribuicao de categoria;sim
+LEG-6743;rifle-de-airsoft-ares-octarms-m4-km13-black;brand_slug;(sem marca);ares-amoeba;atribuicao de marca;sim
+LEG-6737;rifle-de-airsoft-ares-amoeba-aeg-m4-am-016-black;category_slug;airsoft;rifles-de-airsoft;reatribuicao de categoria;sim
+LEG-6605;rifle-de-airsoft-ares-amoeba-aeg-m4-aeg-am-013-black;category_slug;airsoft;rifles-de-airsoft;reatribuicao de categoria;sim
+LEG-6494;armadillo-luneta-2-7x-32aoe-rail-11mm;category_slug;loadout;lunetas;reatribuicao de categoria;sim
+LEG-6494;armadillo-luneta-2-7x-32aoe-rail-11mm;brand_slug;(sem marca);armadillo;atribuicao de marca;sim
+LEG-6484;armadillo-luneta-3-12x50aoe-rail-11mm;category_slug;loadout;lunetas;reatribuicao de categoria;sim
+LEG-6484;armadillo-luneta-3-12x50aoe-rail-11mm;brand_slug;(sem marca);armadillo;atribuicao de marca;sim
+LEG-6481;pistola-airsoft-src-gbb-sr-92-elite-ia-gb-0708;category_slug;airsoft;pistolas-a-gas-gbb;reatribuicao de categoria;sim
+LEG-6481;pistola-airsoft-src-gbb-sr-92-elite-ia-gb-0708;brand_slug;(sem marca);src;atribuicao de marca;sim
+LEG-6479;src-gbb-sr-92-dual-tone;category_slug;airsoft;pistolas-a-gas-gbb;reatribuicao de categoria;sim
+LEG-6479;src-gbb-sr-92-dual-tone;brand_slug;(sem marca);src;atribuicao de marca;sim
+LEG-6475;pistola-airsoft-src-gbb-sr-92-inox-full-metal;category_slug;airsoft;pistolas-a-gas-gbb;reatribuicao de categoria;sim
+LEG-6475;pistola-airsoft-src-gbb-sr-92-inox-full-metal;brand_slug;(sem marca);src;atribuicao de marca;sim
+LEG-6188;armadillo-luneta-3-9x40ao-rail-11mm;category_slug;loadout;lunetas;reatribuicao de categoria;sim
+LEG-6188;armadillo-luneta-3-9x40ao-rail-11mm;brand_slug;(sem marca);armadillo;atribuicao de marca;sim
+LEG-6185;armadillo-luneta-4-16x40aol-rail-11mm;category_slug;loadout;lunetas;reatribuicao de categoria;sim
+LEG-6185;armadillo-luneta-4-16x40aol-rail-11mm;brand_slug;(sem marca);armadillo;atribuicao de marca;sim
+LEG-6179;armadillo-mira-holografica-mod-tt-1079-20mm-2;category_slug;loadout;red-green-dot;reatribuicao de categoria;sim
+LEG-6179;armadillo-mira-holografica-mod-tt-1079-20mm-2;brand_slug;(sem marca);armadillo;atribuicao de marca;sim
+LEG-6172;armadillo-mira-holografica-mod-tt-556-black-2;category_slug;loadout;red-green-dot;reatribuicao de categoria;sim
+LEG-6172;armadillo-mira-holografica-mod-tt-556-black-2;brand_slug;(sem marca);armadillo;atribuicao de marca;sim
+LEG-5878;flash-hider-t4-r-e;category_slug;upgrades;upgrades-airsoft;reatribuicao de categoria;sim
+LEG-5878;flash-hider-t4-r-e;brand_slug;(sem marca);kpp-airsoft;atribuicao de marca;sim
+LEG-5871;flash-hider-t4-r-d;category_slug;upgrades;cano-externo;reatribuicao de categoria;sim
+LEG-5866;flash-hider-t6-r-e;category_slug;upgrades;cano-externo;reatribuicao de categoria;sim
+LEG-5863;flash-hider-t6-r-d;category_slug;upgrades;cano-externo;reatribuicao de categoria;sim
+LEG-5863;flash-hider-t6-r-d;brand_slug;(sem marca);kpp-airsoft;atribuicao de marca;sim
+LEG-5861;flash-hider-t3-r-d;category_slug;upgrades;cano-externo;reatribuicao de categoria;sim
+LEG-5861;flash-hider-t3-r-d;brand_slug;(sem marca);kpp-airsoft;atribuicao de marca;sim
+LEG-5854;flash-hider-t3-r-e;category_slug;upgrades;cano-externo;reatribuicao de categoria;sim
+LEG-5854;flash-hider-t3-r-e;brand_slug;(sem marca);kpp-airsoft;atribuicao de marca;sim
+LEG-5821;flash-hider-army-armament-gbb-kpp;category_slug;upgrades;cano-externo;reatribuicao de categoria;sim
+LEG-5818;flash-hider-we-gbb-kpp;category_slug;upgrades;cano-externo;reatribuicao de categoria;sim
+LEG-5818;flash-hider-we-gbb-kpp;brand_slug;(sem marca);kpp-airsoft;atribuicao de marca;sim
+LEG-5813;flash-hider-kwc-gbb-kpp;category_slug;upgrades;cano-externo;reatribuicao de categoria;sim
+LEG-5813;flash-hider-kwc-gbb-kpp;brand_slug;kwc;kpp-airsoft;reatribuicao de marca;sim
+LEG-5808;gatilho-armadillo;category_slug;upgrades;gearbox;reatribuicao de categoria;sim
+LEG-5808;gatilho-armadillo;brand_slug;(sem marca);armadillo;atribuicao de marca;sim
+LEG-5806;pinhao-shs;category_slug;upgrades;motores;reatribuicao de categoria;sim
+LEG-5806;pinhao-shs;brand_slug;(sem marca);shs;atribuicao de marca;sim
+LEG-5791;kit-engrenagem-ares-181;category_slug;upgrades;gearbox;reatribuicao de categoria;sim
+LEG-5791;kit-engrenagem-ares-181;brand_slug;(sem marca);ares-amoeba;atribuicao de marca;sim
+LEG-5792;refil-de-hidratacao-amazonas;category_slug;loadout;camelback-e-cantis;reatribuicao de categoria;sim
+LEG-5786;hop-up-em-metal-m14-classic-army;category_slug;upgrades;canos-de-precisao;reatribuicao de categoria;sim
+LEG-5786;hop-up-em-metal-m14-classic-army;brand_slug;(sem marca);classic-army;atribuicao de marca;sim
+LEG-5749;m-block-kpp;category_slug;upgrades;gearbox;reatribuicao de categoria;sim
+LEG-5749;m-block-kpp;brand_slug;(sem marca);kpp-airsoft;atribuicao de marca;sim
+LEG-5744;bucking-aps2-janela-fechada-70-kpp;category_slug;upgrades;canos-de-precisao;reatribuicao de categoria;sim
+LEG-5744;bucking-aps2-janela-fechada-70-kpp;brand_slug;aps;kpp-airsoft;reatribuicao de marca;sim
+LEG-5739;bucking-vsr10-janela-fechada-70-kpp;category_slug;upgrades;canos-de-precisao;reatribuicao de categoria;sim
+LEG-5739;bucking-vsr10-janela-fechada-70-kpp;brand_slug;(sem marca);kpp-airsoft;atribuicao de marca;sim
+LEG-5734;bucking-vsr10-janela-aberta-70-kpp;category_slug;upgrades;canos-de-precisao;reatribuicao de categoria;sim
+LEG-5731;bucking-aps2-janela-aberta-70-kpp;category_slug;upgrades;canos-de-precisao;reatribuicao de categoria;sim
+LEG-5731;bucking-aps2-janela-aberta-70-kpp;brand_slug;(sem marca);kpp-airsoft;atribuicao de marca;sim
+LEG-5719;extensor-de-cano-tipo-m4a1-100mm-rosca-esquerda;category_slug;upgrades;trilhos-e-suportes;reatribuicao de categoria;sim
+LEG-5719;extensor-de-cano-tipo-m4a1-100mm-rosca-esquerda;brand_slug;(sem marca);kpp-airsoft;atribuicao de marca;sim
+LEG-5685;extensor-de-cano-m4a1-50mm-rosca-esquerda-kpp;category_slug;upgrades;trilhos-e-suportes;reatribuicao de categoria;sim
+LEG-5684;conversor-rosca-direita-p-esquerda-kpp;category_slug;upgrades;trilhos-e-suportes;reatribuicao de categoria;sim
+LEG-5684;conversor-rosca-direita-p-esquerda-kpp;brand_slug;(sem marca);kpp-airsoft;atribuicao de marca;sim
+LEG-5674;conversor-rosca-esquerda-p-direita-kpp;category_slug;upgrades;trilhos-e-suportes;reatribuicao de categoria;sim
+LEG-5672;motor-high-torque-magnetar-src;category_slug;upgrades;motores;reatribuicao de categoria;sim
+LEG-5672;motor-high-torque-magnetar-src;brand_slug;(sem marca);src;atribuicao de marca;sim
+LEG-5663;terminais-p-motor-aeg;category_slug;upgrades;motores;reatribuicao de categoria;sim
+LEG-5661;mola-aeg-zc-leopard-m120-m-82a;category_slug;upgrades;molas-de-airsoft;reatribuicao de categoria;sim
+LEG-5661;mola-aeg-zc-leopard-m120-m-82a;brand_slug;(sem marca);zc-leopard;atribuicao de marca;sim
+LEG-5658;mola-aeg-hta-m140;category_slug;upgrades;molas-de-airsoft;reatribuicao de categoria;sim
+LEG-5624;mola-aeg-hta-m130;category_slug;upgrades;molas-de-airsoft;reatribuicao de categoria;sim
+LEG-5621;mola-aeg-hta-m120;category_slug;upgrades;molas-de-airsoft;reatribuicao de categoria;sim
+LEG-5461;magazine-airsoft-gg-rk74-mid-cap-preto-65-rounds-semi-novo;category_slug;tiro-esportivo;magazines;reatribuicao de categoria;sim
+LEG-5461;magazine-airsoft-gg-rk74-mid-cap-preto-65-rounds-semi-novo;brand_slug;(sem marca);g-g-armament;atribuicao de marca;sim
+LEG-5452;rifle-de-airsoft-gg-armament-gt-advanced-rk74-e;category_slug;airsoft;rifles-de-airsoft;reatribuicao de categoria;sim
+LEG-5452;rifle-de-airsoft-gg-armament-gt-advanced-rk74-e;brand_slug;(sem marca);g-g-armament;atribuicao de marca;sim
+LEG-5397;porta-carregador-invictus-reload-pistola;category_slug;loadout;pecas-internas-magazines;reatribuicao de categoria;sim
+LEG-5346;porta-carregador-reload-invictus-5-56;category_slug;loadout;pecas-internas-magazines;reatribuicao de categoria;sim
+LEG-5295;mascara-neoperene-coyote-ntk-tatico;category_slug;loadout;mascaras;reatribuicao de categoria;sim
+LEG-5295;mascara-neoperene-coyote-ntk-tatico;brand_slug;(sem marca);ntk;atribuicao de marca;sim
+LEG-5270;luva-mechanix-fast-fit-covert-preta;category_slug;loadout;luvas-taticas;reatribuicao de categoria;sim
+LEG-5246;luva-tatica-patrol;category_slug;loadout;luvas-taticas;reatribuicao de categoria;sim
+LEG-5199;bandoleira-tatica-invictus-strap-1-ponta;category_slug;loadout;bandoleiras;reatribuicao de categoria;sim
+LEG-4909;cano-de-precisao-para-gbb-110mm-janela-aberta-603;category_slug;upgrades;canos-de-precisao;reatribuicao de categoria;sim
+LEG-4905;cano-de-precisao-pistola-gbb-samurai-edge-110mm;category_slug;upgrades;canos-de-precisao;reatribuicao de categoria;sim
+LEG-4693;cilindro-aps2-aco-niquel;category_slug;upgrades;upgrade-sniper;reatribuicao de categoria;sim
+LEG-4691;gatilho-aps2-v1-airpress;category_slug;upgrades;upgrade-sniper;reatribuicao de categoria;sim
+LEG-4686;gatilho-vsr-90o-em-cnc-reforcado-airpress;category_slug;upgrades;upgrade-sniper;reatribuicao de categoria;sim
+LEG-4684;guia-de-mola-aps2-9mm-inox-airpress;category_slug;upgrades;upgrade-sniper;reatribuicao de categoria;sim
+LEG-4678;airsoftpro-hopup-unit-for-well-mb-01040506081314-gen2;category_slug;upgrades;upgrade-sniper;reatribuicao de categoria;sim
+LEG-4678;airsoftpro-hopup-unit-for-well-mb-01040506081314-gen2;brand_slug;(sem marca);well;atribuicao de marca;sim
+LEG-4644;torque-up-kit;category_slug;upgrades;gearbox;reatribuicao de categoria;sim
+LEG-4644;torque-up-kit;brand_slug;(sem marca);classic-army;atribuicao de marca;sim
+LEG-4638;receiver-left-hand-left-hand-bolt-action-army;category_slug;upgrades;upgrade-sniper;reatribuicao de categoria;sim
+LEG-4638;receiver-left-hand-left-hand-bolt-action-army;brand_slug;(sem marca);action-army;atribuicao de marca;sim
+LEG-4241;porta-carregador-duplo-em-polimero-cinto;category_slug;loadout;porta-magazine;reatribuicao de categoria;sim
+LEG-4215;porta-carregador-simples-em-polimero-belica;category_slug;loadout;porta-magazine;reatribuicao de categoria;sim
+LEG-4211;coldre-hammer-pro-i;category_slug;loadout;coldres;reatribuicao de categoria;sim
+LEG-4164;rifle-de-airsoft-vfc-umarex-aeg-hk-hk417-assauter-semi-nova;category_slug;airsoft;rifles-de-airsoft;reatribuicao de categoria;sim
+LEG-3960;magazine-gbb-kjw-p229-gas-23rd-semi-novo;category_slug;tiro-esportivo;magazines;reatribuicao de categoria;sim
+LEG-3960;magazine-gbb-kjw-p229-gas-23rd-semi-novo;brand_slug;(sem marca);kjw;atribuicao de marca;sim
+LEG-3958;mag-kjw-gbb-g27-14-rounds;category_slug;tiro-esportivo;magazines;reatribuicao de categoria;sim
+LEG-3958;mag-kjw-gbb-g27-14-rounds;brand_slug;(sem marca);kjw;atribuicao de marca;sim
+LEG-3920;airsoft-rifle-rossi-ar15-neptune-8-sd-et-elet-6mm;category_slug;airsoft;rifles-de-airsoft;reatribuicao de categoria;sim
+LEG-3920;airsoft-rifle-rossi-ar15-neptune-8-sd-et-elet-6mm;brand_slug;(sem marca);rossi;atribuicao de marca;sim
+LEG-3914;rifle-airsoft-ar15-neptune-keymod-10;category_slug;airsoft;rifles-de-airsoft;reatribuicao de categoria;sim
+LEG-3914;rifle-airsoft-ar15-neptune-keymod-10;brand_slug;(sem marca);rossi;atribuicao de marca;sim
+LEG-3860;classic-army-magazine-aeg-m4-110-rounds;category_slug;tiro-esportivo;magazines;reatribuicao de categoria;sim
+LEG-3860;classic-army-magazine-aeg-m4-110-rounds;brand_slug;(sem marca);classic-army;atribuicao de marca;sim
+LEG-3854;carregador-de-baterias-li-po-qgk-l1p1;category_slug;tiro-esportivo;baterias-e-carregadores;reatribuicao de categoria;sim
+LEG-3854;carregador-de-baterias-li-po-qgk-l1p1;brand_slug;(sem marca);qgk;atribuicao de marca;sim
+LEG-3842;airsoft-bateria-leao-para-airsoft-7-4v-lipo-1100mah;category_slug;tiro-esportivo;baterias-e-carregadores;reatribuicao de categoria;sim
+LEG-3842;airsoft-bateria-leao-para-airsoft-7-4v-lipo-1100mah;brand_slug;(sem marca);leao;atribuicao de marca;sim
+LEG-3840;bateria-para-airsoft-11-1v-1200mah-20c-li-po-target;category_slug;tiro-esportivo;baterias-e-carregadores;reatribuicao de categoria;sim
+LEG-3840;bateria-para-airsoft-11-1v-1200mah-20c-li-po-target;brand_slug;(sem marca);target-airsoft;atribuicao de marca;sim
+LEG-3837;bbs-qgk-0-23-com-4350-bbs;category_slug;tiro-esportivo;esferas-de-aco-e-chumbinho;reatribuicao de categoria;sim
+LEG-3837;bbs-qgk-0-23-com-4350-bbs;brand_slug;(sem marca);qgk;atribuicao de marca;sim
+LEG-3109;rifle-de-airsoft-ares-octarms-m4-km12-black-bateria;category_slug;airsoft;rifles-de-airsoft;reatribuicao de categoria;sim
+LEG-3109;rifle-de-airsoft-ares-octarms-m4-km12-black-bateria;brand_slug;(sem marca);ares-amoeba;atribuicao de marca;sim
+LEG-3103;rifle-de-airsoft-ares-octarms-m4-km10-black-semi-nova;category_slug;airsoft;rifles-de-airsoft;reatribuicao de categoria;sim
+LEG-3103;rifle-de-airsoft-ares-octarms-m4-km10-black-semi-nova;brand_slug;(sem marca);ares-amoeba;atribuicao de marca;sim
+LEG-3097;fuzil-de-precisao-kings-kalashnikov-dragunov-svd-airsoft-aeg-semi-nova;category_slug;airsoft;snipers-de-airsoft;reatribuicao de categoria;sim
+LEG-3047;rifle-de-airsoft-m4-qgk-zulu-s1;category_slug;airsoft;rifles-de-airsoft;reatribuicao de categoria;sim
+LEG-3047;rifle-de-airsoft-m4-qgk-zulu-s1;brand_slug;(sem marca);qgk;atribuicao de marca;sim
+LEG-3006;armorer-works-gbb-hi-capa-aw-hx1103;category_slug;airsoft;pistolas-a-gas-gbb;reatribuicao de categoria;sim
+LEG-2993;armorer-works-gbb-hi-capa-aw-hx2501;category_slug;airsoft;pistolas-a-gas-gbb;reatribuicao de categoria;sim
+LEG-2795;coldre-belica-eagle-em-polimero;category_slug;loadout;coldres;reatribuicao de categoria;sim
+LEG-2786;coldre-belica-evolution-i-passador;category_slug;loadout;coldres;reatribuicao de categoria;sim
+LEG-2777;coldre-belica-axilar-em-polimero;category_slug;loadout;coldres;reatribuicao de categoria;sim
+LEG-2610;coldre-pro-sr1-cintura-destro;category_slug;loadout;coldres;reatribuicao de categoria;sim
+LEG-2604;coldre-belica-evolution-2;category_slug;loadout;coldres;reatribuicao de categoria;sim
+LEG-2596;glock-r17-army-armament;category_slug;airsoft;pistolas-a-gas-gbb;reatribuicao de categoria;sim
+LEG-2590;magazines-vsr-10-30bbs-sniper-airsoft;category_slug;tiro-esportivo;magazines;reatribuicao de categoria;sim
+LEG-2590;magazines-vsr-10-30bbs-sniper-airsoft;brand_slug;(sem marca);double-bell;atribuicao de marca;sim
+LEG-2547;magazine-de-m4-mid-cap-140-bbs-caa-tan;category_slug;tiro-esportivo;magazines;reatribuicao de categoria;sim
+LEG-2547;magazine-de-m4-mid-cap-140-bbs-caa-tan;brand_slug;(sem marca);caa;atribuicao de marca;sim
+LEG-2545;bbs-qgk-0-25-c-4000-unidades;category_slug;tiro-esportivo;esferas-de-aco-e-chumbinho;reatribuicao de categoria;sim
+LEG-2545;bbs-qgk-0-25-c-4000-unidades;brand_slug;(sem marca);qgk;atribuicao de marca;sim
+LEG-2395;calca-invictus-war;category_slug;life-style;calcas-taticas;reatribuicao de categoria;sim
+LEG-1541;bota-invictus-havoc-8-2-0;category_slug;loadout;coturnos;reatribuicao de categoria;sim
+LEG-1538;bota-invictus-tractor-hiking;category_slug;loadout;coturnos;reatribuicao de categoria;sim
+LEG-1526;bota-havoc-8;category_slug;loadout;coturnos;reatribuicao de categoria;sim
+LEG-1525;kit-oring-magazine-gbb-kpp;category_slug;upgrades;upgrade-pistola;reatribuicao de categoria;sim
+LEG-1525;kit-oring-magazine-gbb-kpp;brand_slug;(sem marca);kpp-airsoft;atribuicao de marca;sim
+LEG-1515;camiseta-invictus-concept-artilharia;category_slug;life-style;camisetas;reatribuicao de categoria;sim
+LEG-1518;calco-guia-de-mola-ajuste-de-fps-aeg-kpp;category_slug;upgrades;gearbox;reatribuicao de categoria;sim
+LEG-1518;calco-guia-de-mola-ajuste-de-fps-aeg-kpp;brand_slug;(sem marca);kpp-airsoft;atribuicao de marca;sim
+LEG-1511;calco-guia-de-mola-ajuste-fps-vsr-10-aps-2-kpp;category_slug;upgrades;upgrade-sniper;reatribuicao de categoria;sim
+LEG-1512;camiseta-invictus-concept-airbone;category_slug;life-style;camisetas;reatribuicao de categoria;sim
+LEG-1497;camiseta-de-combate;category_slug;life-style;camisetas;reatribuicao de categoria;sim
+LEG-1497;camiseta-de-combate;brand_slug;(sem marca);invictus;atribuicao de marca;sim
+LEG-1507;kit-shim-set-03mm-kpp;category_slug;upgrades;gearbox;reatribuicao de categoria;sim
+LEG-1507;kit-shim-set-03mm-kpp;brand_slug;(sem marca);kpp-airsoft;atribuicao de marca;sim
+LEG-1498;braco-concavo-vsr-10-kpp;category_slug;upgrades;upgrade-sniper;reatribuicao de categoria;sim
+LEG-1498;braco-concavo-vsr-10-kpp;brand_slug;(sem marca);kpp-airsoft;atribuicao de marca;sim
+LEG-1488;calca-cover;category_slug;life-style;calcas-taticas;reatribuicao de categoria;sim
+LEG-1489;kit-cabeca-gaxeta-piston-braker-vsr-10-kpp;category_slug;upgrades;upgrade-sniper;reatribuicao de categoria;sim
+LEG-1489;kit-cabeca-gaxeta-piston-braker-vsr-10-kpp;brand_slug;(sem marca);kpp-airsoft;atribuicao de marca;sim
+LEG-1479;pistao-90-aps2-com-gaxeta-kpp;category_slug;upgrades;upgrade-sniper;reatribuicao de categoria;sim
+LEG-1479;pistao-90-aps2-com-gaxeta-kpp;brand_slug;(sem marca);kpp-airsoft;atribuicao de marca;sim
+LEG-1456;retem-aep-cyma-cm030;category_slug;upgrades;upgrade-pistola;reatribuicao de categoria;sim
+LEG-1459;calca-combat-invictus;category_slug;life-style;calcas-taticas;reatribuicao de categoria;sim
+LEG-1450;gaxeta-p-pistao-aeg-kpp;category_slug;upgrades;gearbox;reatribuicao de categoria;sim
+LEG-1448;guia-de-mola-rolamentada-v3-kpp;category_slug;upgrades;gearbox;reatribuicao de categoria;sim
+LEG-1443;1443;category_slug;upgrades;gearbox;reatribuicao de categoria;sim
+LEG-1443;1443;brand_slug;(sem marca);kpp-airsoft;atribuicao de marca;sim
+LEG-1441;cabeca-de-cilindro-v2-v3-kpp;category_slug;upgrades;gearbox;reatribuicao de categoria;sim
+LEG-1437;nozzle-dupla-vedacao-214mm-kpp;category_slug;upgrades;gearbox;reatribuicao de categoria;sim
+LEG-1434;estabilizador-de-cano-amoeba-013;category_slug;upgrades;canos-de-precisao;reatribuicao de categoria;sim
+LEG-1431;patch-r-hop-kpp;category_slug;upgrades;canos-de-precisao;reatribuicao de categoria;sim
+LEG-1431;patch-r-hop-kpp;brand_slug;(sem marca);kpp-airsoft;atribuicao de marca;sim
+LEG-1422;chequer-de-bateria;category_slug;tiro-esportivo;baterias-e-carregadores;reatribuicao de categoria;sim
+LEG-1417;mola-anti-reverso-v2-kpp;category_slug;upgrades;gearbox;reatribuicao de categoria;sim
+LEG-1415;speed-loader-150-rouds-fidragon;category_slug;tiro-esportivo;baterias-e-carregadores;reatribuicao de categoria;sim
+LEG-1415;speed-loader-150-rouds-fidragon;brand_slug;(sem marca);fidragon;atribuicao de marca;sim
+LEG-1416;kit-sorbo-pad-aeg-kpp;category_slug;upgrades;gearbox;reatribuicao de categoria;sim
+LEG-1413;speed-loader-90-rouds-ntk;category_slug;tiro-esportivo;baterias-e-carregadores;reatribuicao de categoria;sim
+LEG-1413;speed-loader-90-rouds-ntk;brand_slug;(sem marca);ntk;atribuicao de marca;sim
+LEG-1408;1408;category_slug;upgrades;manutencao;reatribuicao de categoria;sim
+LEG-1406;gel-de-silicone-30g-kpp;category_slug;upgrades;manutencao;reatribuicao de categoria;sim
+LEG-1402;graxa-alta-temperatura-de-engrenagens-10g-kpp;category_slug;upgrades;manutencao;reatribuicao de categoria;sim
+LEG-1399;graxa-de-silicone-30g-kpp;category_slug;upgrades;manutencao;reatribuicao de categoria;sim
+LEG-1396;graxa-de-silicone-10g-kpp;category_slug;upgrades;manutencao;reatribuicao de categoria;sim
+LEG-1396;graxa-de-silicone-10g-kpp;brand_slug;(sem marca);kpp-airsoft;atribuicao de marca;sim
+LEG-1394;jogo-de-parafuso-gearbox-v2-kpp;category_slug;upgrades;gearbox;reatribuicao de categoria;sim
+LEG-1394;jogo-de-parafuso-gearbox-v2-kpp;brand_slug;(sem marca);kpp-airsoft;atribuicao de marca;sim
+LEG-1390;escova-motor-aeg;category_slug;upgrades;gearbox;reatribuicao de categoria;sim
+LEG-1390;escova-motor-aeg;brand_slug;(sem marca);kpp-airsoft;atribuicao de marca;sim
+LEG-1388;kit-mola-gearbox-kpp;category_slug;upgrades;gearbox;reatribuicao de categoria;sim
+LEG-1388;kit-mola-gearbox-kpp;brand_slug;(sem marca);kpp-airsoft;atribuicao de marca;sim
+LEG-1383;1383;category_slug;upgrades;gearbox;reatribuicao de categoria;sim
+LEG-1381;bucking-aeg-liso-p-r-hop;category_slug;upgrades;canos-de-precisao;reatribuicao de categoria;sim
+LEG-1377;bucking-70-kpp;category_slug;upgrades;canos-de-precisao;reatribuicao de categoria;sim
+LEG-1375;bucking-aeg-concavo-70-kpp;category_slug;upgrades;canos-de-precisao;reatribuicao de categoria;sim
+LEG-1373;bucking-aeg-concavo-60o-kpp;category_slug;upgrades;canos-de-precisao;reatribuicao de categoria;sim
+LEG-1373;bucking-aeg-concavo-60o-kpp;brand_slug;(sem marca);kpp-airsoft;atribuicao de marca;sim
+LEG-1372;zarelho-p-ares-linha-km;category_slug;upgrades;hand-guards;reatribuicao de categoria;sim
+LEG-1372;zarelho-p-ares-linha-km;brand_slug;(sem marca);ares-amoeba;atribuicao de marca;sim
+LEG-1370;zarelho-ambidestro-rapido-sea-parts;category_slug;upgrades;hand-guards;reatribuicao de categoria;sim
+LEG-1367;zarelho-sling;category_slug;upgrades;hand-guards;reatribuicao de categoria;sim
+LEG-1366;zarelho-de-trilho;category_slug;upgrades;hand-guards;reatribuicao de categoria;sim
+LEG-1359;zarelho-ambidestro-sea-parts;category_slug;upgrades;hand-guards;reatribuicao de categoria;sim
+LEG-1345;conjunto-de-gatilho-ares;category_slug;upgrades;gearbox;reatribuicao de categoria;sim
+LEG-1341;conjunto-contato-de-gatilho-v2;category_slug;upgrades;gearbox;reatribuicao de categoria;sim
+LEG-1335;alavanca-seletora-m4-armadillo;category_slug;upgrades;gearbox;reatribuicao de categoria;sim
+LEG-1335;alavanca-seletora-m4-armadillo;brand_slug;(sem marca);armadillo;atribuicao de marca;sim
+LEG-1334;pistao-shs-14-dentes-metal;category_slug;upgrades;gearbox;reatribuicao de categoria;sim
+LEG-1334;pistao-shs-14-dentes-metal;brand_slug;(sem marca);shs;atribuicao de marca;sim
+LEG-1328;select-plat-v2-p-m4-m16;category_slug;upgrades;gearbox;reatribuicao de categoria;sim
+LEG-1328;select-plat-v2-p-m4-m16;brand_slug;(sem marca);shs;atribuicao de marca;sim
+LEG-1319;hop-up-modelo-pro-win-plastico;category_slug;upgrades;canos-de-precisao;reatribuicao de categoria;sim
+LEG-1319;hop-up-modelo-pro-win-plastico;brand_slug;(sem marca);pro-win;atribuicao de marca;sim
+LEG-1298;canos-de-precisao-precision-shot;category_slug;upgrades;canos-de-precisao;reatribuicao de categoria;sim
+LEG-1298;canos-de-precisao-precision-shot;brand_slug;(sem marca);precision-shot;atribuicao de marca;sim
+LEG-1280;canos-de-precisao-kpp;category_slug;upgrades;canos-de-precisao;reatribuicao de categoria;sim
+LEG-1280;canos-de-precisao-kpp;brand_slug;(sem marca);kpp-airsoft;atribuicao de marca;sim
+LEG-1272;cano-de-precisao-610-airsoft-americana-precision-shot;category_slug;upgrades;canos-de-precisao;reatribuicao de categoria;sim
+LEG-1272;cano-de-precisao-610-airsoft-americana-precision-shot;brand_slug;(sem marca);airsoft-americana;atribuicao de marca;sim
+LEG-1270;cilindro-c02-12g-leao-modelismo;category_slug;tiro-esportivo;municoes-e-gas;reatribuicao de categoria;sim
+LEG-1270;cilindro-c02-12g-leao-modelismo;brand_slug;(sem marca);rossi;atribuicao de marca;sim
+LEG-1202;calca-invictus-sabre;category_slug;life-style;calcas-taticas;reatribuicao de categoria;sim
+LEG-1242;green-gas-qgk;category_slug;tiro-esportivo;municoes-e-gas;reatribuicao de categoria;sim
+LEG-1242;green-gas-qgk;brand_slug;(sem marca);qgk;atribuicao de marca;sim
+LEG-1237;green-gas-ntk;category_slug;tiro-esportivo;municoes-e-gas;reatribuicao de categoria;sim
+LEG-1237;green-gas-ntk;brand_slug;nautika;ntk;reatribuicao de marca;sim
+LEG-1232;refil-de-hidratacao-advanced-invictus;category_slug;loadout;camelback-e-cantis;reatribuicao de categoria;sim
+LEG-1223;refil-de-hidratacao-viper-invictus;category_slug;loadout;camelback-e-cantis;reatribuicao de categoria;sim
+LEG-1204;mochila-assalt-invictus;category_slug;loadout;mochilas;reatribuicao de categoria;sim
+LEG-1180;bandoleira-attach-invictus;category_slug;loadout;bandoleiras;reatribuicao de categoria;sim
+LEG-1170;bandoleira-ms3-belica;category_slug;loadout;bandoleiras;reatribuicao de categoria;sim
+LEG-1158;bandoleira-1-ponta;category_slug;loadout;bandoleiras;reatribuicao de categoria;sim
+LEG-1145;front-grip-45o-moe;category_slug;loadout;hand-guards;reatribuicao de categoria;sim
+LEG-1135;front-grip-45o;category_slug;loadout;hand-guards;reatribuicao de categoria;sim
+LEG-1114;front-grip-90o;category_slug;loadout;hand-guards;reatribuicao de categoria;sim
+LEG-1072;gandola-armor-invictus;category_slug;life-style;combat-shirts-e-gandolas;reatribuicao de categoria;sim
+LEG-1071;oculos-tryway-3-lentes-uv400;category_slug;loadout;oculos-e-lentes;reatribuicao de categoria;sim
+LEG-1071;oculos-tryway-3-lentes-uv400;brand_slug;(sem marca);tryway;atribuicao de marca;sim
+LEG-1051;capa-de-capacete;category_slug;loadout;capacetes;reatribuicao de categoria;sim
+LEG-1013;combat-shirt-raptor-invictus;category_slug;life-style;combat-shirts-e-gandolas;reatribuicao de categoria;sim
+LEG-1000;headset-bowman-elite-ii-ptt;category_slug;loadout;comunicacao;reatribuicao de categoria;sim
+LEG-1000;headset-bowman-elite-ii-ptt;brand_slug;(sem marca);bowman;atribuicao de marca;sim
+LEG-962;camisa-de-combate-hawk;category_slug;life-style;combat-shirts-e-gandolas;reatribuicao de categoria;sim
+LEG-973;fone-ptt-p992;category_slug;loadout;comunicacao;reatribuicao de categoria;sim
+LEG-973;fone-ptt-p992;brand_slug;(sem marca);baofeng;atribuicao de marca;sim
+LEG-969;fone-ptt-pt09;category_slug;loadout;comunicacao;reatribuicao de categoria;sim
+LEG-969;fone-ptt-pt09;brand_slug;(sem marca);baofeng;atribuicao de marca;sim
+LEG-960;fone-ptt-2pin;category_slug;loadout;comunicacao;reatribuicao de categoria;sim
+LEG-960;fone-ptt-2pin;brand_slug;(sem marca);baofeng;atribuicao de marca;sim
+LEG-952;ptt-bar-fone;category_slug;loadout;comunicacao;reatribuicao de categoria;sim
+LEG-952;ptt-bar-fone;brand_slug;(sem marca);baofeng;atribuicao de marca;sim
+LEG-846;camisa-de-combate-operator-invictus;category_slug;life-style;combat-shirts-e-gandolas;reatribuicao de categoria;sim
+LEG-915;boonie-hat-tropic-invictus;category_slug;loadout;chapeus-e-gorros;reatribuicao de categoria;sim
+LEG-891;shemagh-camuflado;category_slug;loadout;shemags-e-lencos;reatribuicao de categoria;sim
+LEG-877;shemagh-poliester;category_slug;loadout;shemags-e-lencos;reatribuicao de categoria;sim
+LEG-849;boonie-hat;category_slug;loadout;chapeus-e-gorros;reatribuicao de categoria;sim
+LEG-809;cap-camuflado;category_slug;loadout;chapeus-e-gorros;reatribuicao de categoria;sim
+LEG-807;bone-operator-belica;category_slug;loadout;chapeus-e-gorros;reatribuicao de categoria;sim
+LEG-776;mascara-meia-face-c-protetor-de-orelha;category_slug;loadout;mascaras;reatribuicao de categoria;sim
+LEG-738;bone-trigger;category_slug;loadout;chapeus-e-gorros;reatribuicao de categoria;sim
+LEG-742;mascara-meia-face;category_slug;loadout;mascaras;reatribuicao de categoria;sim
+LEG-725;oculos-x800;category_slug;loadout;oculos-e-lentes;reatribuicao de categoria;sim
+LEG-713;joelheira-ares-invictus;category_slug;loadout;joelheira-e-cotoveleira;reatribuicao de categoria;sim
+LEG-713;joelheira-ares-invictus;brand_slug;invictus;ares-amoeba;reatribuicao de marca;sim
+LEG-703;mascara-telada-feasso;category_slug;loadout;mascaras;reatribuicao de categoria;sim
+LEG-703;mascara-telada-feasso;brand_slug;(sem marca);feasso;atribuicao de marca;sim
+LEG-684;joelheira-protec-invictus;category_slug;loadout;joelheira-e-cotoveleira;reatribuicao de categoria;sim
+LEG-680;oculos-uvex-vapor-ii;category_slug;loadout;oculos-e-lentes;reatribuicao de categoria;sim
+LEG-680;oculos-uvex-vapor-ii;brand_slug;(sem marca);uvex;atribuicao de marca;sim
+LEG-670;oculos-uvex-genesis;category_slug;loadout;oculos-e-lentes;reatribuicao de categoria;sim
+LEG-670;oculos-uvex-genesis;brand_slug;(sem marca);uvex;atribuicao de marca;sim
+LEG-658;joelheira-feasso;category_slug;loadout;joelheira-e-cotoveleira;reatribuicao de categoria;sim
+LEG-658;joelheira-feasso;brand_slug;(sem marca);feasso;atribuicao de marca;sim
+LEG-627;bbs-bls;category_slug;tiro-esportivo;esferas-de-aco-e-chumbinho;reatribuicao de categoria;sim
+LEG-627;bbs-bls;brand_slug;(sem marca);feasso;atribuicao de marca;sim
+LEG-598;bbs-bio-attack-sniper-2000un;category_slug;tiro-esportivo;esferas-de-aco-e-chumbinho;reatribuicao de categoria;sim
+LEG-598;bbs-bio-attack-sniper-2000un;brand_slug;(sem marca);bio-attack;atribuicao de marca;sim
+LEG-579;bbs-target;category_slug;tiro-esportivo;esferas-de-aco-e-chumbinho;reatribuicao de categoria;sim
+LEG-579;bbs-target;brand_slug;(sem marca);target-airsoft;atribuicao de marca;sim
+LEG-556;acog-4x32-ret-luminoso-armadillo;category_slug;loadout;lunetas;reatribuicao de categoria;sim
+LEG-556;acog-4x32-ret-luminoso-armadillo;brand_slug;(sem marca);armadillo;atribuicao de marca;sim
+LEG-534;bipe-ares-bip-003;category_slug;loadout;coturnos;reatribuicao de categoria;sim
+LEG-534;bipe-ares-bip-003;brand_slug;(sem marca);ares-amoeba;atribuicao de marca;sim
+LEG-511;sniper-spring-ak-m24;category_slug;airsoft;snipers-de-airsoft;reatribuicao de categoria;sim
+LEG-511;sniper-spring-ak-m24;brand_slug;(sem marca);a-k;atribuicao de marca;sim
+LEG-486;bipe-armadillo-trilho-picatinny-8;category_slug;loadout;coturnos;reatribuicao de categoria;sim
+LEG-486;bipe-armadillo-trilho-picatinny-8;brand_slug;(sem marca);armadillo;atribuicao de marca;sim
+LEG-482;bipe-armadillo-tactical-tan;category_slug;loadout;coturnos;reatribuicao de categoria;sim
+LEG-482;bipe-armadillo-tactical-tan;brand_slug;(sem marca);armadillo;atribuicao de marca;sim
+LEG-454;bipe-armadillo-qd;category_slug;loadout;coturnos;reatribuicao de categoria;sim
+LEG-454;bipe-armadillo-qd;brand_slug;(sem marca);armadillo;atribuicao de marca;sim
+LEG-448;bipe-armadillo-tactical;category_slug;loadout;coturnos;reatribuicao de categoria;sim
+LEG-448;bipe-armadillo-tactical;brand_slug;(sem marca);armadillo;atribuicao de marca;sim
+LEG-314;pistola-airsoft-cm030;category_slug;airsoft;pistolas-eletricas-aep;reatribuicao de categoria;sim
+LEG-299;zarelho-duplo-kpp;category_slug;upgrades;hand-guards;reatribuicao de categoria;sim
+LEG-299;zarelho-duplo-kpp;brand_slug;(sem marca);kpp-airsoft;atribuicao de marca;sim
+LEG-291;pistola-airsoft-g17-double-bell;category_slug;airsoft;pistolas-a-gas-gbb;reatribuicao de categoria;sim
+LEG-275;pistola-airsoft-g17-aw-custom-vx0111;category_slug;airsoft;pistolas-a-gas-gbb;reatribuicao de categoria;sim
+LEG-275;pistola-airsoft-g17-aw-custom-vx0111;brand_slug;(sem marca);armorer-works;atribuicao de marca;sim
+LEG-273;radio-baofeng-uv5r;category_slug;loadout;comunicacao;reatribuicao de categoria;sim
+LEG-273;radio-baofeng-uv5r;brand_slug;(sem marca);baofeng;atribuicao de marca;sim
+LEG-267;pistola-airsoft-1911-hicapa-aw-custom-hx2202;category_slug;airsoft;pistolas-a-gas-gbb;reatribuicao de categoria;sim
+LEG-266;armadillo-mira-magnifer-mod-tt-3xfts-black;category_slug;loadout;lunetas;reatribuicao de categoria;sim
+LEG-266;armadillo-mira-magnifer-mod-tt-3xfts-black;brand_slug;(sem marca);armadillo;atribuicao de marca;sim
+LEG-258;pistola-airsoft-1911-hicapa-aw-custom-38-supercomp-hx2402;category_slug;airsoft;pistolas-a-gas-gbb;reatribuicao de categoria;sim
+LEG-257;red-dot-armadillo-mira-holografica-cxhd22d;category_slug;loadout;red-green-dot;reatribuicao de categoria;sim
+LEG-257;red-dot-armadillo-mira-holografica-cxhd22d;brand_slug;(sem marca);armadillo;atribuicao de marca;sim
+LEG-242;242;category_slug;airsoft;pistolas-a-gas-gbb;reatribuicao de categoria;sim
+LEG-239;armadillo-mira-holografica-airsoft-mod-tt2-69-de;category_slug;loadout;red-green-dot;reatribuicao de categoria;sim
+LEG-239;armadillo-mira-holografica-airsoft-mod-tt2-69-de;brand_slug;(sem marca);armadillo;atribuicao de marca;sim
+LEG-233;pistola-airsoft-1911-hicapa-aw-custom-hx2302;category_slug;airsoft;pistolas-a-gas-gbb;reatribuicao de categoria;sim
+LEG-229;red-dot-1x22-scas-rd122-vector-optics;category_slug;loadout;red-green-dot;reatribuicao de categoria;sim
+LEG-224;pistola-airsoft-1911-hicapa-aw-custom-hx1102;category_slug;airsoft;pistolas-a-gas-gbb;reatribuicao de categoria;sim
+LEG-220;pistola-airsoft-1911-aw-custom-ne2101;category_slug;airsoft;pistolas-a-gas-gbb;reatribuicao de categoria;sim
+LEG-206;rifle-de-airsoft-gg-tgr-016-mr5-bbb-ncm;category_slug;airsoft;rifles-de-airsoft;reatribuicao de categoria;sim
+LEG-206;rifle-de-airsoft-gg-tgr-016-mr5-bbb-ncm;brand_slug;(sem marca);g-g-armament;atribuicao de marca;sim
+LEG-199;rifle-de-airsoft-gg-raider-l;category_slug;airsoft;rifles-de-airsoft;reatribuicao de categoria;sim
+LEG-199;rifle-de-airsoft-gg-raider-l;brand_slug;(sem marca);g-g-armament;atribuicao de marca;sim
+LEG-197;pistola-airsoft-1911-aw-custom-ne2002-molon-labe;category_slug;airsoft;pistolas-a-gas-gbb;reatribuicao de categoria;sim
+LEG-185;rifle-de-airsoft-sniper-king-arms-blaser;category_slug;airsoft;snipers-de-airsoft;reatribuicao de categoria;sim
+LEG-160;pistola-1911-aw-custom-hx2001;category_slug;airsoft;pistolas-a-gas-gbb;reatribuicao de categoria;sim

@@ -6,6 +6,7 @@ import { createHash } from "node:crypto";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type { Db } from "../db/index.js";
 import { schema } from "../db/index.js";
+import { cleanText } from "../db/text.js";
 
 export const CSV_MAX_BYTES = 2 * 1024 * 1024; // 2 MiB
 export const CSV_ALLOWED_EXT = new Set([".csv", ".txt"]);
@@ -27,6 +28,20 @@ export type CsvRowError = {
   value?: string;
 };
 
+export type CsvVariation = {
+  /** SKU próprio da variação (único no arquivo). */
+  sku: string;
+  name: string;
+  /** Atributos do legado, ex.: { "pa_cor": "marpat" }. */
+  attributes: Record<string, string>;
+  /** Preço de tabela, em centavos. */
+  priceCents: number;
+  /** Preço cobrado quando difere do de tabela. */
+  promoPriceCents: number | null;
+  stock: number;
+  imageUrl: string | null;
+};
+
 export type CsvPreviewRow = {
   line: number;
   action: "create" | "update" | "error" | "skip";
@@ -37,9 +52,32 @@ export type CsvPreviewRow = {
   brandSlug?: string;
   condicao: string;
   priceCents: number;
+  promoPriceCents: number | null;
   stock: number;
+  stockMin: number;
+  published: boolean;
+  featured: boolean;
+  ageRestricted: boolean;
+  shortDescription: string;
+  description: string;
+  technicalDescription: string;
+  tags: string;
+  estadoConservacao: string;
+  itensInclusos: string;
+  garantiaDias: number | null;
+  images: string[];
+  variations: CsvVariation[];
+  /** Colunas presentes no arquivo — campo ausente = valor anterior preservado no update. */
+  present: string[];
   errors: CsvRowError[];
   warnings: string[];
+  /**
+   * Valores atuais quando o SKU já existe — a prévia mostra antes → depois
+   * para o operador conferir o que a importação muda. Ausente em create,
+   * em erro e quando o vínculo é só por slug (produto com matriz de
+   * variações, cuja variante principal não tem o SKU pai).
+   */
+  before?: { priceCents: number; stock: number } | null;
 };
 
 export type CsvPreview = {
@@ -147,6 +185,12 @@ const KNOWN_HEADERS = new Set([
   "descricao_tecnica",
   "technical_description",
   "tags",
+  "imagens",
+  "imagem",
+  "variacoes",
+  "variations",
+  "exige_18plus",
+  "exige18plus",
 ]);
 
 function normHeader(h: string): string {
@@ -227,6 +271,76 @@ function parseBool(raw: string, def = false): boolean {
   return def;
 }
 
+const MAX_IMAGES_PER_PRODUCT = 20;
+
+/** Coluna `imagens`: URLs separadas por ` | `. Só http/https, dedupe, teto de 20. */
+function parseImages(raw: string): string[] {
+  if (!raw) return [];
+  const out: string[] = [];
+  for (const part of raw.split("|")) {
+    const u = part.trim();
+    if (!u) continue;
+    if (!/^https?:\/\/[^\s]+$/i.test(u)) continue;
+    if (out.includes(u)) continue;
+    out.push(u);
+    if (out.length >= MAX_IMAGES_PER_PRODUCT) break;
+  }
+  return out;
+}
+
+type ParsedVariations = { ok: true; items: CsvVariation[] } | { ok: false; message: string };
+
+/**
+ * Coluna `variacoes`: JSON com a matriz de variações do produto.
+ * Preços em reais (o importador converte para centavos, como no resto do CSV).
+ */
+function parseVariations(raw: string): ParsedVariations {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return { ok: false, message: "JSON de variações inválido." };
+  }
+  if (!Array.isArray(parsed)) return { ok: false, message: "JSON de variações deve ser uma lista." };
+  const items: CsvVariation[] = [];
+  for (const entry of parsed) {
+    if (!entry || typeof entry !== "object") return { ok: false, message: "Item de variação inválido (esperado objeto)." };
+    const e = entry as Record<string, unknown>;
+    const variationName = cleanText(String(e.nome ?? e.name ?? "").trim());
+    const priceRaw = e.preco != null ? String(e.preco) : e.price_cents != null ? String((Number(e.price_cents) / 100).toFixed(2)) : "";
+    const priceCents = parseMoneyCents(priceRaw);
+    if (priceCents == null) return { ok: false, message: "Variação com preço inválido ou ausente." };
+    if (priceCents < 0) return { ok: false, message: "Variação com preço negativo." };
+    const promoRaw = e.preco_promocional != null && e.preco_promocional !== "" ? String(e.preco_promocional) : e.promo_price_cents != null ? String((Number(e.promo_price_cents) / 100).toFixed(2)) : "";
+    const promoPriceCents = promoRaw ? parseMoneyCents(promoRaw) : null;
+    if (promoRaw && promoPriceCents == null) return { ok: false, message: "Variação com preço promocional inválido." };
+    if (promoPriceCents != null && promoPriceCents < 0) return { ok: false, message: "Variação com preço promocional negativo." };
+    const stockRaw = e.estoque != null ? String(e.estoque) : e.stock != null ? String(e.stock) : "0";
+    const stock = parseIntSafe(stockRaw);
+    if (stock == null || stock < 0) return { ok: false, message: "Variação com estoque inválido." };
+    const attrsRaw = e.atributos ?? e.attributes;
+    const attributes: Record<string, string> = {};
+    if (attrsRaw && typeof attrsRaw === "object" && !Array.isArray(attrsRaw)) {
+      for (const [k, v] of Object.entries(attrsRaw as Record<string, unknown>)) {
+        if (v == null) continue;
+        attributes[String(k)] = String(v);
+      }
+    }
+    const imageRaw = e.imagem ?? e.image_url;
+    const imageUrl = typeof imageRaw === "string" && /^https?:\/\/[^\s]+$/i.test(imageRaw.trim()) ? imageRaw.trim() : null;
+    items.push({
+      sku: String(e.sku ?? "").trim(),
+      name: variationName,
+      attributes,
+      priceCents,
+      promoPriceCents,
+      stock,
+      imageUrl,
+    });
+  }
+  return { ok: true, items };
+}
+
 export async function validateAndPreview(
   db: Db,
   input: { file: string; filename?: string; mime?: string; sizeBytes?: number },
@@ -299,6 +413,7 @@ export async function validateAndPreview(
   const brandBySlug = new Map(brs.map((b) => [b.slug, b.id]));
 
   const seenSkus = new Map<string, number>();
+  const seenVariationSkus = new Map<string, number>();
   const rows: CsvPreviewRow[] = [];
   const skuList: string[] = [];
 
@@ -320,6 +435,19 @@ export async function validateAndPreview(
     const stockRaw = get(mapped, "estoque", "stock") || "0";
     const stockMinRaw = get(mapped, "estoque_minimo", "stock_min") || "0";
 
+    // colunas textuais do produto (gravadas no banco e exibidas na vitrine)
+    let shortDescription = get(mapped, "descricao", "description");
+    let description = get(mapped, "descricao_tecnica", "technical_description");
+    let tags = get(mapped, "tags");
+    let estadoConservacao = get(mapped, "estado_conservacao", "conservacao");
+    let itensInclusos = get(mapped, "itens_inclusos", "acessorios");
+    const imagesRaw = get(mapped, "imagens", "imagem");
+    const variationsRaw = get(mapped, "variacoes", "variations");
+    const garantiaRaw = get(mapped, "garantia_dias", "garantia");
+    const publishedRaw = get(mapped, "publicado", "published");
+    const featuredRaw = get(mapped, "destaque", "featured");
+    const ageRaw = get(mapped, "exige_18plus", "exige18plus");
+
     // neutralize formula injection in text fields
     for (const [k, v] of [
       ["sku", sku],
@@ -327,13 +455,33 @@ export async function validateAndPreview(
       ["nome", name],
       ["category_slug", categorySlug],
       ["brand_slug", brandSlug],
+      ["descricao", shortDescription],
+      ["descricao_tecnica", description],
+      ["tags", tags],
+      ["estado_conservacao", estadoConservacao],
+      ["itens_inclusos", itensInclusos],
     ] as const) {
       const n = neutralizeCsvFormula(v);
       if (n.changed) rowWarns.push(`Campo ${k}: prefixo de fórmula neutralizado.`);
       if (k === "sku") sku = n.value;
       if (k === "slug") slug = n.value;
       if (k === "nome") name = n.value;
+      if (k === "descricao") shortDescription = n.value;
+      if (k === "descricao_tecnica") description = n.value;
+      if (k === "tags") tags = n.value;
+      if (k === "estado_conservacao") estadoConservacao = n.value;
+      if (k === "itens_inclusos") itensInclusos = n.value;
     }
+
+    // Texto vindo do espelho/planilha chega escapado ("G&#038;G", "BB&#8217;S").
+    // Limpa na entrada para a vitrine, a busca e o admin lerem a mesma coisa —
+    // e para o banco não guardar HTML cru.
+    name = cleanText(name);
+    shortDescription = cleanText(shortDescription);
+    description = cleanText(description);
+    tags = cleanText(tags);
+    estadoConservacao = cleanText(estadoConservacao);
+    itensInclusos = cleanText(itensInclusos);
 
     if (!sku) rowErrs.push({ line, field: "sku", code: "missing_sku", message: "SKU ausente." });
     if (sku && sku.length > 64) rowErrs.push({ line, field: "sku", code: "invalid_sku", message: "SKU excede 64 caracteres." });
@@ -358,8 +506,6 @@ export async function validateAndPreview(
     const stock = parseIntSafe(stockRaw);
     if (stock == null || !Number.isInteger(stock)) rowErrs.push({ line, field: "estoque", code: "invalid_stock", message: "Estoque inválido.", value: stockRaw });
     else if (stock < 0) rowErrs.push({ line, field: "estoque", code: "negative_stock", message: "Estoque não pode ser negativo.", value: stockRaw });
-    const stockMin = parseIntSafe(stockMinRaw);
-    if (stockMin != null && stockMin < 0) rowErrs.push({ line, field: "estoque_minimo", code: "negative_stock_min", message: "Estoque mínimo não pode ser negativo.", value: stockMinRaw });
 
     if (!CONDICOES.has(condicao)) rowErrs.push({ line, field: "condicao", code: "invalid_condition", message: "Condição inválida (novo|usado|seminovo).", value: condicao });
 
@@ -367,6 +513,58 @@ export async function validateAndPreview(
     else if (!catBySlug.has(categorySlug)) rowErrs.push({ line, field: "category_slug", code: "category_not_found", message: `Categoria não encontrada: ${categorySlug}`, value: categorySlug });
 
     if (brandSlug && !brandBySlug.has(brandSlug)) rowErrs.push({ line, field: "brand_slug", code: "brand_not_found", message: `Marca não encontrada: ${brandSlug}`, value: brandSlug });
+
+    // --- campos derivados das colunas novas -------------------------------
+    const published = parseBool(publishedRaw, false);
+    const featured = parseBool(featuredRaw, false);
+    const ageRestricted = parseBool(ageRaw, false);
+
+    const stockMin = parseIntSafe(stockMinRaw);
+    if (stockMin != null && stockMin < 0) rowErrs.push({ line, field: "estoque_minimo", code: "negative_stock_min", message: "Estoque mínimo não pode ser negativo.", value: stockMinRaw });
+
+    let garantiaDias: number | null = null;
+    if (garantiaRaw) {
+      const g = parseIntSafe(garantiaRaw);
+      if (g == null || g < 0) rowErrs.push({ line, field: "garantia_dias", code: "invalid_garantia", message: "Garantia inválida (dias inteiros ≥ 0).", value: garantiaRaw });
+      else garantiaDias = g;
+    }
+
+    const images = parseImages(imagesRaw);
+    if (imagesRaw && images.length === 0) {
+      rowErrs.push({ line, field: "imagens", code: "invalid_images", message: "Nenhuma URL de imagem válida na coluna.", value: imagesRaw.slice(0, 120) });
+    }
+
+    const variations: CsvVariation[] = [];
+    if (variationsRaw) {
+      const parsed = parseVariations(variationsRaw);
+      if (!parsed.ok) {
+        rowErrs.push({ line, field: "variacoes", code: "invalid_variations", message: parsed.message, value: variationsRaw.slice(0, 120) });
+      } else {
+        parsed.items.forEach((v, idx) => {
+          if (!v.sku) {
+            rowErrs.push({ line, field: "variacoes", code: "invalid_variation_sku", message: `Variação ${idx + 1} sem SKU.` });
+            return;
+          }
+          if (v.sku.length > 64) {
+            rowErrs.push({ line, field: "variacoes", code: "invalid_variation_sku", message: `SKU da variação ${idx + 1} excede 64 caracteres.`, value: v.sku });
+            return;
+          }
+          const prevVar = seenVariationSkus.get(v.sku);
+          if (prevVar != null) {
+            rowErrs.push({ line, field: "variacoes", code: "duplicate_variation_sku", message: `SKU de variação duplicado no arquivo (linha ${prevVar}).`, value: v.sku });
+            return;
+          }
+          if (seenSkus.has(v.sku)) {
+            rowErrs.push({ line, field: "variacoes", code: "duplicate_variation_sku", message: `SKU de variação colide com o SKU de um produto (linha ${seenSkus.get(v.sku)}).`, value: v.sku });
+            return;
+          }
+          seenVariationSkus.set(v.sku, line);
+          variations.push(v);
+        });
+      }
+    }
+
+    const present = header.filter((h) => h && mapped[h] !== undefined);
 
     const ok = rowErrs.length === 0;
     rows.push({
@@ -379,25 +577,61 @@ export async function validateAndPreview(
       brandSlug: brandSlug || undefined,
       condicao,
       priceCents: priceCents ?? 0,
+      promoPriceCents: promoCents,
       stock: stock ?? 0,
+      stockMin: stockMin ?? 0,
+      published,
+      featured,
+      ageRestricted,
+      shortDescription,
+      description,
+      technicalDescription: "",
+      tags,
+      estadoConservacao,
+      itensInclusos,
+      garantiaDias,
+      images,
+      variations,
+      present,
       errors: rowErrs,
       warnings: rowWarns,
     });
     if (sku) skuList.push(sku);
   }
 
-  // resolve create/update by existing SKU (no silent overwrite - we mark action clearly)
+  // resolve create/update by existing SKU **ou** slug existente (sem silent overwrite:
+  // a ação é sempre mostrada). Produto com matriz de variações não tem variante com o
+  // SKU pai — o slug é o que resolve o vínculo na segunda passagem.
   const uniqueSkus = [...new Set(skuList.filter(Boolean))];
-  const existing = uniqueSkus.length
-    ? await db
-        .select({ sku: schema.productVariants.sku, variantId: schema.productVariants.id, productId: schema.productVariants.productId })
-        .from(schema.productVariants)
-        .where(inArray(schema.productVariants.sku, uniqueSkus))
-    : [];
+  const uniqueSlugs = [...new Set(rows.map((r) => r.slug).filter(Boolean))];
+  const [existing, existingProducts] = await Promise.all([
+    uniqueSkus.length
+      ? db
+          .select({
+            sku: schema.productVariants.sku,
+            variantId: schema.productVariants.id,
+            productId: schema.productVariants.productId,
+            priceCents: schema.productVariants.priceCents,
+            physical: schema.inventory.physical,
+          })
+          .from(schema.productVariants)
+          .leftJoin(schema.inventory, eq(schema.inventory.variantId, schema.productVariants.id))
+          .where(inArray(schema.productVariants.sku, uniqueSkus))
+      : Promise.resolve([]),
+    uniqueSlugs.length
+      ? db
+          .select({ id: schema.products.id, slug: schema.products.slug })
+          .from(schema.products)
+          .where(inArray(schema.products.slug, uniqueSlugs))
+      : Promise.resolve([]),
+  ]);
   const existingBySku = new Map(existing.map((e) => [e.sku, e]));
+  const existingSlugs = new Set(existingProducts.map((p) => p.slug));
   for (const r of rows) {
     if (r.action === "error") continue;
-    r.action = existingBySku.has(r.sku) ? "update" : "create";
+    r.action = existingBySku.has(r.sku) || existingSlugs.has(r.slug) ? "update" : "create";
+    const ex = existingBySku.get(r.sku);
+    r.before = ex ? { priceCents: ex.priceCents ?? 0, stock: ex.physical ?? 0 } : null;
   }
 
   const valid = rows.filter((r) => r.action !== "error").length;
@@ -465,59 +699,143 @@ export async function confirmAndApply(
         : [];
       const existingBySku = new Map(existing.map((e) => [e.sku, e]));
 
+      // Matriz de variações: insere as que ainda não existem. Idempotente — nunca apaga
+      // variação já cadastrada (regra "sem sobrescrita silenciosa").
+      const insertVariations = async (row: CsvPreviewRow, productId: string) => {
+        for (const v of row.variations) {
+          const jaExiste = await tx
+            .select({ id: schema.productVariants.id })
+            .from(schema.productVariants)
+            .where(eq(schema.productVariants.sku, v.sku))
+            .limit(1);
+          if (jaExiste.length) continue;
+          const [variant] = await tx.insert(schema.productVariants).values({
+            productId, sku: v.sku, name: v.name || row.name, priceCents: v.priceCents,
+            promoPriceCents: v.promoPriceCents, weightGrams: 0, active: true,
+          } as any).returning();
+          await tx.insert(schema.inventory).values({ variantId: variant!.id, physical: v.stock, reserved: 0, minQuantity: row.stockMin } as any);
+        }
+      };
+
       for (const r of validRows) {
         const categoryId = catBySlug.get(r.categorySlug);
         if (!categoryId) { applyErrors.push({ line: r.line, field: "category_slug", code: "category_not_found", message: `Categoria não encontrada: ${r.categorySlug}` }); throw new Error("rollback"); }
         const brandId = r.brandSlug ? brandBySlug.get(r.brandSlug) ?? null : null;
         if (r.brandSlug && !brandId) { applyErrors.push({ line: r.line, field: "brand_slug", code: "brand_not_found", message: `Marca não encontrada: ${r.brandSlug}` }); throw new Error("rollback"); }
 
+        // Campos do produto: só escreve o que veio no arquivo (coluna ausente = preserva).
+        const productValues: Record<string, unknown> = {
+          name: r.name,
+          slug: r.slug,
+          categoryId,
+          brandId,
+          condicao: r.condicao,
+          updatedAt: new Date(),
+        };
+        if (r.present.includes("descricao") || r.present.includes("description")) productValues.shortDescription = r.shortDescription;
+        if (r.present.includes("descricao_tecnica") || r.present.includes("technical_description")) productValues.description = r.description;
+        if (r.present.includes("tags")) productValues.tags = r.tags;
+        if (r.present.includes("estado_conservacao") || r.present.includes("conservacao")) productValues.estado_conservacao = r.estadoConservacao;
+        if (r.present.includes("itens_inclusos") || r.present.includes("acessorios")) productValues.itens_inclusos = r.itensInclusos;
+        if ((r.present.includes("garantia_dias") || r.present.includes("garantia")) && r.garantiaDias != null) productValues.garantia_dias = r.garantiaDias;
+        if (r.present.includes("publicado") || r.present.includes("published")) {
+          productValues.published = r.published;
+          productValues.publishedAt = r.published ? new Date() : null;
+        }
+        if (r.present.includes("destaque") || r.present.includes("featured")) productValues.featured = r.featured;
+        if (r.present.includes("exige_18plus") || r.present.includes("exige18plus")) productValues.ageRestricted = r.ageRestricted;
+
+        const hasImagesColumn = r.present.includes("imagens") || r.present.includes("imagem");
+        const hasStockColumn = r.present.includes("estoque") || r.present.includes("stock");
+        const hasStockMinColumn = r.present.includes("estoque_minimo") || r.present.includes("stock_min");
+        const hasPromoColumn = r.present.includes("preco_promocional") || r.present.includes("promo_cents") || r.present.includes("promo");
+
         const ex = existingBySku.get(r.sku);
         if (ex) {
           // Atualização por SKU: atualiza variante (preço/nome) — explícita, sem sobrescrita silenciosa de produto não relacionado.
+          // `promo_price_cents` só é tocado quando a coluna veio no arquivo — senão o desconto existente é preservado.
+          const variantValues: Record<string, unknown> = { name: r.name, priceCents: r.priceCents };
+          if (hasPromoColumn) variantValues.promoPriceCents = r.promoPriceCents;
           await tx.update(schema.productVariants)
-            .set({ name: r.name, priceCents: r.priceCents })
+            .set(variantValues as any)
             .where(eq(schema.productVariants.id, ex.variantId));
           // atualiza produto associado (campos seguros/solicitados)
-          await tx.update(schema.products)
-            .set({ name: r.name, slug: r.slug, categoryId, brandId, condicao: r.condicao, updatedAt: new Date() })
-            .where(eq(schema.products.id, ex.productId));
-          // estoque
-          const inv = await tx.select().from(schema.inventory).where(eq(schema.inventory.variantId, ex.variantId)).limit(1);
-          if (inv[0]) {
-            const before = inv[0].physical;
-            await tx.update(schema.inventory).set({ physical: r.stock, updatedAt: new Date() }).where(eq(schema.inventory.variantId, ex.variantId));
-            if (before !== r.stock) {
-              await tx.insert(schema.inventoryMovements).values({
-                variantId: ex.variantId,
-                type: "ajuste",
-                quantity: Math.abs(r.stock - before),
-                physicalBefore: before,
-                physicalAfter: r.stock,
-                reservedBefore: inv[0].reserved,
-                reservedAfter: inv[0].reserved,
-                reason: "Importação CSV (atualização por SKU)",
-                userId: input.actorUserId ?? undefined,
-              } as any);
+          await tx.update(schema.products).set(productValues as any).where(eq(schema.products.id, ex.productId));
+          // imagens: substitui a lista do produto (coluna presente = comando explícito)
+          if (hasImagesColumn) {
+            await tx.delete(schema.productImages).where(eq(schema.productImages.productId, ex.productId));
+            if (r.images.length) {
+              await tx.insert(schema.productImages).values(r.images.map((url, i) => ({
+                productId: ex.productId, url, alt: r.name.slice(0, 200), kind: "image", position: i,
+              })));
             }
-          } else {
-            await tx.insert(schema.inventory).values({ variantId: ex.variantId, physical: r.stock, reserved: 0, minQuantity: 0 } as any);
+          }
+          // estoque: só é tocado quando a coluna veio no arquivo — saldo existente é preservado
+          if (hasStockColumn || hasStockMinColumn) {
+            const inv = await tx.select().from(schema.inventory).where(eq(schema.inventory.variantId, ex.variantId)).limit(1);
+            const physical = hasStockColumn ? r.stock : inv[0]?.physical ?? 0;
+            const minQuantity = hasStockMinColumn ? r.stockMin : inv[0]?.minQuantity ?? 0;
+            if (inv[0]) {
+              const before = inv[0].physical;
+              await tx.update(schema.inventory).set({ physical, minQuantity, updatedAt: new Date() }).where(eq(schema.inventory.variantId, ex.variantId));
+              if (before !== physical) {
+                await tx.insert(schema.inventoryMovements).values({
+                  variantId: ex.variantId,
+                  type: "ajuste",
+                  quantity: Math.abs(physical - before),
+                  physicalBefore: before,
+                  physicalAfter: physical,
+                  reservedBefore: inv[0].reserved,
+                  reservedAfter: inv[0].reserved,
+                  reason: "Importação CSV (atualização por SKU)",
+                  userId: input.actorUserId ?? undefined,
+                } as any);
+              }
+            } else {
+              await tx.insert(schema.inventory).values({ variantId: ex.variantId, physical, reserved: 0, minQuantity } as any);
+            }
+          }
+          // matriz de variações: insere as que ainda não existem (idempotente; nunca apaga)
+          if (r.variations.length) {
+            await insertVariations(r, ex.productId);
           }
           updated++;
         } else {
           let product = (await tx.select().from(schema.products).where(eq(schema.products.slug, r.slug)).limit(1))[0];
+          const produtoExistia = Boolean(product);
           if (!product) {
-            [product] = await tx.insert(schema.products).values({
-              name: r.name, slug: r.slug, shortDescription: "", description: "", categoryId, brandId, ageRestricted: false, featured: false, published: false, condicao: r.condicao,
-            } as any).returning();
+            const insertValues: Record<string, unknown> = { ...productValues };
+            // defaults do schema quando a coluna não veio no arquivo
+            if (!("shortDescription" in insertValues)) insertValues.shortDescription = "";
+            if (!("description" in insertValues)) insertValues.description = "";
+            if (!("published" in insertValues)) insertValues.published = false;
+            if (!("featured" in insertValues)) insertValues.featured = false;
+            if (!("ageRestricted" in insertValues)) insertValues.ageRestricted = false;
+            if (!("tags" in insertValues)) insertValues.tags = "";
+            if (!("garantia_dias" in insertValues)) insertValues.garantia_dias = 30;
+            [product] = await tx.insert(schema.products).values(insertValues as any).returning();
           } else {
             // slug já existe: vínculo explícito por slug — atualizar metadados básicos (não silencioso, é a regra de resolução)
-            await tx.update(schema.products).set({ name: r.name, categoryId, brandId, condicao: r.condicao, updatedAt: new Date() }).where(eq(schema.products.id, product.id));
+            await tx.update(schema.products).set(productValues as any).where(eq(schema.products.id, product.id));
           }
-          const [variant] = await tx.insert(schema.productVariants).values({
-            productId: product!.id, sku: r.sku, name: r.name, priceCents: r.priceCents, promoPriceCents: null, weightGrams: 0, active: true,
-          } as any).returning();
-          await tx.insert(schema.inventory).values({ variantId: variant!.id, physical: r.stock, reserved: 0, minQuantity: 0 } as any);
-          created++;
+          if (hasImagesColumn && r.images.length) {
+            await tx.delete(schema.productImages).where(eq(schema.productImages.productId, product!.id));
+            await tx.insert(schema.productImages).values(r.images.map((url, i) => ({
+              productId: product!.id, url, alt: r.name.slice(0, 200), kind: "image", position: i,
+            })));
+          }
+          if (r.variations.length) {
+            // matriz completa: uma variante por item, cada uma com estoque próprio
+            await insertVariations(r, product!.id);
+          } else {
+            const [variant] = await tx.insert(schema.productVariants).values({
+              productId: product!.id, sku: r.sku, name: r.name, priceCents: r.priceCents, promoPriceCents: r.promoPriceCents, weightGrams: 0, active: true,
+            } as any).returning();
+            await tx.insert(schema.inventory).values({ variantId: variant!.id, physical: r.stock, reserved: 0, minQuantity: r.stockMin } as any);
+          }
+          // Produto com slug já existente = atualização, não criação (contador honesto).
+          if (produtoExistia) updated++;
+          else created++;
         }
       }
     });

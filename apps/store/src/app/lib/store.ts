@@ -121,6 +121,8 @@ export type StoreBanner = {
   imageDesktop: string | null;
   imageMobile: string | null;
   imageUploadId: string | null;
+  imageMobileUploadId?: string | null;
+  imageAlt?: string | null;
   link: string | null;
   kind: string;
   active: boolean;
@@ -164,6 +166,8 @@ export type StoreHome = {
   news: StoreProduct[];
   sale: StoreProduct[];
   bestsellers: StoreProduct[];
+  preowned?: StoreProduct[];
+  soldOut?: StoreProduct[];
   settings: CommercialSettings;
   totals: { products: number };
 };
@@ -339,6 +343,8 @@ export type Company = {
   nome_fantasia: string;
   razao_social: string;
   cnpj: string;
+  telefone: string;
+  email: string;
 };
 
 export async function loadCompany(): Promise<Company | null> {

@@ -17,10 +17,10 @@ import { audit } from "../../lib/audit.js";
 import type { Db } from "../../db/index.js";
 
 export async function initAdapters(db: Db): Promise<void> {
-  // AUD-01: o adapter sandbox existe APENAS fora de produção. Em produção
-  // nem chega ao registry — a seleção (resolveActiveAdapter) também o
-  // barra. Defesa em dois níveis.
-  if (!isProductionApi()) {
+  // Gateway sandbox existe APENAS na suíte de testes (in-memory, sem rede).
+  // Na operação real (dev, loja, admin, produção) ele nunca é registrado:
+  // pagamento de verdade usa um provedor real configurado pelo lojista.
+  if (process.env.NODE_ENV === "test") {
     registerAdapter(new SandboxAdapter());
   }
 

@@ -82,6 +82,11 @@ export default async function CatalogPage({
   const q = params?.q ?? "";
   const minPrice = params?.minPrice ?? "";
   const maxPrice = params?.maxPrice ?? "";
+  // Padrão comercial: vitrine começa com o que dá para comprar. Esgotados
+  // continuam acessíveis pelo filtro "Todos" e pela seção própria da home.
+  // Padrão: mostrar tudo (inclui esgotados com "Avise-me"). Filtrar só
+  // pelos em estoque é escolha do cliente no filtro — catálogo vazio de
+  // cara parece loja quebrada.
   const disponivel = params?.disponivel ?? "";
   const condicao = params?.condicao ?? "";
 
@@ -157,7 +162,9 @@ export default async function CatalogPage({
     return `/catalogo?${next.toString()}`;
   };
 
-  const hasFilter = Boolean(categoria || brand || q || minPrice || maxPrice || disponivel || condicao);
+  const hasFilter = Boolean(
+    categoria || brand || q || minPrice || maxPrice || (disponivel && disponivel !== "1") || condicao,
+  );
 
   return (
     <main className="page-shell">
@@ -310,11 +317,19 @@ export default async function CatalogPage({
               <li>
                 <Link
                   prefetch={false}
-
-                  href={buildHref({ disponivel: disponivel === "1" ? "" : "1", page: "1" })}
+                  href={buildHref({ disponivel: "1", page: "1" })}
                   className={`filters__item ${disponivel === "1" ? "is-active" : ""}`}
                 >
                   Só em estoque
+                </Link>
+              </li>
+              <li>
+                <Link
+                  prefetch={false}
+                  href={buildHref({ disponivel: "0", page: "1" })}
+                  className={`filters__item ${disponivel === "0" ? "is-active" : ""}`}
+                >
+                  Todos (inclui esgotados)
                 </Link>
               </li>
             </ul>

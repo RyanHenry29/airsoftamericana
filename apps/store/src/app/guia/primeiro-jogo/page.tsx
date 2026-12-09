@@ -99,7 +99,8 @@ export default async function GuiaPrimeiroJogoPage() {
     totals: { products: 0 },
   });
   const s = home.settings ?? EMPTY_SETTINGS;
-  const wa = s.whatsapp ? `https://wa.me/${s.whatsapp.replace(/\D/g, "")}` : "/atendimento";
+  const waNumber = (s.social?.whatsapp || s.whatsapp || "").replace(/\D/g, "");
+  const wa = waNumber ? `https://wa.me/${waNumber}` : "/atendimento";
 
   return (
     <main className="page-shell">
@@ -120,7 +121,7 @@ export default async function GuiaPrimeiroJogoPage() {
             <span className="sec-kicker">Checklist</span>
             <h2 id="checklist-title" className="sec-title">O essencial para o primeiro jogo</h2>
           </div>
-          <a href={wa} className="sec-link" target={wa.startsWith("http") ? "_blank" : undefined} rel="noreferrer">
+          <a href={wa} className="sec-link" target={wa.startsWith("http") ? "_blank" : undefined} rel="noopener noreferrer">
             Falar com especialista
           </a>
         </div>
@@ -171,7 +172,7 @@ export default async function GuiaPrimeiroJogoPage() {
           </ul>
           <div style={{ marginTop: "1.5rem", display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
             <Link href="/catalogo" className="btn-primary">Ver catálogo</Link>
-            <a href={wa} className="btn-secondary" target={wa.startsWith("http") ? "_blank" : undefined} rel="noreferrer">
+            <a href={wa} className="btn-secondary" target={wa.startsWith("http") ? "_blank" : undefined} rel="noopener noreferrer">
               Tirar dúvidas no WhatsApp
             </a>
           </div>

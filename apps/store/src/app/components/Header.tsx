@@ -9,6 +9,7 @@ import { useRouter } from "next/navigation";
 import { Menu, Search, ShoppingCart, User, X } from "lucide-react";
 import { API_URL, fetchWithTimeout, type StoreCategoryNode, type StoreSuggestion } from "../lib/store";
 import { DeptStrip } from "./DeptStrip";
+import { ThemeToggle } from "./ThemeToggle";
 
 export function Header() {
   const router = useRouter();
@@ -32,7 +33,7 @@ export function Header() {
 
   // Topbar: some ao rolar para fora do hero; volta só quando o hero reaparece.
   useEffect(() => {
-    const hero = document.querySelector<HTMLElement>(".hero, .inst-hero, .auth-hero");
+    const hero = document.querySelector<HTMLElement>(".hero, .hero-carousel, .inst-hero, .auth-hero");
     if (!hero) {
       const onTop = () => setTopbarVisible(window.scrollY < 60);
       onTop();
@@ -274,7 +275,8 @@ export function Header() {
           )}
         </div>
 
-        <nav className="header-actions" aria-label="Conta e carrinho">
+        <nav className="header-actions" aria-label="Conta, tema e carrinho">
+          <ThemeToggle />
           {customer ? (
             <Link href="/conta" className="header-action header-action--account">
               <User size={20} aria-hidden="true" />
@@ -286,7 +288,11 @@ export function Header() {
               <span className="header-action__label">Entrar</span>
             </Link>
           )}
-          <Link href="/cart" className="header-action" aria-label="Carrinho">
+          <Link
+            href="/cart"
+            className="header-action"
+            aria-label={count > 0 ? `Carrinho, ${count} ${count === 1 ? "item" : "itens"}` : "Carrinho"}
+          >
             <span className="header-action__cart">
               <ShoppingCart size={20} aria-hidden="true" />
               {count > 0 && <span className="cart-badge">{count}</span>}
@@ -354,6 +360,7 @@ export function Header() {
             <Link href="/cart" onClick={() => setMenuOpen(false)}>
               Carrinho
             </Link>
+            <ThemeToggle withLabel />
           </div>
         </nav>
       )}

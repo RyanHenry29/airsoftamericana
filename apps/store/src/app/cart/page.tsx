@@ -14,15 +14,15 @@ export const metadata: Metadata = {
 
 export default function CartPage() {
   return (
-    <main className="min-h-screen bg-[#000] text-white">
+    <main className="min-h-screen bg-background text-foreground">
       <Header />
 
       <div className="mx-auto max-w-4xl px-5 pb-24">
         <nav
           aria-label="Etapas da compra"
-          className="font-mono text-[0.75rem] uppercase tracking-[0.15em] text-[#8a8a8a] mb-12 flex items-center gap-2"
+          className="font-mono text-[0.75rem] uppercase tracking-[0.15em] text-muted-foreground mb-12 flex items-center gap-2"
         >
-          <h1 className="text-white font-bold" aria-current="page">
+          <h1 className="font-bold" aria-current="page">
             Carrinho
           </h1>
         </nav>

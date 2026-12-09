@@ -29,7 +29,7 @@ const envSchema = z.object({
   COOKIE_SAMESITE: z.enum(["strict", "lax", "none"]).default("strict"),
   STORE_NAME: z.string().default("Airsoft Americana"),
   STORE_WHATSAPP: z.string().default(""),
-  GATEWAY_ACTIVE: z.string().default("sandbox"),
+  GATEWAY_ACTIVE: z.string().default(""),
   LOG_LEVEL: z.string().default("info"),
   MERCADOPAGO_ACCESS_TOKEN: z.string().optional().default(""),
   /** Segredo do webhook do Mercado Pago (credencial separada do access token). */

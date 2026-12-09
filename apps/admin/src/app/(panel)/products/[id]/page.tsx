@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { adminJson, messageOf } from "../../../../lib/api";
 import { useGateRedirect } from "../../../../lib/useGate";
+import { ImagePicker } from "../../../components/ImagePicker";
 
 type Variant = { id: string; sku: string; name: string; priceCents: number; promoPriceCents: number | null; active: boolean; weightGrams: number; inventory?: { physical: number; reserved: number; minQuantity: number } | null };
 type Img = { id: string; url: string; alt: string; kind: string; position: number };
@@ -93,6 +94,11 @@ export default function EditProductPage() {
     if (!imgUrl.trim()) return; setSaving(true); setErr("");
     try { await adminJson(`/api/admin/products/${id}/images`, { method: "POST", body: JSON.stringify({ url: imgUrl.trim(), alt: p?.name || "" }) }); setImgUrl(""); await load(); setMsg("Imagem adicionada."); }
     catch (e) { setFailure(e); setErr(messageOf(e, "Falha ao adicionar imagem.")); } finally { setSaving(false); }
+  }
+  async function addUploadedImage(uploadId: string) {
+    setSaving(true); setErr("");
+    try { await adminJson(`/api/admin/products/${id}/images`, { method: "POST", body: JSON.stringify({ url: `/api/banners/image/${uploadId}`, alt: p?.name || "" }) }); await load(); setMsg("Foto enviada."); }
+    catch (e) { setFailure(e); setErr(messageOf(e, "Falha ao adicionar a foto enviada.")); } finally { setSaving(false); }
   }
   async function removeImage(imageId: string) {
     if (!confirm("Remover esta imagem?")) return; setSaving(true);
@@ -198,12 +204,19 @@ export default function EditProductPage() {
 
         <section className="border border-[#111] bg-[#0a0a0a] p-6 grid gap-4">
           <h2 className="font-display font-black text-lg text-white uppercase">Galeria</h2>
+          <ImagePicker
+            ratio={1}
+            uploadPath="/api/admin/products/images/upload"
+            hint="JPEG, PNG ou WebP · foto quadrada · WebP 82%"
+            label="Enviar foto do produto"
+            onUpload={(uploadId: string) => void addUploadedImage(uploadId)}
+          />
           <div className="flex flex-wrap gap-2 items-end">
-            <div className="field flex-1 min-w-[220px]"><label htmlFor="imgurl">URL da imagem</label><input id="imgurl" className="input" value={imgUrl} onChange={e=>setImgUrl(e.target.value)} placeholder="https://..." /></div>
-            <button type="button" className="btn-primary px-4 py-2" onClick={addImage} disabled={saving}>Adicionar</button>
+            <div className="field flex-1 min-w-[220px]"><label htmlFor="imgurl">Ou cole o endereço de uma foto já hospedada</label><input id="imgurl" className="input" value={imgUrl} onChange={e=>setImgUrl(e.target.value)} placeholder="https://..." /></div>
+            <button type="button" className="btn-primary px-4 py-2" onClick={addImage} disabled={saving}>Adicionar endereço</button>
           </div>
-          {images.length===0 ? <p className="text-[#666] font-mono text-xs">Nenhuma imagem.</p> : (
-            <ul className="grid gap-2">{images.map((im,i)=>(<li key={im.id} className="flex items-center justify-between gap-2 border border-[#111] p-2 font-mono text-xs"><span className="truncate">{i+1}. {im.url}</span><span className="flex gap-2 shrink-0"><button type="button" className="underline" onClick={()=>moveImage(im.id,-1)}>↑</button><button type="button" className="underline" onClick={()=>moveImage(im.id,1)}>↓</button><button type="button" className="text-[#dc2626] underline" onClick={()=>removeImage(im.id)}>Remover</button></span></li>))}</ul>
+          {images.length===0 ? <p className="text-[#666] font-mono text-xs">Nenhuma foto ainda. Envie a primeira acima — produto sem foto fica bloqueado para venda.</p> : (
+            <ul className="grid gap-2">{images.map((im,i)=>(<li key={im.id} className="flex items-center justify-between gap-2 border border-[#111] p-2 font-mono text-xs"><span className="flex items-center gap-2 min-w-0"><img src={im.url} alt={im.alt || p?.name || ""} width={40} height={40} className="object-cover border border-[#111] shrink-0" /><span className="truncate">{i+1}. {im.url}</span></span><span className="flex gap-2 shrink-0"><button type="button" className="underline" onClick={()=>moveImage(im.id,-1)}>↑</button><button type="button" className="underline" onClick={()=>moveImage(im.id,1)}>↓</button><button type="button" className="text-[#dc2626] underline" onClick={()=>removeImage(im.id)}>Remover</button></span></li>))}</ul>
           )}
         </section>
 

@@ -189,7 +189,7 @@ export default function CuponsPage() {
       <div className="admin-section-head">
         <div>
           <span className="admin-section-head__kicker">Comercial</span>
-          <h1 className="admin-section-head__title">Cupons</h1>
+          <h1 className="admin-section-head__title">Cupons de desconto</h1>
           <p className="admin-section-head__subtitle">Crie, edite e desative cupons. Tipos: percentual, valor fixo (centavos) ou frete grátis.</p>
         </div>
       </div>

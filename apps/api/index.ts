@@ -23,6 +23,7 @@ import {
   consumeRateLimit,
   loginRateLimitRule,
   registerRateLimitRule,
+  trackRateLimitRule,
 } from "./src/middleware/authRateLimit.js";
 import { schema } from "./src/db/index.js";
 import { buildHome, getCommercialSettings, searchSuggestions } from "./src/services/homepage.js";
@@ -38,7 +39,7 @@ import {
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { signJwt, verifyJwt } from "./src/middleware/auth.js";
 import { hashPassword, verifyPasswordDetailed } from "./src/lib/crypto.js";
-import { cartItemSchema, checkoutSchema, loginSchema, orderStatusLabel, registerSchema } from "@airsoft/shared";
+import { cartItemSchema, checkoutSchema, loginSchema, orderStatusLabel, registerSchema, shipmentEventLabel } from "@airsoft/shared";
 import { validateCoupon } from "./src/services/coupons.js";
 import { handleCheckout } from "./src/services/checkout.js";
 import { getOrderDetailForCustomer } from "./src/services/orders.js";
@@ -725,6 +726,7 @@ async function route(
 
   // ── Storefront: order tracking ────────────────────────────────────────────
   if (method === "GET" && path === "/api/store/orders/track") {
+    if (rateLimited(res, req, trackRateLimitRule)) return;
     const number = (query.number ?? "").trim().toUpperCase();
     const email = (query.email ?? "").trim().toLowerCase();
     if (!number || !email) return json(res, 400, { error: { code: "invalid_input", message: "Informe o número do pedido e o e-mail" } });
@@ -737,7 +739,7 @@ async function route(
     const shipments = await db.select().from(schema.shipments).where(eq(schema.shipments.orderId, order.id)).orderBy(asc(schema.shipments.createdAt));
     const events = shipments.length ? await db.select().from(schema.shippingEvents).where(eq(schema.shippingEvents.shipmentId, shipments[0]!.id)).orderBy(asc(schema.shippingEvents.createdAt)) : [];
     const history = await db.select({ toStatus: schema.orderStatusHistory.toStatus, reason: schema.orderStatusHistory.reason, createdAt: schema.orderStatusHistory.createdAt }).from(schema.orderStatusHistory).where(eq(schema.orderStatusHistory.orderId, order.id)).orderBy(asc(schema.orderStatusHistory.createdAt));
-    const timeline = [...history.map((h: any) => ({ status: h.toStatus, label: orderStatusLabel(h.toStatus), at: h.createdAt, kind: "order" as const, description: h.reason })), ...events.map((e: any) => ({ status: e.status, label: orderStatusLabel(e.status), at: e.createdAt, kind: "shipment" as const, description: e.description }))].sort((a: any, b: any) => new Date(a.at).getTime() - new Date(b.at).getTime());
+    const timeline = [...history.map((h: any) => ({ status: h.toStatus, label: orderStatusLabel(h.toStatus), at: h.createdAt, kind: "order" as const, description: h.reason })), ...events.map((e: any) => ({ status: e.status, label: shipmentEventLabel(e.status), at: e.createdAt, kind: "shipment" as const, description: e.description }))].sort((a: any, b: any) => new Date(a.at).getTime() - new Date(b.at).getTime());
     const shipmentRow = shipments[0];
     const shipment = shipmentRow ? { carrier: shipmentRow.carrier, trackingCode: shipmentRow.trackingCode, trackingUrl: trackingUrlFor(shipmentRow.carrier, shipmentRow.trackingCode), estimatedDays: shipmentRow.estimatedDays, shippedAt: shipmentRow.shippedAt, deliveredAt: shipmentRow.deliveredAt, estimatedDelivery: shipmentRow.deliveredAt ? shipmentRow.deliveredAt : shipmentRow.shippedAt && shipmentRow.estimatedDays != null ? new Date(new Date(shipmentRow.shippedAt).getTime() + shipmentRow.estimatedDays * 24 * 60 * 60 * 1000).toISOString() : null } : null;
     return json(res, 200, {
@@ -787,15 +789,21 @@ async function route(
         if (v) { subtotalCents += (v.promoPriceCents ?? v.priceCents) * item.quantity; weight += v.weightGrams * item.quantity; }
       }
     }
-    // Frete simplificado para serverless (Correios PAC/SEDEX estimado)
+    // Mesma engine do checkout (services/shipping.ts): cotação em produção
+    // (serverless) e cobrança nunca divergem da rota Fastify de dev.
+    // `days` é o campo canônico (loja e checkout); `estimatedDays` segue
+    // como alias para consumidores antigos.
     const freeFrom = (await getCommercialSettings(db)).free_shipping_from_cents;
-    const free = freeFrom > 0 && subtotalCents >= freeFrom;
-    const base = Math.max(1990, Math.ceil(weight / 100) * 350);
+    const options = calculateShipping({ zip, subtotalCents, totalWeightGrams: weight, freeShippingFromCents: freeFrom });
     return json(res, 200, {
-      options: [
-        { carrier: "Correios", service: "PAC", priceCents: free ? 0 : base, estimatedDays: 8, free },
-        { carrier: "Correios", service: "SEDEX", priceCents: free ? 0 : Math.ceil(base * 1.8), estimatedDays: 4, free },
-      ],
+      options: options.map((o) => ({
+        carrier: o.carrier,
+        service: o.service,
+        priceCents: o.priceCents,
+        days: o.days,
+        estimatedDays: o.days,
+        free: o.free,
+      })),
       freeShippingFromCents: freeFrom,
     });
   }
@@ -969,7 +977,29 @@ async function route(
       }
       if (itemAgeRestricted) ageRestricted = true;
       subtotalCents += unitPriceCents * item.quantity;
-      view.push({ variantId: variant.id, sku: variant.sku, slug: product?.slug ?? variant.sku, name: variant.name, quantity: item.quantity, unitPriceCents, totalCents: unitPriceCents * item.quantity, available, ageRestricted: itemAgeRestricted });
+      // Foto principal no carrinho (mesma regra da rota Fastify): sem isso a
+      // linha aparece com um quadrado vazio.
+      const imgRows = product
+        ? await db
+            .select({ url: schema.productImages.url, alt: schema.productImages.alt })
+            .from(schema.productImages)
+            .where(and(eq(schema.productImages.productId, product.id), eq(schema.productImages.kind, "image")))
+            .orderBy(asc(schema.productImages.position))
+            .limit(1)
+        : [];
+      view.push({
+        variantId: variant.id,
+        sku: variant.sku,
+        slug: product?.slug ?? variant.sku,
+        name: variant.name,
+        quantity: item.quantity,
+        unitPriceCents,
+        totalCents: unitPriceCents * item.quantity,
+        available,
+        ageRestricted: itemAgeRestricted,
+        imageUrl: imgRows[0]?.url ?? null,
+        imageAlt: imgRows[0]?.alt ?? product?.name ?? null,
+      });
     }
     return { items: view, subtotalCents, ageRestricted };
   }

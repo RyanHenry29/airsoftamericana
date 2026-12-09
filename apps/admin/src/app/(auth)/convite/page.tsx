@@ -62,12 +62,12 @@ export default function AcceptInvitePage() {
   }
 
   return (
-    <main className="min-h-screen bg-[#000] text-white flex items-center justify-center p-4">
+    <main className="min-h-screen bg-background text-foreground flex items-center justify-center p-4">
       <section className="w-full max-w-lg border border-[#111] bg-[#050505] p-8">
         <span className="font-mono text-xs uppercase tracking-widest text-[#8bcf16] block mb-4">
           Convite do painel
         </span>
-        <h1 className="font-display font-black text-4xl uppercase leading-none tracking-tighter text-white mb-6">
+        <h1 className="font-display font-black text-4xl uppercase leading-none tracking-tighter text-foreground mb-6">
           {done ? "Conta criada" : "Ative seu acesso"}
         </h1>
 

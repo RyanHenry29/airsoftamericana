@@ -1,11 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { adminJson, messageOf } from "../../../lib/api";
 import { useGateRedirect } from "../../../lib/useGate";
 
-type Variant = { id: string; sku: string; priceCents: number };
+type Variant = {
+  id: string;
+  sku: string;
+  priceCents: number;
+  promoPriceCents?: number | null;
+  stock?: { physical: number; reserved: number; available: number; minQuantity: number };
+};
 type Product = {
   id: string;
   name: string;
@@ -13,18 +20,45 @@ type Product = {
   published: boolean;
   featured: boolean;
   ageRestricted: boolean;
+  categoryId?: string | null;
+  imageCount?: number;
+  readiness?: { ready: boolean; missing: string[] };
   variants: Variant[];
 };
 
-function brl(cents: number) {
-  return (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-}
+/** Rótulos pt-BR das verificações de prontidão (@airsoft/shared, PRODUCT_READINESS_LABELS). */
+const READINESS_LABELS: Record<string, string> = {
+  hasSku: "SKU",
+  hasPrice: "preço",
+  hasImage: "foto",
+  hasDescription: "descrição",
+  hasShippingData: "peso",
+  hasCategory: "categoria",
+  ageRuleValid: "regra de idade",
+};
 
-export default function ProductsPage() {
+const PAGE_SIZE = 25;
+
+function ProductsInner() {
+  const searchParams = useSearchParams();
   const [items, setItems] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [failure, setFailure] = useState<unknown>(null);
   const [error, setError] = useState("");
+  const [q, setQ] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"all" | "published" | "draft">("all");
+  const [readyFilter, setReadyFilter] = useState<"all" | "ready" | "blocked" | "noimage" | "nodesc" | "noweight">(
+    searchParams.get("ready") === "blocked"
+      ? "blocked"
+      : searchParams.get("ready") === "noimage"
+        ? "noimage"
+        : searchParams.get("ready") === "nodesc"
+          ? "nodesc"
+          : searchParams.get("ready") === "noweight"
+            ? "noweight"
+            : "all",
+  );
+  const [page, setPage] = useState(1);
   useGateRedirect(failure);
 
   async function load() {
@@ -45,6 +79,35 @@ export default function ProductsPage() {
   useEffect(() => {
     load();
   }, []);
+
+  const filtered = useMemo(() => {
+    const term = q.trim().toLowerCase();
+    return items.filter((p) => {
+      if (statusFilter === "published" && !p.published) return false;
+      if (statusFilter === "draft" && p.published) return false;
+      const ready = p.readiness?.ready ?? false;
+      if (readyFilter === "ready" && !ready) return false;
+      if (readyFilter === "blocked" && ready) return false;
+      // Mesmo predicado do contador do dashboard: publicado E sem nenhuma imagem.
+      if (readyFilter === "noimage" && !(p.published && (p.imageCount ?? 0) === 0)) return false;
+      // "Sem descrição"/"sem peso" usam o readiness calculado no servidor para
+      // o número do cartão bater com a lista que ele abre.
+      if (readyFilter === "nodesc" && !(p.published && (p.readiness?.missing ?? []).includes("hasDescription"))) return false;
+      if (readyFilter === "noweight" && !(p.published && (p.readiness?.missing ?? []).includes("hasShippingData"))) return false;
+      if (!term) return true;
+      const hay = [p.name, p.slug, ...p.variants.map((v) => v.sku)].join(" ").toLowerCase();
+      return hay.includes(term);
+    });
+  }, [items, q, statusFilter, readyFilter]);
+
+  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const currentPage = Math.min(page, pageCount);
+  const pageItems = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+
+  function resetPage(fn: () => void) {
+    fn();
+    setPage(1);
+  }
 
   async function toggle(id: string, field: "published" | "featured", value: boolean) {
     setError("");
@@ -71,7 +134,7 @@ export default function ProductsPage() {
     );
   }
 
-  if (error) {
+  if (error && items.length === 0) {
     return (
       <main className="px-6 py-24 text-center">
         <div className="font-mono font-black text-6xl uppercase tracking-tighter text-[#dc2626] mb-6">
@@ -91,12 +154,17 @@ export default function ProductsPage() {
         <div>
           <span className="admin-section-head__kicker">Catálogo</span>
           <h1 className="admin-section-head__title">Produtos</h1>
-          <p className="admin-section-head__subtitle">CRUD real · {items.length} produto(s) no sistema</p>
+          <p className="admin-section-head__subtitle">CRUD real · {items.length} produto(s) no sistema{filtered.length !== items.length ? ` · ${filtered.length} na filtragem` : ""}</p>
         </div>
-        <Link href="/products/new" className="btn-primary px-8 py-3">
-          NOVO PRODUTO
-        </Link>
+        <div style={{ display: "flex", gap: "0.75rem" }}>
+          <Link href="/products/import" className="btn-outline px-6 py-3">Importar planilha</Link>
+          <Link href="/products/new" className="btn-primary px-8 py-3">NOVO PRODUTO</Link>
+        </div>
       </div>
+
+      {error ? (
+        <p className="admin-notice admin-notice--err" role="alert">{error}</p>
+      ) : null}
 
       {items.length === 0 ? (
         <div className="admin-empty">
@@ -105,69 +173,167 @@ export default function ProductsPage() {
           <p className="admin-empty__text">Cadastre o primeiro produto para a vitrine não ficar vazia. Use a importação CSV para carregar o catálogo real.</p>
           <div style={{ display: "flex", gap: "0.75rem", justifyContent: "center" }}>
             <Link href="/products/new" className="btn-primary px-8 py-3">CADASTRAR PRODUTO</Link>
-            <Link href="/products/import" className="btn-outline px-8 py-3">IMPORTAR CSV</Link>
+            <Link href="/products/import" className="btn-outline px-8 py-3">Importar planilha</Link>
           </div>
         </div>
       ) : (
-        <div className="admin-table-wrap">
-          <table className="admin-table">
-            <thead>
-              <tr>
-                <th>Nome</th>
-                <th>SKU</th>
-                <th>Preço</th>
-                <th>Status</th>
-                <th>18+</th>
-                <th>Ações</th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((p) => {
-                const price = p.variants[0] ? (p.variants[0].priceCents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }) : "—";
-                return (
-                  <tr key={p.id} className="group">
-                    <td>
-                      <div className="font-display font-black text-lg text-white">{p.name}</div>
-                      <span className="font-mono text-[0.75rem] uppercase tracking-widest text-[#666] block mt-1">{p.slug}</span>
-                    </td>
-                    <td className="font-mono text-sm font-bold text-white">{price}</td>
-                    <td>
-                      <span className={`font-mono text-[0.75rem] uppercase font-bold ${p.published ? "text-[#8bcf16]" : "text-[#666]"}`}>
-                        {p.published ? "Publicado" : "Rascunho"}{p.featured ? " · Destaque" : ""}
-                      </span>
-                    </td>
-                    <td>
-                      <span className={`admin-badge ${p.ageRestricted ? "admin-badge--warn" : "admin-badge--ok"}`}>
-                        {p.ageRestricted ? "Sim" : "Não"}
-                      </span>
-                    </td>
-                    <td className="flex flex-wrap gap-2">
-                      <Link href={`/products/${p.id}`} className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#111] text-[#666] hover:border-[#8bcf16] hover:text-[#8bcf16] transition-colors">Editar</Link>
-                      <button
-                        type="button"
-                        className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#111] text-[#666] hover:border-[#8bcf16] hover:text-[#8bcf16] transition-colors"
-                        onClick={() => { if (p.published && !confirm("Despublicar este produto?")) return; toggle(p.id, "published", p.published); }}
-                      >
-                        {p.published ? "Despublicar" : "Publicar"}
-                      </button>
-                      <button
-                        type="button"
-                        className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#111] text-[#666] hover:border-[#8bcf16] hover:text-[#8bcf16] transition-colors"
-                        onClick={() => toggle(p.id, "featured", p.featured)}
-                      >
-                        {p.featured ? "Sem destaque" : "Destacar"}
-                      </button>
-                    </td>
+        <>
+          <form className="mb-8 flex flex-wrap gap-4 items-end" onSubmit={(e) => e.preventDefault()}>
+            <div className="field" style={{ flex: "1 1 260px" }}>
+              <label htmlFor="prod-q">Buscar</label>
+              <input
+                id="prod-q"
+                className="input w-full"
+                placeholder="Nome, slug ou SKU…"
+                value={q}
+                onChange={(e) => resetPage(() => setQ(e.target.value))}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="prod-status">Status</label>
+              <select id="prod-status" className="select" value={statusFilter} onChange={(e) => resetPage(() => setStatusFilter(e.target.value as typeof statusFilter))}>
+                <option value="all">Todos</option>
+                <option value="published">Publicados</option>
+                <option value="draft">Rascunhos</option>
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor="prod-ready">Prontidão</label>
+              <select id="prod-ready" className="select" value={readyFilter} onChange={(e) => resetPage(() => setReadyFilter(e.target.value as typeof readyFilter))}>
+                <option value="all">Todas</option>
+                <option value="ready">Pronto para venda</option>
+                <option value="blocked">Bloqueado para venda</option>
+                <option value="noimage">Sem foto (publicados)</option>
+                <option value="nodesc">Sem descrição (publicados)</option>
+                <option value="noweight">Sem peso (publicados)</option>
+              </select>
+            </div>
+          </form>
+
+          {pageItems.length === 0 ? (
+            <div className="admin-empty">
+              <h2 className="admin-empty__title">Nada neste filtro</h2>
+              <p className="admin-empty__text">Ajuste a busca ou limpe os filtros para ver o catálogo completo.</p>
+              <button
+                type="button"
+                className="btn-primary px-8 py-3"
+                onClick={() => resetPage(() => { setQ(""); setStatusFilter("all"); setReadyFilter("all"); })}
+              >
+                LIMPAR FILTROS
+              </button>
+            </div>
+          ) : (
+            <div className="admin-table-wrap">
+              <table className="admin-table">
+                <thead>
+                  <tr>
+                    <th>Nome</th>
+                    <th>SKU</th>
+                    <th>Preço</th>
+                    <th>Estoque disp.</th>
+                    <th>Status</th>
+                    <th>Pronto p/ venda</th>
+                    <th>18+</th>
+                    <th>Ações</th>
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
-          <p className="mt-6 text-[#333] font-mono text-[0.75rem] uppercase tracking-widest">
-            Preços via primeiras variantes. Edição completa de SKU/estoque em /products/new.
-          </p>
-        </div>
+                </thead>
+                <tbody>
+                  {pageItems.map((p) => {
+                    const first = p.variants[0];
+                    const effective = first ? (first.promoPriceCents ?? first.priceCents) : null;
+                    const price = effective != null && effective > 0
+                      ? effective.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })
+                      : "—";
+                    const available = p.variants.reduce((a, v) => a + (v.stock?.available ?? 0), 0);
+                    const readiness = p.readiness;
+                    const missingLabels = (readiness?.missing ?? []).map((k) => READINESS_LABELS[k] ?? k);
+                    return (
+                      <tr key={p.id} className="group">
+                        <td>
+                          <div className="p-name font-display font-black text-white">{p.name}</div>
+                          <span className="p-slug font-mono uppercase tracking-widest text-[#666] block mt-1">{p.slug}</span>
+                        </td>
+                        <td className="font-mono text-sm font-bold text-white">{first?.sku ?? "—"}</td>
+                        <td className="font-mono text-sm text-white">{price}</td>
+                        <td className={`font-mono text-sm font-bold ${available === 0 ? "text-[#dc2626]" : "text-white"}`}>{available}</td>
+                        <td>
+                          <span className={`font-mono text-[0.75rem] uppercase font-bold ${p.published ? "text-[#8bcf16]" : "text-[#666]"}`}>
+                            {p.published ? "Publicado" : "Rascunho"}{p.featured ? " · Destaque" : ""}
+                          </span>
+                        </td>
+                        <td>
+                          {readiness?.ready ? (
+                            <span className="admin-badge admin-badge--ok admin-badge--sm">Pronto</span>
+                          ) : missingLabels.length ? (
+                            <span
+                              className="admin-badge admin-badge--warn admin-badge--sm"
+                              title={`Falta para vender: ${missingLabels.join(", ")}`}
+                            >
+                              Falta {missingLabels[0]}{missingLabels.length > 1 ? ` +${missingLabels.length - 1}` : ""}
+                            </span>
+                          ) : (
+                            <span className="admin-badge admin-badge--err admin-badge--sm">Bloqueado</span>
+                          )}
+                        </td>
+                        <td>
+                          <span className={`admin-badge ${p.ageRestricted ? "admin-badge--warn" : "admin-badge--ok"}`}>
+                            {p.ageRestricted ? "Sim" : "Não"}
+                          </span>
+                        </td>
+                        <td>
+                          <div className="flex flex-wrap gap-2 whitespace-nowrap">
+                          <Link href={`/products/${p.id}`} className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#111] text-[#666] hover:border-[#8bcf16] hover:text-[#8bcf16] transition-colors">Editar</Link>
+                          <button
+                            type="button"
+                            className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#111] text-[#666] hover:border-[#8bcf16] hover:text-[#8bcf16] transition-colors"
+                            onClick={() => { if (p.published && !confirm("Despublicar este produto?")) return; toggle(p.id, "published", p.published); }}
+                          >
+                            {p.published ? "Despublicar" : "Publicar"}
+                          </button>
+                          <button
+                            type="button"
+                            className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#111] text-[#666] hover:border-[#8bcf16] hover:text-[#8bcf16] transition-colors"
+                            onClick={() => toggle(p.id, "featured", p.featured)}
+                          >
+                            {p.featured ? "Sem destaque" : "Destacar"}
+                          </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {pageCount > 1 ? (
+            <div className="mt-6 flex items-center gap-4">
+              <button type="button" className="btn-secondary px-6 py-2" disabled={currentPage <= 1} onClick={() => setPage(currentPage - 1)}>
+                Anterior
+              </button>
+              <span className="font-mono text-xs text-[#666]">Página {currentPage} de {pageCount} · {filtered.length} produto(s)</span>
+              <button type="button" className="btn-secondary px-6 py-2" disabled={currentPage >= pageCount} onClick={() => setPage(currentPage + 1)}>
+                Próxima
+              </button>
+            </div>
+          ) : null}
+        </>
       )}
     </main>
+  );
+}
+
+export default function ProductsPage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="px-6 pb-24">
+          <p className="font-mono text-xs text-[#666]" role="status">Carregando produtos…</p>
+        </main>
+      }
+    >
+      <ProductsInner />
+    </Suspense>
   );
 }

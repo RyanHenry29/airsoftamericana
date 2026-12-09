@@ -178,14 +178,6 @@ export async function seed(db: Db) {
       console.log("✅ Default order volume limits seeded");
     }
 
-    const existingGateways = await db.select().from(gatewayConfigs);
-    if (existingGateways.length === 0) {
-      await db.insert(gatewayConfigs).values([
-        { provider: "sandbox", credentialsEncrypted: "", enabled: true, isDefault: true, methods: ["pix", "cartao", "boleto"], captureAfterReview: false, require3ds: false, pixDiscountPercent: 5, updatedByUserId: null },
-      ]);
-      console.log("✅ Default gateway configs seeded");
-    }
-
     const existingNotifications = await db.select().from(notifications);
     if (existingNotifications.length === 0) {
       await db.insert(notifications).values([

@@ -14,28 +14,28 @@ export const metadata: Metadata = {
 
 export default function CheckoutPage() {
   return (
-    <main className="min-h-screen bg-[#000] text-white">
+    <main className="min-h-screen bg-background text-foreground">
       <Header />
 
       <div className="mx-auto max-w-6xl px-5 pb-24">
         <nav
           aria-label="Etapas do checkout"
-          className="font-mono text-[0.75rem] uppercase tracking-[0.15em] text-[#8a8a8a] mb-12 flex items-center gap-2"
+          className="font-mono text-[0.75rem] uppercase tracking-[0.15em] text-muted-foreground mb-12 flex items-center gap-2"
         >
-          <span className="text-[#8bcf16] font-bold">1</span>
-          <span className="text-[#8a8a8a] font-bold">Carrinho</span>
-          <span className="text-[#8bcf16] font-bold mx-2">2</span>
-          <span className="text-white font-bold" aria-current="step">
+          <span className="text-primary font-bold">1</span>
+          <span className="font-bold">Carrinho</span>
+          <span className="text-primary font-bold mx-2">2</span>
+          <span className="text-foreground font-bold" aria-current="step">
             Checkout
           </span>
-          <span className="text-[#8a8a8a] font-bold mx-2">3</span>
-          <span className="text-[#8a8a8a] font-bold">Pagamento</span>
+          <span className="font-bold mx-2">3</span>
+          <span className="font-bold">Pagamento</span>
         </nav>
 
-        <span className="font-mono text-xs uppercase tracking-widest text-[#8bcf16] block mb-4">
+        <span className="font-mono text-xs uppercase tracking-widest text-primary block mb-4">
           Confira seus dados
         </span>
-        <h1 className="font-display font-black text-[clamp(3rem,8vw,5rem)] uppercase leading-none tracking-tighter text-white mb-16">
+        <h1 className="font-display font-black text-[clamp(3rem,8vw,5rem)] uppercase leading-none tracking-tighter mb-16">
           Checkout
         </h1>
 

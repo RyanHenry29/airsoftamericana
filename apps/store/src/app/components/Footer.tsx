@@ -4,7 +4,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { AtSign, Mail, MessageCircle } from "lucide-react";
+import { AtSign, Mail, MessageCircle, Phone } from "lucide-react";
+import { formatBrazilianPhone } from "@airsoft/shared";
 import type { CommercialSettings } from "../lib/store";
 import type { Company } from "../lib/store";
 import { PaymentMarks } from "./PaymentMarks";
@@ -86,7 +87,10 @@ export function Footer({
 
   const year = new Date().getFullYear();
   const instagram = socialUrl("instagram", settings.social?.instagram);
-  const whatsapp = socialUrl("whatsapp", settings.social?.whatsapp || settings.whatsapp);
+  // Uma fonte só para link e texto exibido: rodapé primeiro, contato como reserva.
+  const whatsappNumber = settings.social?.whatsapp || settings.whatsapp || "";
+  const whatsapp = socialUrl("whatsapp", whatsappNumber);
+  const whatsappLabel = formatBrazilianPhone(whatsappNumber) || "WhatsApp";
 
   return (
     <footer className="footer">
@@ -157,9 +161,24 @@ export function Footer({
           )}
           <div className="footer__contact">
             {whatsapp ? (
-              <a className="footer__contact-row" href={whatsapp} target="_blank" rel="noreferrer">
+              <a
+                className="footer__contact-row"
+                href={whatsapp}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`WhatsApp da loja: ${whatsappLabel}`}
+              >
                 <MessageCircle size={15} strokeWidth={2} className="footer__ico" aria-hidden="true" />
-                <span>{settings.whatsapp || "WhatsApp"}</span>
+                <span>{whatsappLabel}</span>
+              </a>
+            ) : null}
+            {company?.telefone ? (
+              <a
+                className="footer__contact-row"
+                href={`tel:+${formatBrazilianPhone(company.telefone).replace(/\D/g, "")}`}
+              >
+                <Phone size={15} strokeWidth={2} className="footer__ico" aria-hidden="true" />
+                <span>{formatBrazilianPhone(company.telefone)}</span>
               </a>
             ) : null}
             {settings.email ? (
@@ -169,7 +188,7 @@ export function Footer({
               </a>
             ) : null}
             {instagram ? (
-              <a className="footer__contact-row" href={instagram} target="_blank" rel="noreferrer">
+              <a className="footer__contact-row" href={instagram} target="_blank" rel="noopener noreferrer">
                 <AtSign size={15} strokeWidth={2} className="footer__ico" aria-hidden="true" />
                 <span>{instagramHandle(settings.social?.instagram) || "Instagram"}</span>
               </a>

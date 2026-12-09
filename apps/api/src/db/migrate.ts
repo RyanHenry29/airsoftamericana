@@ -8,6 +8,7 @@ import { sql } from "drizzle-orm";
 import { pathToFileURL } from "node:url";
 import type { Db } from "./index.js";
 import { syncSchemaColumns } from "./sync-columns.js";
+import { syncNotNull } from "./sync-not-null.js";
 import { migrateLegacyRoles } from "./migrate-roles.js";
 import { runMigrationSteps, type MigrationStep, type MigrationRunSummary } from "./migration-ledger.js";
 
@@ -27,6 +28,7 @@ import { runMigrationSteps, type MigrationStep, type MigrationRunSummary } from 
  */
 export const SYNC_SCHEMA_COLUMNS_REVISION = "sha256:692ddfe4c5c193f5827a348c7dd14767";
 export const MIGRATE_LEGACY_ROLES_REVISION = "sha256:eff4b2ceee87358c3e90462a547757b4";
+export const SYNC_NOT_NULL_REVISION = "sha256:01d4b838779e13c493bea98a57899ccb";
 
 /**
  * Passos de migração, em ordem. Passos SQL: statements executados dentro de
@@ -1034,25 +1036,25 @@ export const MIGRATION_STEPS: MigrationStep[] = [
       "id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
       "title" varchar(200) NOT NULL,
       "slug" varchar(220) NOT NULL,
-      "excerpt" text,
+      "excerpt" text DEFAULT '',
       "content" text NOT NULL,
-      "cover_url" text,
-      "category" varchar(60),
-      "tags" text,
-      "published" boolean NOT NULL DEFAULT false,
-      "published_at" timestamptz,
-      "author_id" uuid REFERENCES "users"("id") ON DELETE SET NULL,
+      "cover_image" text,
+      "author" varchar(120) DEFAULT 'Equipe Airsoft Americana',
+      "category" varchar(60) DEFAULT 'Guias',
+      "tags" text DEFAULT '',
+      "reading_minutes" integer NOT NULL DEFAULT 4,
       "seo_title" varchar(200),
       "seo_description" varchar(320),
-      "seo_canonical" text,
-      "seo_og_image" text,
-      "created_at" timestamptz NOT NULL DEFAULT now(),
-      "updated_at" timestamptz NOT NULL DEFAULT now()
+      "published" boolean NOT NULL DEFAULT false,
+      "published_at" timestamptz NOT NULL DEFAULT now(),
+      "created_at" timestamptz NOT NULL DEFAULT now()
     );`,
       `
     CREATE UNIQUE INDEX IF NOT EXISTS "blog_posts_slug_idx" ON "blog_posts" ("slug");`,
       `
     CREATE INDEX IF NOT EXISTS "blog_posts_published_idx" ON "blog_posts" ("published");`,
+      `
+    CREATE INDEX IF NOT EXISTS "blog_posts_published_at_idx" ON "blog_posts" ("published_at");`,
       `
     CREATE INDEX IF NOT EXISTS "blog_posts_category_idx" ON "blog_posts" ("category");`,
     ],
@@ -1232,6 +1234,106 @@ export const MIGRATION_STEPS: MigrationStep[] = [
     description: "fraud_rules.action ganha DEFAULT 'soma' (schema Drizzle: notNull().default('soma'))",
     statements: [
       `ALTER TABLE "fraud_rules" ALTER COLUMN "action" SET DEFAULT 'soma';`,
+    ],
+  },
+  {
+    name: "032_sync_not_null",
+    description:
+      "Reconcilia a nullability do schema Drizzle: coluna NOT NULL que o banco tem nullable recebe SET NOT NULL (passo 029 criava coluna NOT NULL com default como nullable)",
+    revision: SYNC_NOT_NULL_REVISION,
+    sourceFile: "sync-not-null.ts",
+    run: async (db: Db) => {
+      await syncNotNull(db);
+    },
+  },
+  {
+    name: "033_payment_unique_indexes",
+    description:
+      "Índices ÚNICOS de idempotência financeira: (provider, event_id) em payment_events, (provider, provider_transaction_id) em payments e (provider, provider_dispute_id) em chargebacks — sem eles, a reentrega duplica eventos e a busca por transação pode liquidar o pagamento errado",
+    statements: [
+      `
+      CREATE UNIQUE INDEX IF NOT EXISTS "payment_events_event_idx"
+      ON "payment_events" ("provider", "event_id");`,
+      `
+      CREATE UNIQUE INDEX IF NOT EXISTS "payments_provider_tx_idx"
+      ON "payments" ("provider", "provider_transaction_id");`,
+      `
+      CREATE UNIQUE INDEX IF NOT EXISTS "chargebacks_dispute_idx"
+      ON "chargebacks" ("provider", "provider_dispute_id");`,
+    ],
+  },
+  {
+    name: "034_banner_alt_mobile",
+    description:
+      "Banners: texto alternativo obrigatório da arte (image_alt) e upload dedicado para celular (image_mobile_upload_id) — o hero 21:9 espreme o texto em telas estreitas sem uma arte própria",
+    statements: [
+      `
+      ALTER TABLE "banners" ADD COLUMN IF NOT EXISTS "image_alt" varchar(200);`,
+      `
+      ALTER TABLE "banners" ADD COLUMN IF NOT EXISTS "image_mobile_upload_id" uuid REFERENCES "banner_images"("id") ON DELETE SET NULL;`,
+      `
+      CREATE INDEX IF NOT EXISTS "banners_image_mobile_upload_idx" ON "banners" ("image_mobile_upload_id");`,
+    ],
+  },
+  {
+    name: "035_category_name_accents",
+    description:
+      "Taxonomia: corrige a acentuação dos nomes de categoria do seed antigo. Cada UPDATE só vale onde o nome ainda é o texto sem acento — slug intacto e renomeação manual do lojista preservada.",
+    statements: [
+      `UPDATE "categories" SET "name" = 'Armas de Época' WHERE "slug" = 'armas-de-epoca' AND "name" = 'Armas de Epoca';`,
+      `UPDATE "categories" SET "name" = 'Pistola a Gás (GBB)' WHERE "slug" = 'pistolas-a-gas-gbb' AND "name" = 'Pistola a Gas (GBB)';`,
+      `UPDATE "categories" SET "name" = 'Pistola Elétrica (AEP)' WHERE "slug" = 'pistolas-eletricas-aep' AND "name" = 'Pistola Eletrica (AEP)';`,
+      `UPDATE "categories" SET "name" = 'Revólver' WHERE "slug" = 'revolveres-de-airsoft' AND "name" = 'Revolver';`,
+      `UPDATE "categories" SET "name" = 'Comunicação' WHERE "slug" = 'comunicacao' AND "name" = 'Comunicacao';`,
+      `UPDATE "categories" SET "name" = 'Rádios' WHERE "slug" = 'radios' AND "name" = 'Radios';`,
+      `UPDATE "categories" SET "name" = 'Miras e Óptica' WHERE "slug" = 'miras-e-optica' AND "name" = 'Miras e Optica';`,
+      `UPDATE "categories" SET "name" = 'Alça e Massa de Mira' WHERE "slug" = 'alca-e-massa-de-mira' AND "name" = 'Alca e Massa de Mira';`,
+      `UPDATE "categories" SET "name" = 'Acessórios para Airsoft' WHERE "slug" = 'acessorios-para-airsoft' AND "name" = 'Acessorios para Airsoft';`,
+      `UPDATE "categories" SET "name" = 'Munições e Gás' WHERE "slug" = 'municoes-e-gas' AND "name" = 'Municoes e Gas';`,
+      `UPDATE "categories" SET "name" = 'Peças Internas Magazines' WHERE "slug" = 'pecas-internas-magazines' AND "name" = 'Pecas Internas Magazines';`,
+      `UPDATE "categories" SET "name" = 'Dispositivos Táticos' WHERE "slug" = 'dispositivos-taticos' AND "name" = 'Dispositivos Taticos';`,
+      `UPDATE "categories" SET "name" = 'Acessórios para Magazine' WHERE "slug" = 'acessorios-para-magazines' AND "name" = 'Acessorios para Magazine';`,
+      `UPDATE "categories" SET "name" = 'Equipamentos Táticos' WHERE "slug" = 'equipamentos-taticos' AND "name" = 'Equipamentos Taticos';`,
+      `UPDATE "categories" SET "name" = 'Carabinas e Rifles de Pressão' WHERE "slug" = 'carabinas-e-rifles-de-pressao' AND "name" = 'Carabinas e Rifles de Pressao';`,
+      `UPDATE "categories" SET "name" = 'Pistola de Pressão Calibre .50' WHERE "slug" = 'pistolas-calibre-50' AND "name" = 'Pistola de Pressao Calibre .50';`,
+      `UPDATE "categories" SET "name" = 'Munição' WHERE "slug" = 'municao' AND "name" = 'Municao';`,
+      `UPDATE "categories" SET "name" = 'Munição Calibre .50' WHERE "slug" = 'municao-calibre-50' AND "name" = 'Municao Calibre .50';`,
+      `UPDATE "categories" SET "name" = 'Esferas de Aço e Chumbinho' WHERE "slug" = 'esferas-de-aco-e-chumbinho' AND "name" = 'Esferas de Aco e Chumbinho';`,
+      `UPDATE "categories" SET "name" = 'Treino e Prática' WHERE "slug" = 'treino-e-pratica' AND "name" = 'Treino e Pratica';`,
+      `UPDATE "categories" SET "name" = 'Caixa de Munição' WHERE "slug" = 'caixa-de-municao' AND "name" = 'Caixa de Municao';`,
+      `UPDATE "categories" SET "name" = 'Acessórios para Carabina de Pressão' WHERE "slug" = 'acessorios-carabina-de-pressao' AND "name" = 'Acessorios para Carabina de Pressao';`,
+      `UPDATE "categories" SET "name" = 'Tratamento e Manutenção' WHERE "slug" = 'tratamento-e-manutencao' AND "name" = 'Tratamento e Manutencao';`,
+      `UPDATE "categories" SET "name" = 'Peças Internas de Tiro Esportivo' WHERE "slug" = 'pecas-internas-tiro-esportivo' AND "name" = 'Pecas Internas de Tiro Esportivo';`,
+      `UPDATE "categories" SET "name" = 'Óptica e Visada' WHERE "slug" = 'optica-e-visada' AND "name" = 'Optica e Visada';`,
+      `UPDATE "categories" SET "name" = 'Binóculos' WHERE "slug" = 'binoculos' AND "name" = 'Binoculos';`,
+      `UPDATE "categories" SET "name" = 'Vestuário' WHERE "slug" = 'vestuario' AND "name" = 'Vestuario';`,
+      `UPDATE "categories" SET "name" = 'Calças Táticas' WHERE "slug" = 'calcas-taticas' AND "name" = 'Calcas Taticas';`,
+      `UPDATE "categories" SET "name" = 'Calças Femininas' WHERE "slug" = 'calcas-femininas' AND "name" = 'Calcas Femininas';`,
+      `UPDATE "categories" SET "name" = 'Chapéus e Gorros' WHERE "slug" = 'chapeus-e-gorros' AND "name" = 'Chapeus e Gorros';`,
+      `UPDATE "categories" SET "name" = 'Shemags e Lenços' WHERE "slug" = 'shemags-e-lencos' AND "name" = 'Shemags e Lencos';`,
+      `UPDATE "categories" SET "name" = 'Proteção' WHERE "slug" = 'protecao' AND "name" = 'Protecao';`,
+      `UPDATE "categories" SET "name" = 'Máscaras' WHERE "slug" = 'mascaras' AND "name" = 'Mascaras';`,
+      `UPDATE "categories" SET "name" = 'Óculos e Lentes' WHERE "slug" = 'oculos-e-lentes' AND "name" = 'Oculos e Lentes';`,
+      `UPDATE "categories" SET "name" = 'Luvas Táticas' WHERE "slug" = 'luvas-taticas' AND "name" = 'Luvas Taticas';`,
+      `UPDATE "categories" SET "name" = 'Bolso Médico' WHERE "slug" = 'bolso-medico' AND "name" = 'Bolso Medico';`,
+      `UPDATE "categories" SET "name" = 'Porta Acessórios' WHERE "slug" = 'porta-acessorios' AND "name" = 'Porta Acessorios';`,
+      `UPDATE "categories" SET "name" = 'Hidratação' WHERE "slug" = 'hidratacao' AND "name" = 'Hidratacao';`,
+      `UPDATE "categories" SET "name" = 'Sanguíneos' WHERE "slug" = 'patches-sanguineos' AND "name" = 'Sanguineos';`,
+      `UPDATE "categories" SET "name" = 'Adesivos Táticos' WHERE "slug" = 'adesivos-taticos' AND "name" = 'Adesivos Taticos';`,
+      `UPDATE "categories" SET "name" = 'Acessórios para Coldres' WHERE "slug" = 'acessorios-para-coldres' AND "name" = 'Acessorios para Coldres';`,
+      `UPDATE "categories" SET "name" = 'Calças Jeans' WHERE "slug" = 'calcas-jeans' AND "name" = 'Calcas Jeans';`,
+      `UPDATE "categories" SET "name" = 'Acessórios e Utilidades' WHERE "slug" = 'acessorios-e-utilidades' AND "name" = 'Acessorios e Utilidades';`,
+      `UPDATE "categories" SET "name" = 'Relógios' WHERE "slug" = 'relogios' AND "name" = 'Relogios';`,
+      `UPDATE "categories" SET "name" = 'Itens de Sobrevivência' WHERE "slug" = 'itens-de-sobrevivencia' AND "name" = 'Itens de Sobrevivencia';`,
+      `UPDATE "categories" SET "name" = 'Acessórios' WHERE "slug" = 'acessorios-de-camping' AND "name" = 'Acessorios';`,
+      `UPDATE "categories" SET "name" = 'Câmeras' WHERE "slug" = 'cameras' AND "name" = 'Cameras';`,
+      `UPDATE "categories" SET "name" = 'Peças Internas' WHERE "slug" = 'pecas-internas-de-airsoft' AND "name" = 'Pecas Internas';`,
+      `UPDATE "categories" SET "name" = 'Canos de Precisão' WHERE "slug" = 'canos-de-precisao' AND "name" = 'Canos de Precisao';`,
+      `UPDATE "categories" SET "name" = 'Peças Internas de Sniper' WHERE "slug" = 'pecas-internas-de-sniper' AND "name" = 'Pecas Internas de Sniper';`,
+      `UPDATE "categories" SET "name" = 'Canos de Precisão para Sniper' WHERE "slug" = 'canos-de-precisao-sniper' AND "name" = 'Canos de Precisao para Sniper';`,
+      `UPDATE "categories" SET "name" = 'Peças Internas de Pistola' WHERE "slug" = 'pecas-internas-de-pistola' AND "name" = 'Pecas Internas de Pistola';`,
+      `UPDATE "categories" SET "name" = 'Canos de Precisão e Cano Externo' WHERE "slug" = 'canos-de-precisao-pistola' AND "name" = 'Canos de Precisao e Cano Externo';`,
+      `UPDATE "categories" SET "name" = 'Manutenção' WHERE "slug" = 'manutencao' AND "name" = 'Manutencao';`,
     ],
   },
 ];

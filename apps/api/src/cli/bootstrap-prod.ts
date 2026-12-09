@@ -165,13 +165,6 @@ async function seedProductionData(db: Db): Promise<{ adminPassword?: string }> {
     console.log("  + limites de volume de pedidos (desativados)");
   }
 
-  if (await isEmpty(db, gatewayConfigs)) {
-    await db.insert(gatewayConfigs).values([
-      { provider: "sandbox", credentialsEncrypted: "", enabled: true, isDefault: true, methods: ["pix", "cartao", "boleto"], captureAfterReview: false, require3ds: false, pixDiscountPercent: 5, updatedByUserId: null },
-    ]);
-    console.log("  + gateway padrão sandbox (trocar no painel)");
-  }
-
   if (await isEmpty(db, dailyMetrics)) {
     const today = new Date().toISOString().slice(0, 10);
     await db.insert(dailyMetrics).values({

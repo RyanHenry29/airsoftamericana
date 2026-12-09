@@ -4,30 +4,37 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
-import { ShieldCheck, Truck, Zap } from "lucide-react";
+import { Barcode, CheckCircle2, CreditCard, ShieldCheck, Truck, Zap } from "lucide-react";
 import { fetchViaCep, formatCep, isCompleteCep, mergeCepLookup } from "../lib/viacep";
+import { formatBRL } from "../lib/store";
 
 const API_URL = "";
 
 type Pay = "pix" | "cartao" | "boleto";
 
-const OPTIONS: { id: Pay; name: string; desc: string; tag: string }[] = [
-  { id: "pix", name: "PIX", desc: "Desconto à vista", tag: "PX" },
-  { id: "cartao", name: "Cartão", desc: "Parcelamento sem juros", tag: "CR" },
-  { id: "boleto", name: "Boleto", desc: "Compensa em 1-2 dias", tag: "BL" },
-];
+type ShipOption = { carrier: string; service: string; days: number; priceCents: number; free: boolean };
 
-type CartItem = { variantId: string; quantity: number; ageRestricted?: boolean };
+type CartItem = {
+  variantId: string;
+  quantity: number;
+  ageRestricted?: boolean;
+  name?: string;
+  slug?: string;
+  totalCents?: number;
+  imageUrl?: string | null;
+};
 
 export function CheckoutForm() {
   const router = useRouter();
   const [pay, setPay] = useState<Pay>("pix");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
+  const [success, setSuccess] = useState<{ number: string; status: string; method: Pay } | null>(null);
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
   const [cartAgeRestricted, setCartAgeRestricted] = useState(false);
+  const [subtotalCents, setSubtotalCents] = useState(0);
   const [needLogin, setNeedLogin] = useState(false);
   const [data, setData] = useState({
     recipient: "",
@@ -46,14 +53,75 @@ export function CheckoutForm() {
   // Consulta ViaCEP no checkout: rua/bairro/cidade/uf vêm prontos, número é do cliente.
   const [zipStatus, setZipStatus] = useState<"idle" | "busy" | "ok" | "miss">("idle");
   const zipDone = useRef("");
+  // Condições comerciais para descrever o pagamento (PIX/parcelas) com o número real.
+  const [pixPct, setPixPct] = useState(0);
+  const [installments, setInstallments] = useState(1);
+  const [interestFree, setInterestFree] = useState(true);
+  // Frete cotado para o CEP (mesma engine do servidor); a escolha vai no pedido.
+  const [shipOptions, setShipOptions] = useState<ShipOption[]>([]);
+  const [shipService, setShipService] = useState("");
+  const [shipStatus, setShipStatus] = useState<"idle" | "busy" | "ok" | "miss">("idle");
+  const shipKey = useRef("");
+
+  useEffect(() => {
+    fetch(`${API_URL}/api/store/settings`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (!j) return;
+        setPixPct(Number(j.pix_discount_percent ?? 0));
+        setInstallments(Number(j.installments ?? 1));
+        setInterestFree(j.installment_interest_free !== false);
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    const digits = data.zip.replace(/\D/g, "");
+    if (digits.length !== 8 || cartItems.length === 0) return;
+    const key = digits + "|" + cartItems.map((i) => i.variantId + "x" + i.quantity).join(",");
+    if (shipKey.current === key) return;
+    shipKey.current = key;
+    let alive = true;
+    setShipStatus("busy");
+    fetch(`${API_URL}/api/shipping/quote`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        zip: digits,
+        subtotalCents: 0,
+        items: cartItems.map((i) => ({ variantId: i.variantId, quantity: i.quantity })),
+      }),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (!alive) return;
+        const opts = (j?.options ?? []) as ShipOption[];
+        if (!opts.length) {
+          setShipStatus("miss");
+          return;
+        }
+        setShipOptions(opts);
+        setShipStatus("ok");
+        const paid = opts.filter((o) => !o.free);
+        const def = paid.length ? paid.reduce((a, b) => (a.priceCents <= b.priceCents ? a : b)) : opts[0]!;
+        setShipService(def.service);
+      })
+      .catch(() => {
+        if (alive) setShipStatus("miss");
+      });
+    return () => {
+      alive = false;
+    };
+  }, [data.zip, cartItems]);
 
   useEffect(() => {
     async function load() {
       try {
         const res = await fetch(`${API_URL}/api/cart`, { credentials: "include" });
-        const json = (await res.json().catch(() => ({}))) as { items?: CartItem[]; ageRestricted?: boolean };
+        const json = (await res.json().catch(() => ({}))) as { items?: CartItem[]; ageRestricted?: boolean; subtotalCents?: number };
         setCartItems(json.items ?? []);
         setCartAgeRestricted(Boolean(json.ageRestricted));
+        setSubtotalCents(json.subtotalCents ?? 0);
       } catch { /* offline */ }
       try {
         const me = await fetch(`${API_URL}/api/auth/me`, { credentials: "include" });
@@ -124,9 +192,36 @@ export function CheckoutForm() {
     setZipStatus("ok");
   }
 
+  const payOptions: { id: Pay; name: string; desc: string }[] = [
+    { id: "pix", name: "PIX", desc: pixPct > 0 ? `−${pixPct}% à vista` : "À vista no PIX" },
+    { id: "cartao", name: "Cartão", desc: installments > 1 ? `em até ${installments}x${interestFree ? " sem juros" : ""}` : "Cartão de crédito" },
+    { id: "boleto", name: "Boleto", desc: "Compensa em 1–2 dias úteis" },
+  ];
+  const ship = shipOptions.find((o) => o.service === shipService) ?? null;
+  const pixDiscount = pay === "pix" && pixPct > 0 ? Math.floor((subtotalCents * pixPct) / 100) : 0;
+  const totalEst = subtotalCents - pixDiscount + (ship ? ship.priceCents : 0);
+
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
+    const required: [keyof typeof data, string][] = [
+      ["recipient", "Quem vai receber"],
+      ["zip", "CEP"],
+      ["street", "Rua"],
+      ["number", "Número"],
+      ["neighborhood", "Bairro"],
+      ["city", "Cidade"],
+      ["state", "UF"],
+    ];
+    const missing = required.filter(([k]) => !String(data[k]).trim());
+    if (!missing.some(([k]) => k === "zip") && data.zip.replace(/\D/g, "").length !== 8) {
+      missing.unshift(["zip", "CEP com 8 dígitos"]);
+    }
+    if (missing.length) {
+      setError(`Preencha: ${missing.map(([, label]) => label).join(", ")}.`);
+      document.getElementById(missing[0]![0])?.focus();
+      return;
+    }
     if (!data.terms) { setError("Aceite os termos de compra para continuar."); return; }
     if (cartAgeRestricted && !data.ageConfirmed) { setError("Confirme que você tem 18 anos ou mais para comprar itens com restrição etária."); return; }
     if (cartItems.length === 0) { setError("Seu carrinho está vazio. Adicione um item antes de finalizar."); return; }
@@ -150,6 +245,7 @@ export function CheckoutForm() {
             country: "BR",
           },
           paymentMethod: pay,
+          ...(shipService ? { shippingService: shipService } : {}),
           couponCode: data.coupon.trim().toUpperCase() || undefined,
           customerNotes: data.notes.trim() || undefined,
           acceptedTerms: true,
@@ -167,10 +263,33 @@ export function CheckoutForm() {
         setError(json.error?.message ?? "Falha ao finalizar. Tente de novo.");
         return;
       }
-      setSuccess(`Pedido ${json.orderNumber ?? ""} criado (${json.status ?? ""}). Pagamento: ${json.payment?.status ?? "pendente"}.`);
+      setSuccess({ number: json.orderNumber ?? "", status: json.payment?.status ?? json.status ?? "pendente", method: pay });
       router.refresh();
     } catch { setError("Erro de conexão com a API."); }
     finally { setBusy(false); }
+  }
+
+  if (success) {
+    return (
+      <section className="checkout-success-panel" aria-labelledby="pedido-criado-title">
+        <CheckCircle2 size={44} className="checkout-success-panel__icon" aria-hidden="true" />
+        <h2 id="pedido-criado-title" className="checkout-success-panel__title">
+          Pedido {success.number} criado
+        </h2>
+        <p className="checkout-success-panel__text">
+          Status: <strong>{success.status}</strong>.{" "}
+          {success.method === "pix"
+            ? "O PIX copia e cola fica no detalhe do pedido, em Minha conta → Pedidos."
+            : success.method === "boleto"
+              ? "O boleto fica no detalhe do pedido, em Minha conta → Pedidos."
+              : "A análise do cartão pode levar alguns minutos; o status aparece em Minha conta → Pedidos."}
+        </p>
+        <div className="checkout-alert__actions">
+          <Link href="/conta/pedidos" className="btn-primary">Ver meus pedidos</Link>
+          <Link href="/catalogo" className="btn-ghost">Continuar comprando</Link>
+        </div>
+      </section>
+    );
   }
 
   return (
@@ -233,11 +352,11 @@ export function CheckoutForm() {
             </div>
             <div className="checkout-field">
               <label htmlFor="neighborhood" className="checkout-label">Bairro</label>
-              <input id="neighborhood" type="text" className="checkout-input" autoComplete="address-level2" value={data.neighborhood} onChange={set("neighborhood")} required />
+              <input id="neighborhood" type="text" className="checkout-input" value={data.neighborhood} onChange={set("neighborhood")} required />
             </div>
             <div className="checkout-field">
               <label htmlFor="city" className="checkout-label">Cidade</label>
-              <input id="city" type="text" className="checkout-input" autoComplete="address-level1" value={data.city} onChange={set("city")} required />
+              <input id="city" type="text" className="checkout-input" autoComplete="address-level2" value={data.city} onChange={set("city")} required />
             </div>
             <div className="checkout-field">
               <label htmlFor="state" className="checkout-label">UF</label>
@@ -246,10 +365,43 @@ export function CheckoutForm() {
           </div>
         </section>
 
+        <section className="checkout-section" aria-labelledby="entrega-title">
+          <h2 id="entrega-title" className="checkout-section__title">Entrega</h2>
+          {shipStatus === "busy" && <p className="checkout-note">Consultando frete para o CEP informado…</p>}
+          {shipStatus === "miss" && <p className="checkout-note">Não foi possível consultar agora — o frete é calculado na finalização.</p>}
+          {shipStatus === "idle" && <p className="checkout-note">Informe o CEP para ver prazos e valores de entrega.</p>}
+          {shipStatus === "ok" && (
+            <div className="checkout-pay-options" role="radiogroup" aria-label="Escolha a entrega">
+              {shipOptions.map((o) => {
+                const key = `${o.carrier}-${o.service}`;
+                const on = shipService === o.service;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    className={`checkout-pay-option${on ? " is-active" : ""}`}
+                    onClick={() => setShipService(o.service)}
+                  >
+                    <span className="checkout-pay-ico" aria-hidden="true"><Truck size={20} /></span>
+                    <span className="checkout-pay-text">
+                      <span className="checkout-pay-name">{o.carrier} — {o.service}</span>
+                      <span className="checkout-pay-desc">{o.days} {o.days === 1 ? "dia útil" : "dias úteis"}</span>
+                    </span>
+                    <span className="checkout-ship-price">{o.free ? "Grátis" : formatBRL(o.priceCents)}</span>
+                    <span className="checkout-pay-radio" aria-hidden="true" />
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
         <section className="checkout-section" aria-labelledby="pagamento-title">
           <h2 id="pagamento-title" className="checkout-section__title">Forma de pagamento</h2>
           <div className="checkout-pay-options" role="radiogroup" aria-label="Escolha a forma de pagamento">
-            {OPTIONS.map((o) => (
+            {payOptions.map((o) => (
               <button
                 key={o.id}
                 type="button"
@@ -258,24 +410,29 @@ export function CheckoutForm() {
                 className={`checkout-pay-option ${pay === o.id ? "is-active" : ""}`}
                 onClick={() => setPay(o.id)}
               >
-                <span className="checkout-pay-tag">{o.tag}</span>
-                <span className="checkout-pay-name">{o.name}</span>
-                <span className="checkout-pay-desc">{o.desc}</span>
+                <span className="checkout-pay-ico" aria-hidden="true">
+                  {o.id === "pix" ? <Zap size={20} /> : o.id === "cartao" ? <CreditCard size={20} /> : <Barcode size={20} />}
+                </span>
+                <span className="checkout-pay-text">
+                  <span className="checkout-pay-name">{o.name}</span>
+                  <span className="checkout-pay-desc">{o.desc}</span>
+                </span>
+                <span className="checkout-pay-radio" aria-hidden="true" />
               </button>
             ))}
           </div>
         </section>
 
         <section className="checkout-section" aria-labelledby="extras-title">
-          <h2 id="extras-title" className="checkout-section__title">Extras</h2>
+          <h2 id="extras-title" className="checkout-section__title">Cupom e observações</h2>
           <div className="checkout-grid">
             <div className="checkout-field">
               <label htmlFor="coupon" className="checkout-label">Cupom (opcional)</label>
-              <input id="coupon" type="text" className="checkout-input" placeholder="Ex: PIX5" value={data.coupon} onChange={set("coupon")} />
+              <input id="coupon" type="text" className="checkout-input" placeholder="Código do cupom" value={data.coupon} onChange={set("coupon")} />
             </div>
             <div className="checkout-field">
               <label htmlFor="notes" className="checkout-label">Observações (opcional)</label>
-              <input id="notes" type="text" className="checkout-input" value={data.notes} onChange={set("notes")} />
+              <textarea id="notes" className="checkout-input" rows={2} value={data.notes} onChange={set("notes")} />
             </div>
           </div>
         </section>
@@ -312,25 +469,67 @@ export function CheckoutForm() {
         </fieldset>
 
         {error && <p className="checkout-error" role="alert">{error}</p>}
-        {success && <p className="checkout-success" role="status">{success}</p>}
       </div>
 
       <aside className="checkout-summary" aria-labelledby="resumo-title">
         <h2 id="resumo-title" className="checkout-summary__title">Resumo do pedido</h2>
 
-        <div className="checkout-summary__row">
-          <span className="checkout-summary__label">Itens</span>
-          <span className="checkout-summary__value">{cartItems.reduce((a, i) => a + i.quantity, 0)} item(ns)</span>
-        </div>
+        {cartItems.length > 0 && (
+          <ul className="checkout-items">
+            {cartItems.map((item) => (
+              <li key={item.variantId} className="checkout-item">
+                {item.imageUrl ? (
+                  <Image src={item.imageUrl} alt="" width={44} height={44} className="checkout-item__img" />
+                ) : (
+                  <span className="checkout-item__img checkout-item__img--empty" aria-hidden="true">
+                    {(item.name ?? "?").slice(0, 2).toUpperCase()}
+                  </span>
+                )}
+                <span className="checkout-item__name">
+                  {item.name ?? item.variantId} <span className="checkout-item__qty">× {item.quantity}</span>
+                </span>
+                <span className="checkout-item__price">{item.totalCents != null ? formatBRL(item.totalCents) : "—"}</span>
+              </li>
+            ))}
+          </ul>
+        )}
 
         <div className="checkout-summary__row">
           <span className="checkout-summary__label">Pagamento</span>
           <span className="checkout-summary__value checkout-summary__value--highlight">{pay.toUpperCase()}</span>
         </div>
 
+        <div className="checkout-summary__row">
+          <span className="checkout-summary__label">Subtotal</span>
+          <span className="checkout-summary__value">{subtotalCents > 0 ? formatBRL(subtotalCents) : "—"}</span>
+        </div>
+
+        {pixDiscount > 0 && (
+          <div className="checkout-summary__row">
+            <span className="checkout-summary__label">Desconto PIX (−{pixPct}%)</span>
+            <span className="checkout-summary__value checkout-summary__value--highlight">−{formatBRL(pixDiscount)}</span>
+          </div>
+        )}
+
+        {data.coupon.trim() && (
+          <div className="checkout-summary__row">
+            <span className="checkout-summary__label">Cupom {data.coupon.trim().toUpperCase()}</span>
+            <span className="checkout-summary__value">na confirmação</span>
+          </div>
+        )}
+
+        <div className="checkout-summary__row">
+          <span className="checkout-summary__label">Frete{ship ? ` · ${ship.service}` : ""}</span>
+          <span className="checkout-summary__value">
+            {ship ? (ship.free ? "Grátis" : formatBRL(ship.priceCents)) : "com o CEP"}
+          </span>
+        </div>
+
         <div className="checkout-summary__row checkout-summary__row--total">
-          <span className="checkout-summary__label">Total</span>
-          <strong className="checkout-summary__value checkout-summary__value--total">a calcular</strong>
+          <span className="checkout-summary__label">Total estimado</span>
+          <strong className="checkout-summary__value checkout-summary__value--total">
+            {subtotalCents > 0 ? formatBRL(totalEst) : "—"}
+          </strong>
         </div>
 
         <button type="submit" className="btn-primary checkout-submit" disabled={busy}>
@@ -340,9 +539,11 @@ export function CheckoutForm() {
         <p className="checkout-note">Preços, frete e totais recalculados no servidor. Você confirma só depois.</p>
 
         <div className="checkout-perks">
-          <div className="checkout-perk"><ShieldCheck size={18} aria-hidden="true" /><span>Compra protegida</span></div>
+          <div className="checkout-perk"><ShieldCheck size={18} aria-hidden="true" /><span>Troca em 7 dias</span></div>
           <div className="checkout-perk"><Truck size={18} aria-hidden="true" /><span>Envio para todo o Brasil</span></div>
-          <div className="checkout-perk"><Zap size={18} aria-hidden="true" /><span>PIX com desconto</span></div>
+          {pixPct > 0 && (
+            <div className="checkout-perk"><Zap size={18} aria-hidden="true" /><span>PIX −{pixPct}%</span></div>
+          )}
         </div>
       </aside>
     </form>

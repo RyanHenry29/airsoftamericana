@@ -97,7 +97,8 @@ const MISTAKES = [
 export default async function EscolherPrimeiraAegPage() {
   const home = await loadHome();
   const settings = home.settings;
-  const wa = settings.whatsapp ? `https://wa.me/${settings.whatsapp.replace(/\D/g, "")}` : "/atendimento";
+  const waNumber = (settings.social?.whatsapp || settings.whatsapp || "").replace(/\D/g, "");
+  const wa = waNumber ? `https://wa.me/${waNumber}` : "/atendimento";
 
   return (
     <main className="page-shell">
@@ -205,7 +206,7 @@ export default async function EscolherPrimeiraAegPage() {
         </ul>
         <div style={{ marginTop: "1.5rem", display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
           <Link href="/catalogo" className="btn-primary">Ver AEGs no catálogo</Link>
-          <a href={wa} className="btn-secondary" target={wa.startsWith("http") ? "_blank" : undefined} rel="noreferrer">
+          <a href={wa} className="btn-secondary" target={wa.startsWith("http") ? "_blank" : undefined} rel="noopener noreferrer">
             Tirar dúvidas no WhatsApp
           </a>
         </div>

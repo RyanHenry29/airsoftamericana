@@ -1,0 +1,313 @@
+{
+  "gerado_em": "2026-12-09T21:06:03.818Z",
+  "bloqueios": [],
+  "ambiente": {
+    "projeto_supabase": "psswdwsvybsqrflhpuqx",
+    "database": "postgres",
+    "usuario": "airsoft_ddl",
+    "versao_postgres": "PostgreSQL 17.11",
+    "servidor_agora": "2026-12-09T21:06:05.484Z",
+    "csv": {
+      "arquivo": "docs/migration/catalogo-import-2a-passagem.csv",
+      "csvChecksum": "57dc8d2adf676d3aa48de8776be2abb002ba04086269d55927348386aa4787d4",
+      "sha256": "57dc8d2adf676d3aa48de8776be2abb002ba04086269d55927348386aa4787d4",
+      "bytes": 462277
+    },
+    "importador": {
+      "arquivo": "apps/api/src/services/catalog-import.ts",
+      "sha256": "09f3e1a228b3ba8bc14653ff6b4c9e27a071ec14711a19680b050fd30da7cbb6"
+    }
+  },
+  "watermarks": {
+    "products": {
+      "created_at": "2026-12-01T00:04:03.081Z",
+      "updated_at": "2026-12-01T00:10:24.320Z",
+      "published_at": "2026-12-01T00:10:24.320Z"
+    },
+    "product_variants": {},
+    "inventory": {
+      "updated_at": "2026-12-01T00:04:03.081Z"
+    },
+    "product_images": {}
+  },
+  "fingerprint_vs_snapshot": {
+    "products": {
+      "linhas": 310,
+      "md5_snapshot": "815923ebe351dc78fd796e236cfd0d00",
+      "md5_agora": "815923ebe351dc78fd796e236cfd0d00",
+      "igual": true
+    },
+    "product_variants": {
+      "linhas": 566,
+      "md5_snapshot": "149ea41c5ed865a09bc59d7d208c97b1",
+      "md5_agora": "149ea41c5ed865a09bc59d7d208c97b1",
+      "igual": true
+    },
+    "inventory": {
+      "linhas": 566,
+      "md5_snapshot": "84b19c5d04201d82fb3cc3e0387b0f53",
+      "md5_agora": "84b19c5d04201d82fb3cc3e0387b0f53",
+      "igual": true
+    },
+    "product_images": {
+      "linhas": 631,
+      "md5_snapshot": "9aedb53f1556773107e73c9e2ff7c3c0",
+      "md5_agora": "9aedb53f1556773107e73c9e2ff7c3c0",
+      "igual": true
+    }
+  },
+  "preview": {
+    "totalLines": 311,
+    "valid": 310,
+    "invalid": 0,
+    "wouldCreate": 0,
+    "wouldUpdate": 310,
+    "rejected": 0,
+    "errors": [],
+    "warnings": [],
+    "csvChecksum": "57dc8d2adf676d3aa48de8776be2abb002ba04086269d55927348386aa4787d4"
+  },
+  "invariantes": {
+    "campos": {
+      "preco": 0,
+      "promo": 0,
+      "estoque": 0,
+      "imagens": 0,
+      "variacoes": 0,
+      "descricao": 77,
+      "descricao_tecnica": 169,
+      "tags": 8,
+      "publicado": 0,
+      "destaque": 0,
+      "idade18": 0,
+      "nome": 27,
+      "slug": 0,
+      "condicao": 0,
+      "estado_conservacao": 0,
+      "itens_inclusos": 0,
+      "garantia_dias": 0,
+      "nome_variante": 21,
+      "imagens_kind": 0,
+      "imagens_alt": 51,
+      "imagens_position": 0
+    },
+    "divergentes": 6,
+    "divergencias_fora_de_texto": [],
+    "normalizacoes": {
+      "campos": 353,
+      "produtos": 207,
+      "por_campo": {
+        "descricao": 77,
+        "descricao_tecnica": 169,
+        "nome": 27,
+        "tags": 8,
+        "nome_variante": 21,
+        "imagens_alt": 51
+      },
+      "exemplos": [
+        {
+          "sku": "LEG-19929",
+          "slug": "pistola-airsoft-gbb-army-armament-glock-r17-silver-semi-metal",
+          "campo": "descricao",
+          "antes": "Especificações técnicas: &#8211; Calibre: 6mm &#8211; Ação: Green Gás &#8211; Modelo: Glock R17 &#8211; Material: Semi-m",
+          "depois": "Especificações técnicas: – Calibre: 6mm – Ação: Green Gás – Modelo: Glock R17 – Material: Semi-metal – Importada pela QG"
+        },
+        {
+          "sku": "LEG-19929",
+          "slug": "pistola-airsoft-gbb-army-armament-glock-r17-silver-semi-metal",
+          "campo": "descricao_tecnica",
+          "antes": "A Pistola modelo Glock R17 é uma Airsoft produzida pela Army Armament e importada pela QGK. Seu funcionamento é através ",
+          "depois": "A Pistola modelo Glock R17 é uma Airsoft produzida pela Army Armament e importada pela QGK. Seu funcionamento é através "
+        },
+        {
+          "sku": "LEG-18130",
+          "slug": "glock-g19x-umarex-gbb-semi-nova",
+          "campo": "descricao",
+          "antes": "UMAREX / GLOCK 6MM G19X COYOTE O GLOCK 19 é uma versão compacta do GLOCK 17. O corpo e a estrutura dessa versão de airso",
+          "depois": "UMAREX / GLOCK 6MM G19X COYOTE O GLOCK 19 é uma versão compacta do GLOCK 17. O corpo e a estrutura dessa versão de airso"
+        },
+        {
+          "sku": "LEG-18063",
+          "slug": "ares-amoeba-am-001",
+          "campo": "descricao",
+          "antes": "Especificações: Comprimento: 370 mm, 595 mm (estoque estendido) Comprimento do cano: ~ 120 mm Modo de disparo: segurança",
+          "depois": "Especificações: Comprimento: 370 mm, 595 mm (estoque estendido) Comprimento do cano: ~ 120 mm Modo de disparo: segurança"
+        },
+        {
+          "sku": "LEG-17951",
+          "slug": "luneta-4-16x50-aoir-rail-armadillo",
+          "campo": "descricao",
+          "antes": "Especificações Técnicas: Modelo: TT6-4-16&#215;50 AOIR Ampliação: 4 &#8211; 16&#215;50 Diâmetro da objetiva: 50 mm Tipo ",
+          "depois": "Especificações Técnicas: Modelo: TT6-4-16×50 AOIR Ampliação: 4 – 16×50 Diâmetro da objetiva: 50 mm Tipo de luneta: Variá"
+        },
+        {
+          "sku": "LEG-17860",
+          "slug": "sniper-well-mb03-upada-semi-nova",
+          "campo": "descricao_tecnica",
+          "antes": "Rifle de Airsoft Sniper MB-03A Spring 6mm  O Rifle de airsoft Spring Sniper de calibre 6mm é um equipamento ideal para a",
+          "depois": "Rifle de Airsoft Sniper MB-03A Spring 6mm O Rifle de airsoft Spring Sniper de calibre 6mm é um equipamento ideal para a "
+        },
+        {
+          "sku": "LEG-17853",
+          "slug": "tr4-mod-0-gg-armament-semi-nova",
+          "campo": "nome",
+          "antes": "TR4 MOD-0 G&#038;G ARMAMENT (SEMI NOVA)",
+          "depois": "TR4 MOD-0 G&G ARMAMENT (SEMI NOVA)"
+        },
+        {
+          "sku": "LEG-17853",
+          "slug": "tr4-mod-0-gg-armament-semi-nova",
+          "campo": "descricao",
+          "antes": "CARACTERISTICAS: Material: Alumínio / Nylon / Fibra / Aço / Zinco / Polímero Motor: Eixo longo de alto torque de 25.000 ",
+          "depois": "CARACTERISTICAS: Material: Alumínio / Nylon / Fibra / Aço / Zinco / Polímero Motor: Eixo longo de alto torque de 25.000 "
+        },
+        {
+          "sku": "LEG-17853",
+          "slug": "tr4-mod-0-gg-armament-semi-nova",
+          "campo": "tags",
+          "antes": "aeg | airsoft | g&amp;g | geg tr4 mod0 | mod0 da geg | rifle airsoft | rifle de airsoft",
+          "depois": "aeg | airsoft | g&g | geg tr4 mod0 | mod0 da geg | rifle airsoft | rifle de airsoft"
+        },
+        {
+          "sku": "LEG-17853",
+          "slug": "tr4-mod-0-gg-armament-semi-nova",
+          "campo": "nome_variante",
+          "antes": "TR4 MOD-0 G&#038;G ARMAMENT (SEMI NOVA)",
+          "depois": "TR4 MOD-0 G&G ARMAMENT (SEMI NOVA)"
+        },
+        {
+          "sku": "LEG-17853",
+          "slug": "tr4-mod-0-gg-armament-semi-nova",
+          "campo": "imagens_alt",
+          "antes": "TR4 MOD-0 G&#038;G ARMAMENT (SEMI NOVA)",
+          "depois": "TR4 MOD-0 G&G ARMAMENT (SEMI NOVA)"
+        },
+        {
+          "sku": "LEG-17853",
+          "slug": "tr4-mod-0-gg-armament-semi-nova",
+          "campo": "imagens_alt",
+          "antes": "TR4 MOD-0 G&#038;G ARMAMENT (SEMI NOVA)",
+          "depois": "TR4 MOD-0 G&G ARMAMENT (SEMI NOVA)"
+        },
+        {
+          "sku": "LEG-17853",
+          "slug": "tr4-mod-0-gg-armament-semi-nova",
+          "campo": "imagens_alt",
+          "antes": "TR4 MOD-0 G&#038;G ARMAMENT (SEMI NOVA)",
+          "depois": "TR4 MOD-0 G&G ARMAMENT (SEMI NOVA)"
+        },
+        {
+          "sku": "LEG-17853",
+          "slug": "tr4-mod-0-gg-armament-semi-nova",
+          "campo": "imagens_alt",
+          "antes": "TR4 MOD-0 G&#038;G ARMAMENT (SEMI NOVA)",
+          "depois": "TR4 MOD-0 G&G ARMAMENT (SEMI NOVA)"
+        },
+        {
+          "sku": "LEG-17840",
+          "slug": "black-rain-ordance-king-arms",
+          "campo": "descricao",
+          "antes": "Características: Receptor de liga de alumínio fundido com acabamento CNC e marcas registradas Acabamento eletroforético ",
+          "depois": "Características: Receptor de liga de alumínio fundido com acabamento CNC e marcas registradas Acabamento eletroforético "
+        },
+        {
+          "sku": "LEG-17840",
+          "slug": "black-rain-ordance-king-arms",
+          "campo": "descricao_tecnica",
+          "antes": "King Arms é um ajuste natural para a produção de rifles BRO licenciados. Consistentemente reconhecido como um dos melhor",
+          "depois": "King Arms é um ajuste natural para a produção de rifles BRO licenciados. Consistentemente reconhecido como um dos melhor"
+        },
+        {
+          "sku": "LEG-17798",
+          "slug": "ares-octarms-km07",
+          "campo": "descricao",
+          "antes": "Características: *SISTEM “EFCS” (Eletric Fire Control System) conhecido como gatilho eletrônico e sistema de controle de",
+          "depois": "Características: *SISTEM “EFCS” (Eletric Fire Control System) conhecido como gatilho eletrônico e sistema de controle de"
+        },
+        {
+          "sku": "LEG-15806",
+          "slug": "rifle-airsoft-bolt-br47-cobra-semi-nova",
+          "campo": "descricao",
+          "antes": "CARACTERÍSTICAS: Fabricante: Bolt; Modelo: BR47 KEYMOD ; Cor: Preto; Blowback: Sim; Com recuo B.R.S.S. (RECOIL SHOCK SYS",
+          "depois": "CARACTERÍSTICAS: Fabricante: Bolt; Modelo: BR47 KEYMOD ; Cor: Preto; Blowback: Sim; Com recuo B.R.S.S. (RECOIL SHOCK SYS"
+        },
+        {
+          "sku": "LEG-15801",
+          "slug": "rifle-airsoft-sa-c06-specna-arms-usada",
+          "campo": "descricao",
+          "antes": "CARACTERÍSTICAS: Modelo: SA-C06 CORE TAN Marca: SPECNA ARMS Elétrica Gearbox: V2 Velocidade em FPS: 310/380 Peso em gram",
+          "depois": "CARACTERÍSTICAS: Modelo: SA-C06 CORE TAN Marca: SPECNA ARMS Elétrica Gearbox: V2 Velocidade em FPS: 310/380 Peso em gram"
+        },
+        {
+          "sku": "LEG-15738",
+          "slug": "sniper-rossi-m24-storm",
+          "campo": "descricao",
+          "antes": "Descrição: Tipo de ação: Mola Marca: Rossi, COM UPGRADE DE MOLA MOLA E TDC Garantia: 03 meses (cfe. CDC) Trava de segura",
+          "depois": "Descrição: Tipo de ação: Mola Marca: Rossi, COM UPGRADE DE MOLA MOLA E TDC Garantia: 03 meses (cfe. CDC) Trava de segura"
+        }
+      ]
+    },
+    "divergencias_reais": []
+  },
+  "diff_categoria_marca": {
+    "catIgual": 1,
+    "catMuda": 309,
+    "marIgual": 158,
+    "marMuda": 152,
+    "semProduto": 0,
+    "diffAgora": 461,
+    "diffPreview": 461,
+    "novas": [],
+    "desaparecidas": []
+  },
+  "estoque": {
+    "query": {
+      "linhas": 566,
+      "soma_fisico": "0",
+      "linhas_com_saldo": 0,
+      "maior_saldo": 0,
+      "soma_reservado": "0",
+      "linhas_reservadas": 0,
+      "linhas_com_minimo": 0
+    },
+    "csv_soma": 0,
+    "csv_distintos": [
+      0
+    ],
+    "divergencias": [],
+    "reservadas": [],
+    "min_quantidade_nao_zero": 0
+  },
+  "variacoes_marcas": {
+    "produtosComMatriz": 65,
+    "variacoesTotaisCsv": 321,
+    "variacoesNovas": 0,
+    "marcas_total": 84,
+    "marcas_ausentes": [],
+    "categorias_total": 165,
+    "destino_categorias_ok": true
+  },
+  "totais_producao": {
+    "produtos": 310,
+    "variantes": 566,
+    "imagens": 631,
+    "promocoes": 67,
+    "publicados": 310,
+    "age18": 154,
+    "categorias": 165,
+    "marcas": 84,
+    "estoque_fisico_total": "0"
+  },
+  "write_set": {
+    "produtos_atualizados": 310,
+    "variantes_preco_promo_nome": 245,
+    "produtos_atualizados_por_slug_sem_variante": 65,
+    "inventory_rows_reescritas": 245,
+    "inventory_movements_previstos": 0,
+    "product_images_apagadas_e_reinseridas": 631,
+    "product_variants_inseridas": 0,
+    "marcas_inseridas": 0,
+    "categorias_inseridas": 0
+  },
+  "veredito": "PRONTO PARA O GATE (aguarda autorizacao explicita)"
+}

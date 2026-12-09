@@ -5,7 +5,7 @@ import { adminFetch, messageOf } from "../../../../lib/api";
 import { useGateRedirect } from "../../../../lib/useGate";
 
 type RowMsg = { line: number; field?: string; code: string; message: string; value?: string };
-type PreviewRow = { line: number; action: string; sku: string; slug: string; name: string; condicao: string; priceCents: number; stock: number; errors: RowMsg[]; warnings: string[] };
+type PreviewRow = { line: number; action: string; sku: string; slug: string; name: string; condicao: string; priceCents: number; stock: number; before?: { priceCents: number; stock: number } | null; errors: RowMsg[]; warnings: string[] };
 type Preview = {
   checksum: string;
   header: string[];
@@ -148,7 +148,7 @@ export default function ImportCsvPage() {
             {preview.rows?.length ? (
               <div className="overflow-x-auto"><table><thead><tr><th>Linha</th><th>Ação</th><th>SKU</th><th>Nome</th><th>Condição</th><th>Preço</th><th>Estoque</th></tr></thead>
                 <tbody>{preview.rows.slice(0, 50).map(r=>(
-                  <tr key={r.line}><td>{r.line}</td><td className={r.action==='error'?'text-[#dc2626]':r.action==='update'?'text-[#f59e0b]':'text-[#8bcf16]'}>{r.action==='create'?'criar':r.action==='update'?'atualizar (SKU)':'erro'}</td><td className="font-mono text-xs">{r.sku}</td><td>{r.name}</td><td>{r.condicao}</td><td>{brl(r.priceCents)}</td><td>{r.stock}</td></tr>
+                  <tr key={r.line}><td>{r.line}</td><td className={r.action==='error'?'text-[#dc2626]':r.action==='update'?'text-[#f59e0b]':'text-[#8bcf16]'}>{r.action==='create'?'criar':r.action==='update'?'atualizar (SKU)':'erro'}</td><td className="font-mono text-xs">{r.sku}</td><td>{r.name}</td><td>{r.condicao}</td><td>{r.before ? `${brl(r.before.priceCents)} → ` : ""}{brl(r.priceCents)}</td><td>{r.before ? `${r.before.stock} → ` : ""}{r.stock}</td></tr>
                 ))}</tbody></table></div>
             ) : null}
 

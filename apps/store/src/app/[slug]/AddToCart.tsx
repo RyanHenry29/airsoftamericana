@@ -34,6 +34,8 @@ export function AddToCart({ product, settings }: Props) {
   const [busy, setBusy] = useState<"" | "add" | "buy">("");
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
+  const [notifyEmail, setNotifyEmail] = useState("");
+  const [notifyState, setNotifyState] = useState<"idle" | "sending" | "done" | "error">("idle");
 
   const selected = variants.find((v) => v.id === variantId) ?? null;
   const inCart = selected ? (cartQty[selected.id] ?? 0) : 0;
@@ -137,6 +139,23 @@ export function AddToCart({ product, settings }: Props) {
       setError("Erro de conexão com a API.");
     } finally {
       setBusy("");
+    }
+  }
+
+  async function notifyWhenAvailable(e: React.FormEvent) {
+    e.preventDefault();
+    setNotifyState("sending");
+    try {
+      const res = await fetch("/api/newsletter", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ email: notifyEmail, source: `aviso:${product.slug}`.slice(0, 40) }),
+      });
+      if (!res.ok) throw new Error("falha");
+      setNotifyState("done");
+    } catch {
+      setNotifyState("error");
     }
   }
 
@@ -256,6 +275,39 @@ export function AddToCart({ product, settings }: Props) {
         <p className="buy__error" role="alert">
           {error}
         </p>
+      )}
+
+      {out && (
+        <form className="footer__newsletter pcard-notify" onSubmit={notifyWhenAvailable}>
+          <label className="sr-only" htmlFor="pdp-notify-email">
+            Seu e-mail para avisarmos quando o produto voltar
+          </label>
+          <input
+            id="pdp-notify-email"
+            className="footer__input"
+            type="email"
+            required
+            placeholder="E-mail para avisar quando chegar"
+            value={notifyEmail}
+            onChange={(e) => {
+              setNotifyEmail(e.target.value);
+              if (notifyState !== "idle") setNotifyState("idle");
+            }}
+          />
+          <button className="footer__btn" type="submit" disabled={notifyState === "sending"}>
+            {notifyState === "sending" ? "Enviando" : "Avise-me"}
+          </button>
+          {notifyState === "done" && (
+            <span className="pcard-notify__msg" role="status">
+              Pronto. Você será avisado quando este item voltar.
+            </span>
+          )}
+          {notifyState === "error" && (
+            <span className="pcard-notify__msg" role="alert">
+              Não foi possível cadastrar. Tente de novo.
+            </span>
+          )}
+        </form>
       )}
     </div>
   );
