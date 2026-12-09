@@ -18,7 +18,7 @@ beforeAll(async () => {
 });
 
 describe("buildCustomerAlert — mapeamento status → aviso", () => {
-  it("pagamento_aprovado gera alerto de pagamento aprovado", () => {
+  it("pagamento_aprovado gera alerta de pagamento aprovado", () => {
     const alert = buildCustomerAlert({
       order: { id: "00000000-0000-0000-0000-000000000001", number: "AA-2026-0001", customerId: "00000000-0000-0000-0000-000000000002", status: "pagamento_aprovado", totalCents: 19900 },
       toStatus: "pagamento_aprovado",
@@ -29,7 +29,7 @@ describe("buildCustomerAlert — mapeamento status → aviso", () => {
     expect(alert!.body).toContain("AA-2026-0001");
   });
 
-  it("enviado com transportadora/código gera alerto com rastreio", () => {
+  it("enviado com transportadora/código gera alerta com rastreio", () => {
     const alert = buildCustomerAlert({
       order: { id: "00000000-0000-0000-0000-000000000001", number: "AA-2026-0001", customerId: "00000000-0000-0000-0000-000000000002", status: "enviado", totalCents: 19900 },
       toStatus: "enviado",
@@ -40,7 +40,7 @@ describe("buildCustomerAlert — mapeamento status → aviso", () => {
     expect(alert!.body).toContain("ABC123XYZ");
   });
 
-  it("entregue gera alerto de entrega", () => {
+  it("entregue gera alerta de entrega", () => {
     const alert = buildCustomerAlert({
       order: { id: "00000000-0000-0000-0000-000000000001", number: "AA-2026-0001", customerId: "00000000-0000-0000-0000-000000000002", status: "entregue", totalCents: 19900 },
       toStatus: "entregue",
@@ -48,7 +48,7 @@ describe("buildCustomerAlert — mapeamento status → aviso", () => {
     expect(alert!.kind).toBe("order.entregue");
   });
 
-  it("cancelado gera alerto de severidade warning", () => {
+  it("cancelado gera alerta de severidade warning", () => {
     const alert = buildCustomerAlert({
       order: { id: "00000000-0000-0000-0000-000000000001", number: "AA-2026-0001", customerId: "00000000-0000-0000-0000-000000000002", status: "cancelado", totalCents: 19900 },
       toStatus: "cancelado",
@@ -58,7 +58,7 @@ describe("buildCustomerAlert — mapeamento status → aviso", () => {
     expect(alert!.severity).toBe("warning");
   });
 
-  it("status fora do mapeamento não gera alerto", () => {
+  it("status fora do mapeamento não gera alerta", () => {
     expect(CUSTOMER_ALERT_STATUSES).toContain("pagamento_aprovado");
     expect(CUSTOMER_ALERT_STATUSES).not.toContain("em_analise_antifraude");
     const alert = buildCustomerAlert({
@@ -85,16 +85,24 @@ describe("notifyCustomerOrderStatus — outbox e e-mail", () => {
       } as any)
       .returning();
 
+    // O outbox é global: outros testes já gravaram alertas desse tipo. A
+    // asserção precisa ser sobre a LINHA NOVA, não sobre o total da tabela —
+    // e a limpeza não pode apagar o alerta de outro teste.
+    const kindWhere = eq(schema.notifications.kind, "order.pagamento_aprovado");
+    const before = await db.select({ id: schema.notifications.id }).from(schema.notifications).where(kindWhere);
+    const beforeIds = new Set(before.map((r: any) => r.id));
+
     await notifyCustomerOrderStatus(db, config, {
       order: { id: order!.id, number: order!.number, customerId: order!.customerId, status: "pagamento_aprovado", totalCents: order!.totalCents },
       toStatus: "pagamento_aprovado",
     });
 
-    const rows = await db.select().from(schema.notifications).where(eq(schema.notifications.kind, "order.pagamento_aprovado"));
-    expect(rows).toHaveLength(1);
-    expect(rows[0]!.title).toBe("Pagamento aprovado");
-    expect(rows[0]!.body).toContain(order!.number);
+    const rows = await db.select().from(schema.notifications).where(kindWhere);
+    const created = rows.filter((r: any) => !beforeIds.has(r.id));
+    expect(created).toHaveLength(1);
+    expect(created[0]!.title).toBe("Pagamento aprovado");
+    expect(created[0]!.body).toContain(order!.number);
 
-    await db.delete(schema.notifications).where(eq(schema.notifications.kind, "order.pagamento_aprovado"));
+    await db.delete(schema.notifications).where(eq(schema.notifications.id, created[0]!.id));
   });
 });
