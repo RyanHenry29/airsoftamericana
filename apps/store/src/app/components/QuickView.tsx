@@ -1,9 +1,14 @@
 // language: TSX, file: apps/store/src/app/components/QuickView.tsx, target: Next.js App Router
 // ESPIAR: modal com foto, preço, estoque e opções do produto — renderizado só
 // com os dados já presentes no card (nenhum fetch). Comprar leva a /{slug}#comprar.
+//
+// Renderiza via portal em document.body: `position: fixed` dentro de ancestral
+// com `transform` (o card ganha translateY no hover) passa a ser relativo a ele —
+// o modal colapsava na largura do card e oscilava a cada movimento do mouse.
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import Image from "next/image";
 import Link from "next/link";
 import { ShoppingCart, X } from "lucide-react";
@@ -17,18 +22,52 @@ type Props = {
   onClose: () => void;
 };
 
+const FOCUSABLE =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
 export function QuickView({ product, settings, onClose }: Props) {
-  // Esc fecha; trava o scroll do fundo enquanto o modal está aberto.
+  const panelRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const openerRef = useRef<HTMLElement | null>(null);
+
+  // Esc fecha; Tab fica preso no dialog; foco abre no fechar e devolve ao
+  // botão ESPIAR que abriu; scroll do fundo travado enquanto aberto.
   useEffect(() => {
+    openerRef.current = document.activeElement as HTMLElement | null;
+    closeRef.current?.focus();
+
     function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") {
+        onClose();
+        return;
+      }
+      if (e.key !== "Tab") return;
+      const panel = panelRef.current;
+      if (!panel) return;
+      const items = Array.from(
+        panel.querySelectorAll<HTMLElement>(FOCUSABLE),
+      );
+      if (items.length === 0) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (!first || !last) return;
+      const active = document.activeElement;
+      if (e.shiftKey && (active === first || active === panel)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && active === last) {
+        e.preventDefault();
+        first.focus();
+      }
     }
+
     document.addEventListener("keydown", onKey);
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = prev;
+      openerRef.current?.focus?.();
     };
   }, [onClose]);
 
@@ -44,7 +83,7 @@ export function QuickView({ product, settings, onClose }: Props) {
   const description = (product.description || product.shortDescription || "").trim();
   const lead = description.length > 220 ? `${description.slice(0, 220).trimEnd()}…` : description;
 
-  return (
+  const dialog = (
     <div
       className="qv"
       role="presentation"
@@ -52,10 +91,22 @@ export function QuickView({ product, settings, onClose }: Props) {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="qv__panel" role="dialog" aria-modal="true" aria-label={`Espiar ${product.name}`}>
+      <div
+        ref={panelRef}
+        className="qv__panel"
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Espiar ${product.name}`}
+      >
         <header className="qv__head">
           <span className="qv__kicker">ESPIAR</span>
-          <button type="button" className="qv__close" onClick={onClose} aria-label="Fechar">
+          <button
+            ref={closeRef}
+            type="button"
+            className="qv__close"
+            onClick={onClose}
+            aria-label="Fechar"
+          >
             <X size={18} strokeWidth={2} aria-hidden="true" />
           </button>
         </header>
@@ -137,4 +188,8 @@ export function QuickView({ product, settings, onClose }: Props) {
       </div>
     </div>
   );
+
+  // Só monta após clique do usuário (estado inicial fechado) — document existe.
+  if (typeof document === "undefined") return null;
+  return createPortal(dialog, document.body);
 }
