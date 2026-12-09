@@ -57,3 +57,18 @@ export function getCheapestOption(options: ShippingOption[]): ShippingOption {
   if (paid.length === 0) return options[0]!;
   return paid.reduce((a, b) => (a.priceCents <= b.priceCents ? a : b));
 }
+
+/**
+ * URL pública de rastreio a partir da transportadora + código. Só existe
+ * para transportadoras com rastreamento público conhecido (Correios) — a URL
+ * é derivada do par (carrier, code), nunca inventada, e só é usada quando o
+ * código está presente. Outros carriers → null (a UI mostra só o código).
+ */
+export function trackingUrlFor(carrier: string | null | undefined, trackingCode: string | null | undefined): string | null {
+  if (!carrier || !trackingCode) return null;
+  const c = carrier.toLowerCase();
+  if (c.includes("correios") || c.includes("postal")) {
+    return `https://rastreio.correios.com.br/?codigo=${encodeURIComponent(trackingCode)}`;
+  }
+  return null;
+}

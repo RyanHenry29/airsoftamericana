@@ -4,14 +4,24 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Loader2, PackageSearch } from "lucide-react";
+import { Loader2, PackageSearch, Copy, Check } from "lucide-react";
+import { orderStatusLabel } from "@airsoft/shared";
 
 const API_URL = "";
+
+type TrackEvent = {
+  status: string;
+  label: string;
+  at: string;
+  kind: "order" | "shipment";
+  description?: string | null;
+};
 
 type TrackResult = {
   order: {
     number: string;
     status: string;
+    statusLabel: string;
     subtotalCents: number;
     discountCents: number;
     shippingCents: number;
@@ -23,35 +33,42 @@ type TrackResult = {
   shipment: {
     carrier: string;
     trackingCode: string | null;
+    trackingUrl: string | null;
     estimatedDays: number | null;
     shippedAt: string | null;
     deliveredAt: string | null;
+    estimatedDelivery: string | null;
   } | null;
   events: { status: string; description: string | null; createdAt: string }[];
   history: { toStatus: string; reason: string | null; createdAt: string }[];
+  timeline: TrackEvent[];
 };
 
-const STATUS_LABEL: Record<string, string> = {
-  aguardando_pagamento: "Aguardando pagamento",
-  pagamento_em_processamento: "Pagamento em processamento",
-  em_analise_antifraude: "Em análise antifraude",
-  aguardando_revisao_manual: "Aguardando revisão",
-  pagamento_aprovado: "Pagamento aprovado",
-  separacao: "Em separação",
-  preparando_envio: "Preparando envio",
-  enviado: "Enviado",
-  entregue: "Entregue",
-  cancelado: "Cancelado",
-  reembolsado: "Reembolsado",
-  em_disputa: "Em disputa",
-  chargeback_recebido: "Chargeback recebido",
-};
+/** Passos visíveis do acompanhamento pós-pagamento (fonte única: @airsoft/shared). */
+const TRACK_STEPS = ["Pagamento aprovado", "Em separação", "Enviado", "Entregue"] as const;
+
+function trackingStep(status: string): number {
+  switch (status) {
+    case "pagamento_aprovado":
+      return 1;
+    case "separacao":
+    case "preparando_envio":
+      return 2;
+    case "enviado":
+      return 3;
+    case "entregue":
+      return 4;
+    default:
+      return 0;
+  }
+}
 
 function brl(cents: number) {
   return (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 }
 
 function dateBr(iso: string) {
+  if (!iso) return "";
   return new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
 }
 
@@ -61,12 +78,14 @@ export function TrackForm() {
   const [result, setResult] = useState<TrackResult | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   async function track(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError("");
     setResult(null);
+    setCopied(false);
     try {
       const res = await fetch(
         `${API_URL}/api/store/orders/track?number=${encodeURIComponent(number)}&email=${encodeURIComponent(email)}`,
@@ -84,6 +103,19 @@ export function TrackForm() {
       setBusy(false);
     }
   }
+
+  async function copyCode(code: string) {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setError("Não foi possível copiar o código de rastreio.");
+    }
+  }
+
+  const step = result ? trackingStep(result.order.status) : 0;
+  const visibleSteps = step > 0 ? TRACK_STEPS.slice(0, step) : [];
 
   return (
     <>
@@ -122,12 +154,24 @@ export function TrackForm() {
           <div className="track__head">
             <div>
               <span className="sec-kicker">Pedido {result.order.number}</span>
-              <p className="track__status">
-                {STATUS_LABEL[result.order.status] ?? result.order.status}
-              </p>
+              <p className="track__status">{result.order.statusLabel}</p>
             </div>
             <span className="track__total">{brl(result.order.totalCents)}</span>
           </div>
+
+          {visibleSteps.length > 0 && (
+            <ol className="track__steps" aria-label={`Pedido ${result.order.number}: ${visibleSteps.length} de ${TRACK_STEPS.length} concluída(s)`}>
+              {TRACK_STEPS.map((label, i) => {
+                const isLast = i === visibleSteps.length - 1;
+                const state = isLast && step < TRACK_STEPS.length ? "current" : "done";
+                return (
+                  <li key={label} className={`track__step track__step--${state}`} aria-current={isLast && state === "current" ? "step" : undefined}>
+                    {label}
+                  </li>
+                );
+              })}
+            </ol>
+          )}
 
           {result.shipment && (
             <div className="track__shipment">
@@ -135,9 +179,23 @@ export function TrackForm() {
                 {result.shipment.carrier}
                 {result.shipment.trackingCode ? ` · ${result.shipment.trackingCode}` : ""}
               </strong>
-              {result.shipment.estimatedDays && (
-                <span>Previsão de {result.shipment.estimatedDays} dias úteis</span>
+              {result.shipment.trackingCode && (
+                <button type="button" className="track__copy" onClick={() => void copyCode(result.shipment!.trackingCode!)}>
+                  {copied ? <Check size={14} /> : <Copy size={14} />} {copied ? "Copiado" : "Copiar código"}
+                </button>
               )}
+              {result.shipment.trackingUrl ? (
+                <a className="track__carrier-link" href={result.shipment.trackingUrl} target="_blank" rel="noopener noreferrer">
+                  Acompanhar com a transportadora
+                </a>
+              ) : null}
+              {result.shipment.deliveredAt ? (
+                <span>Entregue em {dateBr(result.shipment.deliveredAt)}</span>
+              ) : result.shipment.estimatedDelivery ? (
+                <span>Previsão de entrega: {dateBr(result.shipment.estimatedDelivery)}</span>
+              ) : result.shipment.estimatedDays ? (
+                <span>Previsão de {result.shipment.estimatedDays} dias úteis</span>
+              ) : null}
             </div>
           )}
 
@@ -152,14 +210,14 @@ export function TrackForm() {
             ))}
           </ul>
 
-          {result.events.length > 0 && (
+          {result.timeline.length > 0 && (
             <div className="track__timeline">
-              {result.events.map((ev, index) => (
-                <div key={`${ev.status}-${index}`} className="track__event">
-                  <span className="track__dot" />
+              {result.timeline.map((ev, index) => (
+                <div key={`${ev.at}-${index}`} className={`track__event${index === result.timeline.length - 1 ? " track__event--latest" : ""}`}>
+                  <span className="track__dot" aria-hidden="true" />
                   <div>
-                    <strong>{ev.description ?? ev.status}</strong>
-                    <span>{dateBr(ev.createdAt)}</span>
+                    <strong>{ev.description ?? ev.label}</strong>
+                    <span>{dateBr(ev.at)}</span>
                   </div>
                 </div>
               ))}

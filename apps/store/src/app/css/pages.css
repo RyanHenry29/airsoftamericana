@@ -316,6 +316,71 @@
 }
 .track__event strong { display: block; font-size: 0.9rem; color: #ffffff; font-weight: 600; }
 .track__event span { font-family: var(--font-mono); font-size: 0.75rem; color: var(--dim); }
+.track__event--latest strong { color: var(--primary); font-weight: 700; }
+
+/* ----- Rastreamamento: progresso + código/links ----- */
+.track__steps {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line);
+  background: var(--panel);
+}
+.track__step {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.8rem 0.9rem;
+  border-right: 1px solid var(--line);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--dim);
+}
+.track__step:last-child { border-right: 0; }
+.track__step::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 2px;
+  background: #333;
+}
+.track__step--done { color: var(--primary); }
+.track__step--done::before { background: var(--primary); box-shadow: 0 0 0 3px rgb(139 207 22 / 0.18); }
+.track__step--current { color: #ffffff; }
+.track__step--current::before { background: var(--primary); box-shadow: 0 0 0 3px rgb(139 207 22 / 0.18); }
+@media (max-width: 640px) {
+  .track__steps { flex-direction: column; }
+  .track__step { border-right: 0; border-bottom: 1px solid var(--line); }
+  .track__step:last-child { border-bottom: 0; }
+}
+
+.track__copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  align-self: flex-start;
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  color: var(--primary);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  padding: 0.45rem 0.7rem;
+  cursor: pointer;
+}
+.track__copy:hover { border-color: var(--primary); }
+
+.track__carrier-link { color: var(--primary); font-size: 0.85rem; font-weight: 600; }
+.track__carrier-link:hover { text-decoration: underline; }
 
 /* ————— Capa de marca ————— */
 .brand-hero {

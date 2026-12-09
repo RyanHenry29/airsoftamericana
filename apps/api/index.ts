@@ -4,6 +4,7 @@
 // Não instancia o fastify (incompatível com serverless da Vercel).
 // Rotas delegam para a camada de serviços (Drizzle) — sem Fastify no runtime.
 import Fastify from "fastify";
+import type { FastifyRequest } from "fastify";
 import cookie from "@fastify/cookie";
 import cors from "@fastify/cors";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -15,6 +16,14 @@ import { withDbTrace } from "./src/db/db-trace.js";
 import { currentTrace, inFlightState, runtimePoolInfo } from "./src/db/db-trace.js";
 import { checkTraceAuth, traceAuthAllowed } from "./src/lib/trace-auth.js";
 import { describeErrorChain } from "./src/lib/error-chain.js";
+import { corsHeaders, isOriginAllowed } from "./src/lib/cors-origin.js";
+import { clientIp } from "./src/lib/client-ip.js";
+import { csrfGuard } from "./src/lib/csrf.js";
+import {
+  consumeRateLimit,
+  loginRateLimitRule,
+  registerRateLimitRule,
+} from "./src/middleware/authRateLimit.js";
 import { schema } from "./src/db/index.js";
 import { buildHome, getCommercialSettings, searchSuggestions } from "./src/services/homepage.js";
 import { getCompanyData } from "./src/services/settings.js";
@@ -29,10 +38,11 @@ import {
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { signJwt, verifyJwt } from "./src/middleware/auth.js";
 import { hashPassword, verifyPasswordDetailed } from "./src/lib/crypto.js";
-import { cartItemSchema, checkoutSchema, loginSchema, registerSchema } from "@airsoft/shared";
+import { cartItemSchema, checkoutSchema, loginSchema, orderStatusLabel, registerSchema } from "@airsoft/shared";
 import { validateCoupon } from "./src/services/coupons.js";
 import { handleCheckout } from "./src/services/checkout.js";
 import { getOrderDetailForCustomer } from "./src/services/orders.js";
+import { calculateShipping, trackingUrlFor } from "./src/services/shipping.js";
 import { routes as registerRoutes } from "./src/routes/index.js";
 import { registerMfaRoutes } from "./src/routes/mfa.js";
 import { registerWebhookRoutes } from "./src/routes/webhooks.js";
@@ -57,12 +67,24 @@ const securityHeaders = {
 function json(res: ServerResponse, status: number, body: unknown, extraHeaders: Record<string, string | string[]> = {}) {
   res.writeHead(status, {
     "content-type": "application/json; charset=utf-8",
-    "access-control-allow-origin": "*",
-    "access-control-allow-credentials": "true",
     ...securityHeaders,
     ...extraHeaders,
   } as any);
   res.end(JSON.stringify(body));
+}
+
+/**
+ * Cabeçalhos CORS da resposta.
+ *
+ * A origem NÃO é refletida por padrão: o painel e a loja chamam a API pela
+ * mesma origem (proxy do Next.js), então nenhum browser precisa de CORS.
+ * `access-control-allow-origin: *` com `credentials: true` era uma
+ * contradição que o browser rejeita, e refletir o `Origin` do pedido dava
+ * qualquer site acesso às respostas autenticadas.
+ */
+function applyCors(res: ServerResponse, origin: string): void {
+  const headers = corsHeaders(origin);
+  for (const [key, value] of Object.entries(headers)) res.setHeader(key, value);
 }
 
 function parseCookies(req: IncomingMessage): Record<string, string> {
@@ -101,12 +123,164 @@ function isDelegatedPath(path: string, method: string): boolean {
 
 let fastifyAppPromise: Promise<ReturnType<typeof Fastify>> | null = null;
 
+type HealthDb = {
+  status: string;
+  pmax?: number;
+  ctmo?: number;
+  inst?: string;
+  inl?: number;
+  inpk?: number;
+};
+
+type HealthBody = { ok: boolean; timestamp: string; db?: HealthDb };
+
+/**
+ * Corpo do healthcheck.
+ *
+ * PÚBLICO e sempre 200 — independente do banco, do header de telemetria e do
+ * token. O monitoramento não depende de nada disto. A telemetria detalhada do
+ * pool exige AUTORIZAÇÃO independente do header `x-db-trace`: o caller precisa
+ * apresentar o token (`DB_TRACE_TOKEN`) em `x-db-trace-token` ou
+ * `Authorization: Bearer`. Sem token configurado, o endpoint nunca revela
+ * `pmax`/`ctmo`/`inst`/`inl`/`inpk`.
+ *
+ *MESMA função serve o handler cru (Vercel) e a rota Fastify (local/E2E) —
+ * o contrato não pode divergir entre os dois runtimes.
+ */
+function healthPayload(headers: Record<string, string | string[] | undefined>): HealthBody {
+  const body: HealthBody = {
+    ok: true,
+    timestamp: new Date().toISOString(),
+  };
+
+  const wantsTrace = headers["x-db-trace"] !== undefined;
+  if (!wantsTrace) {
+    body.db = { status: "trace_not_requested" };
+    return body;
+  }
+
+  const auth = checkTraceAuth(headers as never);
+  if (!auth.allowed) {
+    // 200 com status genérico: o healthcheck não vira canal de erro, e o
+    // cliente não recebe nenhuma métrica de infraestrutura.
+    body.db = { status: auth.reason === "not_configured" ? "trace_disabled" : "trace_unauthorized" };
+    return body;
+  }
+
+  try {
+    const t = currentTrace();
+    const live = inFlightState();
+    const runtime = runtimePoolInfo();
+    if (runtime.instanceId === "") {
+      // O banco ainda NÃO foi inicializado neste processo (inicialização
+      // preguiçosa no primeiro acesso). Reportar "connected" com `pmax=0`
+      // seria mentira: não existe pool para descrever. O healthcheck
+      // continua 200 — só a telemetria de pool fica indisponível.
+      body.db = {
+        status: "db_uninitialized",
+        inl: live.current,
+        inpk: live.peak,
+      };
+    } else if (t) {
+      // O trace carrega pmax/ctmo/inst/inl/inpk; `inl`/`inpk` são o estado AO
+      // VIVO do processo (nunca snapshot).
+      body.db = {
+        status: "connected",
+        pmax: t.poolMax ?? runtime.poolMax,
+        ctmo: t.acquireTimeoutMs ?? runtime.acquireTimeoutMs,
+        inst: t.inst ?? runtime.instanceId,
+        inl: t.inFlightCurrent ?? live.current,
+        inpk: t.inFlightPeak ?? live.peak,
+      };
+    } else {
+      body.db = { status: "trace_unavailable" };
+    }
+  } catch {
+    body.db = { status: "trace_error" };
+  }
+  return body;
+}
+
+/**
+ * Handler de erro da API.
+ *
+ * Erro interno NÃO vaza para o cliente: o handler padrão do Fastify devolve
+ * `err.message`, e a mensagem do Drizzle carrega a consulta ("Failed query:
+ * select ..."). O cliente recebe 500 genérico; o detalhe fica no log.
+ * Erros de aplicação (< 500) preservam código e mensagem.
+ */
+export function apiErrorHandler(
+  error: Error & { statusCode?: number; status?: number; code?: string; details?: unknown },
+  request: { method: string; url: string },
+  reply: { status: (code: number) => { send: (body: unknown) => unknown } },
+): unknown {
+  const status =
+    typeof error.statusCode === "number"
+      ? error.statusCode
+      : typeof error.status === "number"
+        ? error.status
+        : 500;
+  if (status >= 500) {
+    console.error(`[api] ${request.method} ${request.url}:`, describeErrorChain(error));
+    return reply.status(status).send({
+      error: { code: "internal_error", message: "Erro interno do servidor" },
+    });
+  }
+  const code = typeof error.code === "string" ? error.code : "request_error";
+  return reply.status(status).send({
+    error: {
+      code,
+      message: error.message || "Erro na requisição",
+      ...(error.details === undefined ? {} : { details: error.details }),
+    },
+  });
+}
+
 async function getFastifyApp() {
   if (!fastifyAppPromise) {
     fastifyAppPromise = (async () => {
       const app = Fastify({ logger: false, trustProxy: true });
       await app.register(cookie);
-      await app.register(cors, { origin: true, credentials: true });
+
+      // Corpo CRU preservado: a assinatura do webhook do provedor é
+      // calculada sobre os bytes originais do corpo. O parser padrão do
+      // Fastify descarta os bytes (entrega só o objeto parseado) — com ele, a
+      // re-serialização quebra o digest e toda notificação legítima é
+      // rejeitada com 401.
+      app.removeContentTypeParser("application/json");
+      app.addContentTypeParser(
+        "application/json",
+        { parseAs: "string", bodyLimit: 1024 * 1024 },
+        (req, body, done) => {
+          const raw = typeof body === "string" ? body : "";
+          (req as FastifyRequest & { rawBody?: string }).rawBody = raw;
+          try {
+            done(null, raw ? JSON.parse(raw) : {});
+          } catch (err) {
+            done(err as Error, undefined);
+          }
+        },
+      );
+      // CORS FECHADO: só as origens de `CORS_ORIGINS` recebem resposta com
+      // credencial. Refletir qualquer origem transformava o painel em API
+      // pública para qualquer site. O painel e a loja falam com a API pela
+      // mesma origem (proxy do Next.js) — não perdem nada.
+      await app.register(cors, {
+        origin: (origin, cb) => cb(null, isOriginAllowed(origin)),
+        credentials: true,
+      });
+
+      // Erro interno NÃO vaza para o cliente: o handler padrão do Fastify
+      // devolve `err.message`, e a mensagem do Drizzle carrega a consulta
+      // ("Failed query: select ..."). O cliente recebe 500 genérico; o
+      // detalhe fica no log do servidor.
+      app.setErrorHandler(apiErrorHandler as never);
+
+      // CSRF em TODO o painel: a guarda só atua em mutações de `/api/admin`
+      // (ela mesma decide o escopo). Antes, apenas 4 das 68 mutações
+      // conferiam o token — qualquer site com o cookie parecia autorizado.
+      app.addHook("preHandler", csrfGuard);
+
       // Runtime serverless: pooler em transaction mode (DATABASE_URL_RUNTIME).
       const db = await getDb(runtimeDatabaseUrl(process.env));
       (app as any).db = db;
@@ -123,6 +297,15 @@ async function getFastifyApp() {
       await registerRoutes(app, config as any, db);
       try { registerMfaRoutes(app, db); } catch {}
       try { await registerWebhookRoutes(app, db); } catch {}
+
+      // Healthcheck no runtime Fastify (local, E2E, dev). O handler cru da
+      // Vercel já respondia /healthz; sem esta rota o servidor Fastify
+      // devolvia 404 — e o harness E2E (que espera /healthz para seguir) nunca
+      // saía da espera. Mesmo contrato, mesma função: os dois runtimes não
+      // podem divergir.
+      app.get("/healthz", async (request, reply) => {
+        return reply.status(200).send(healthPayload(request.headers as never));
+      });
 
       // Recuperação no boot (AUD-15/ponto 1 e 8 da revisão): eventos
       // persistidos mas não aplicados (crash, corrida checkout×webhook) e
@@ -240,14 +423,80 @@ function intParam(value: string | undefined): number | undefined {
   return Number.isFinite(parsed) ? parsed : undefined;
 }
 
+/** Teto do corpo aceito pelo handler cru (evita exaustão de memória). */
+const MAX_BODY_BYTES = 256 * 1024;
+
+class BodyTooLargeError extends Error {
+  constructor() {
+    super("corpo da requisição acima do limite");
+    this.name = "BodyTooLargeError";
+  }
+}
+
+/**
+ * Limite de tentativas no handler CRU (o caminho de produção).
+ *
+ * Antes, só as rotas Fastify tinham limite: no runtime da Vercel o login, o
+ * cadastro e o Google respondiam sem nenhuma proteção contra força bruta.
+ * O núcleo é o mesmo das rotas Fastify — mesma regra, mesma janela.
+ */
+function rateLimited(
+  res: ServerResponse,
+  req: IncomingMessage,
+  rule: { scope: string; max: number; windowMs: number; blockMs: number; message: string },
+): boolean {
+  // E2E isolado: evita colisão de balde IP entre specs (lockout de conta no
+  // banco permanece ativo).
+  if (process.env.NODE_ENV === "test" && process.env.E2E_READY === "1") return false;
+  const ip = clientIp(
+    req.headers as Record<string, string | string[] | undefined>,
+    req.socket?.remoteAddress,
+  );
+  const { allowed, retryAfterSeconds } = consumeRateLimit(rule, ip);
+  if (allowed) return false;
+  res.setHeader("retry-after", String(retryAfterSeconds));
+  json(res, 429, {
+    error: {
+      code: "rate_limited",
+      message: rule.message,
+      details: { retryAfterSeconds },
+    },
+  });
+  return true;
+}
+
 async function readBody(req: IncomingMessage): Promise<unknown> {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     let data = "";
-    req.on("data", (chunk) => { data += chunk; });
+    let size = 0;
+    let tooLarge = false;
+    req.on("data", (chunk) => {
+      size += chunk.length;
+      if (size > MAX_BODY_BYTES) {
+        // O corpo excedeu o teto: descarta o resto (sem acumular memória) e
+        // responde 413 quando o cliente terminar de enviar. Destruir o socket
+        // aqui derrubaria a conexão antes da resposta — o cliente veria
+        // "socket closed" em vez do 413.
+        tooLarge = true;
+        data = "";
+        return;
+      }
+      if (!tooLarge) data += chunk;
+    });
     req.on("end", () => {
+      if (tooLarge) {
+        reject(new BodyTooLargeError());
+        return;
+      }
       try { resolve(data ? JSON.parse(data) : {}); } catch { resolve({}); }
     });
-    req.on("error", () => resolve({}));
+    req.on("error", () => {
+      if (tooLarge) {
+        reject(new BodyTooLargeError());
+        return;
+      }
+      resolve({});
+    });
   });
 }
 
@@ -274,91 +523,30 @@ async function handleRequest(
 ): Promise<void> {
   const method = req.method ?? "GET";
   const { path, query } = parseUrl(req.url ?? "/");
+  const origin = (req.headers.origin as string) || "";
+  const delegated = isDelegatedPath(path, method);
+
+  // CORS do caminho do handler cru: só origem autorizada recebe o header.
+  // (As rotas delegadas respondem pelo Fastify, que tem a própria política.)
+  if (!delegated) applyCors(res, origin);
 
   if (path === "/healthz") {
-    // O healthcheck é PÚBLICO e sempre 200 — independente do banco, do header
-    // de telemetria e do token. O monitoramento da Vercel não depende de nada
-    // disto.
-    //
-    // As métricas detalhadas do pool exigem AUTORIZAÇÃO independente do header
-    // `x-db-trace`: o caller precisa apresentar o token (`DB_TRACE_TOKEN`) em
-    // `x-db-trace-token` ou `Authorization: Bearer`. Sem token configurado, o
-    // endpoint nunca revela `pmax`/`ctmo`/`inst`/`inl`/`inpk`.
-    type HealthDb = {
-      status: string;
-      pmax?: number;
-      ctmo?: number;
-      inst?: string;
-      inl?: number;
-      inpk?: number;
-    };
-    const body: { ok: boolean; timestamp: string; db?: HealthDb } = {
-      ok: true,
-      timestamp: new Date().toISOString(),
-    };
-
-    const wantsTrace = req.headers["x-db-trace"] !== undefined;
-    if (!wantsTrace) {
-      body.db = { status: "trace_not_requested" };
-      return json(res, 200, body);
-    }
-
-    const auth = checkTraceAuth(req.headers);
-    if (!auth.allowed) {
-      // 200 com status genérico: o healthcheck não vira canal de erro, e o
-      // cliente não recebe nenhuma métrica de infraestrutura.
-      body.db = { status: auth.reason === "not_configured" ? "trace_disabled" : "trace_unauthorized" };
-      return json(res, 200, body);
-    }
-
-    try {
-      const t = currentTrace();
-      const live = inFlightState();
-      const runtime = runtimePoolInfo();
-      if (runtime.instanceId === "") {
-        // O banco ainda NÃO foi inicializado neste processo (inicialização
-        // preguiçosa no primeiro acesso). Reportar "connected" com `pmax=0`
-        // seria mentira: não existe pool para descrever. O healthcheck
-        // continua 200 — só a telemetria de pool fica indisponível.
-        body.db = {
-          status: "db_uninitialized",
-          inl: live.current,
-          inpk: live.peak,
-        };
-      } else if (t) {
-        // O trace carrega pmax/ctmo/inst/inl/inpk; `inl`/`inpk` são o estado AO
-        // VIVO do processo (nunca snapshot).
-        body.db = {
-          status: "connected",
-          pmax: t.poolMax ?? runtime.poolMax,
-          ctmo: t.acquireTimeoutMs ?? runtime.acquireTimeoutMs,
-          inst: t.inst ?? runtime.instanceId,
-          inl: t.inFlightCurrent ?? live.current,
-          inpk: t.inFlightPeak ?? live.peak,
-        };
-      } else {
-        body.db = { status: "trace_unavailable" };
-      }
-    } catch {
-      body.db = { status: "trace_error" };
-    }
-    return json(res, 200, body);
+    return json(res, 200, healthPayload(req.headers));
   }
   if (path === "/") return json(res, 200, { name: "Airsoft Americana API", version: "0.1.0" });
 
-  const origin = (req.headers.origin as string) || "";
   if (method === "OPTIONS") {
     res.writeHead(204, {
-      "access-control-allow-origin": origin || "*",
-      "access-control-allow-credentials": "true",
+      ...corsHeaders(origin),
       "access-control-allow-methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
       "access-control-allow-headers": "content-type, authorization, cookie, x-csrf-token",
+      ...(origin ? { vary: "Origin" } : {}),
     });
     res.end();
     return;
   }
 
-  if (isDelegatedPath(path, method)) {
+  if (delegated) {
     try {
       await delegateToFastify(req, res);
     } catch (e) {
@@ -371,6 +559,11 @@ async function handleRequest(
   try {
     await route(method, path, query, req, res);
   } catch (e) {
+    if (e instanceof BodyTooLargeError) {
+      return json(res, 413, {
+        error: { code: "payload_too_large", message: `Corpo da requisição acima de ${MAX_BODY_BYTES} bytes` },
+      });
+    }
     console.error(`[api] ${method} ${path}:`, describeErrorChain(e));
     json(res, 500, { error: { code: "internal_error", message: "Erro interno do servidor" } });
   }
@@ -544,11 +737,15 @@ async function route(
     const shipments = await db.select().from(schema.shipments).where(eq(schema.shipments.orderId, order.id)).orderBy(asc(schema.shipments.createdAt));
     const events = shipments.length ? await db.select().from(schema.shippingEvents).where(eq(schema.shippingEvents.shipmentId, shipments[0]!.id)).orderBy(asc(schema.shippingEvents.createdAt)) : [];
     const history = await db.select({ toStatus: schema.orderStatusHistory.toStatus, reason: schema.orderStatusHistory.reason, createdAt: schema.orderStatusHistory.createdAt }).from(schema.orderStatusHistory).where(eq(schema.orderStatusHistory.orderId, order.id)).orderBy(asc(schema.orderStatusHistory.createdAt));
+    const timeline = [...history.map((h: any) => ({ status: h.toStatus, label: orderStatusLabel(h.toStatus), at: h.createdAt, kind: "order" as const, description: h.reason })), ...events.map((e: any) => ({ status: e.status, label: orderStatusLabel(e.status), at: e.createdAt, kind: "shipment" as const, description: e.description }))].sort((a: any, b: any) => new Date(a.at).getTime() - new Date(b.at).getTime());
+    const shipmentRow = shipments[0];
+    const shipment = shipmentRow ? { carrier: shipmentRow.carrier, trackingCode: shipmentRow.trackingCode, trackingUrl: trackingUrlFor(shipmentRow.carrier, shipmentRow.trackingCode), estimatedDays: shipmentRow.estimatedDays, shippedAt: shipmentRow.shippedAt, deliveredAt: shipmentRow.deliveredAt, estimatedDelivery: shipmentRow.deliveredAt ? shipmentRow.deliveredAt : shipmentRow.shippedAt && shipmentRow.estimatedDays != null ? new Date(new Date(shipmentRow.shippedAt).getTime() + shipmentRow.estimatedDays * 24 * 60 * 60 * 1000).toISOString() : null } : null;
     return json(res, 200, {
-      order: { number: order.number, status: order.status, subtotalCents: order.subtotalCents, discountCents: order.discountCents, shippingCents: order.shippingCents, totalCents: order.totalCents, paymentMethod: order.paymentMethod, createdAt: order.createdAt, updatedAt: order.updatedAt },
+      order: { number: order.number, status: order.status, statusLabel: orderStatusLabel(order.status), subtotalCents: order.subtotalCents, discountCents: order.discountCents, shippingCents: order.shippingCents, totalCents: order.totalCents, paymentMethod: order.paymentMethod, createdAt: order.createdAt, updatedAt: order.updatedAt },
       items,
-      shipment: shipments[0] ? { carrier: shipments[0].carrier, trackingCode: shipments[0].trackingCode, estimatedDays: shipments[0].estimatedDays, shippedAt: shipments[0].shippedAt, deliveredAt: shipments[0].deliveredAt } : null,
+      shipment,
       events, history,
+      timeline,
     });
   }
 
@@ -605,6 +802,7 @@ async function route(
 
   // ── Auth: Google (Supabase token → aa_customer session) ───────────────────
   if (method === "POST" && path === "/api/auth/google") {
+    if (rateLimited(res, req, loginRateLimitRule(config))) return;
     const body = (await readBody(req)) as { accessToken?: unknown };
     const accessToken = typeof body.accessToken === "string" ? body.accessToken.trim() : "";
     if (!accessToken) return json(res, 400, { error: { code: "invalid_input", message: "Token de acesso ausente" } });
@@ -674,6 +872,7 @@ async function route(
 
   // ── Auth: login ───────────────────────────────────────────────────────────
   if (method === "POST" && path === "/api/auth/login") {
+    if (rateLimited(res, req, loginRateLimitRule(config))) return;
     const parsed = loginSchema.safeParse(await readBody(req));
     if (!parsed.success) return json(res, 400, { error: { code: "invalid_input", message: "Dados inválidos", details: parsed.error.flatten() } });
     const { email, password } = parsed.data;
@@ -690,6 +889,7 @@ async function route(
 
   // ── Auth: register ────────────────────────────────────────────────────────
   if (method === "POST" && path === "/api/auth/register") {
+    if (rateLimited(res, req, registerRateLimitRule(config))) return;
     const parsed = registerSchema.safeParse(await readBody(req));
     if (!parsed.success) return json(res, 400, { error: { code: "invalid_input", message: "Dados inválidos", details: parsed.error.flatten() } });
     const { name, email, password, cpf, phone } = parsed.data;

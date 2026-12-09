@@ -6,6 +6,8 @@ import { listProducts, getProductBySlug, type SortKey } from "../services/catalo
 import { buildHome, getCommercialSettings, searchSuggestions } from "../services/homepage.js";
 import { getCompanyData } from "../services/settings.js";
 import { registerBlogRoutes } from "./blog.js";
+import { decodeHtmlEntities, orderStatusLabel } from "@airsoft/shared";
+import { trackingUrlFor } from "../services/shipping.js";
 import {
   childrenOf,
   countProductsByCategory,
@@ -110,15 +112,19 @@ export function registerStorefrontRoutes(app: FastifyInstance, db: Db): void {
       .filter((c) => !c.parentId)
       .map((root) => ({
         ...root,
+        name: decodeHtmlEntities(root.name),
+        description: root.description ? decodeHtmlEntities(root.description) : root.description,
         children: rows
           .filter((c) => c.parentId === root.id)
           .map((child) => ({
             ...child,
+            name: decodeHtmlEntities(child.name),
+            description: child.description ? decodeHtmlEntities(child.description) : child.description,
             children: rows
               .filter((g) => g.parentId === child.id)
               .map((g) => ({
                 id: g.id,
-                name: g.name,
+                name: decodeHtmlEntities(g.name),
                 slug: g.slug,
                 ageRestricted: g.ageRestricted,
                 parentId: g.parentId,
@@ -150,10 +156,10 @@ export function registerStorefrontRoutes(app: FastifyInstance, db: Db): void {
 
     const items = rows.map((brand) => ({
       id: brand.id,
-      name: brand.name,
+      name: decodeHtmlEntities(brand.name),
       slug: brand.slug,
       logoUrl: brand.logoUrl,
-      description: brand.description,
+      description: brand.description ? decodeHtmlEntities(brand.description) : brand.description,
       productCount: countByBrand.get(brand.id) ?? 0,
     }));
     reply.send(items);
@@ -192,7 +198,7 @@ export function registerStorefrontRoutes(app: FastifyInstance, db: Db): void {
       );
       return {
         id: child.id,
-        name: child.name,
+        name: decodeHtmlEntities(child.name),
         slug: child.slug,
         imageUrl: child.imageUrl,
         ageRestricted: child.ageRestricted,
@@ -202,15 +208,15 @@ export function registerStorefrontRoutes(app: FastifyInstance, db: Db): void {
 
     reply.send({
       id: node.id,
-      name: node.name,
+      name: decodeHtmlEntities(node.name),
       slug: node.slug,
-      description: node.description,
+      description: node.description ? decodeHtmlEntities(node.description) : node.description,
       // Sem foto própria, a subcategoria herda a do departamento — página sem
       // imagem parece página quebrada.
       imageUrl: node.imageUrl ?? parent?.imageUrl ?? null,
       ageRestricted: node.ageRestricted,
       parent: parent
-        ? { id: parent.id, name: parent.name, slug: parent.slug, imageUrl: parent.imageUrl }
+        ? { id: parent.id, name: decodeHtmlEntities(parent.name), slug: parent.slug, imageUrl: parent.imageUrl }
         : null,
       children,
       products: products.products,
@@ -295,30 +301,60 @@ export function registerStorefrontRoutes(app: FastifyInstance, db: Db): void {
       .where(eq(schema.orderStatusHistory.orderId, order.id))
       .orderBy(asc(schema.orderStatusHistory.createdAt));
 
+    // Linha do tempo unificada (auditoria Fase 5): eventos de pedido +
+    // eventos de expedição no mesmo eixo cronológico, com rótulo comercial
+    // vindo da fonte única (@airsoft/shared) e nunca texto de status cru.
+    const timeline = [...history.map((h) => ({
+      status: h.toStatus,
+      label: orderStatusLabel(h.toStatus),
+      at: h.createdAt instanceof Date ? h.createdAt.toISOString() : h.createdAt,
+      kind: "order" as const,
+      description: h.reason,
+    })), ...events.map((e) => ({
+      status: e.status,
+      label: orderStatusLabel(e.status),
+      at: e.createdAt instanceof Date ? e.createdAt.toISOString() : e.createdAt,
+      kind: "shipment" as const,
+      description: e.description,
+    }))].sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime());
+
+    const shipmentRow = shipments[0];
+    const shipment = shipmentRow
+      ? {
+          carrier: shipmentRow.carrier,
+          trackingCode: shipmentRow.trackingCode,
+          trackingUrl: trackingUrlFor(shipmentRow.carrier, shipmentRow.trackingCode),
+          estimatedDays: shipmentRow.estimatedDays,
+          shippedAt: shipmentRow.shippedAt instanceof Date ? shipmentRow.shippedAt.toISOString() : shipmentRow.shippedAt,
+          deliveredAt: shipmentRow.deliveredAt instanceof Date ? shipmentRow.deliveredAt.toISOString() : shipmentRow.deliveredAt,
+          estimatedDelivery: shipmentRow.deliveredAt
+            ? shipmentRow.deliveredAt instanceof Date
+              ? shipmentRow.deliveredAt.toISOString()
+              : shipmentRow.deliveredAt
+            : shipmentRow.shippedAt && shipmentRow.estimatedDays != null
+              ? new Date((shipmentRow.shippedAt instanceof Date ? shipmentRow.shippedAt : new Date(shipmentRow.shippedAt)).getTime() + shipmentRow.estimatedDays * 24 * 60 * 60 * 1000).toISOString()
+              : null,
+        }
+      : null;
+
     reply.send({
       order: {
         number: order.number,
         status: order.status,
+        statusLabel: orderStatusLabel(order.status),
         subtotalCents: order.subtotalCents,
         discountCents: order.discountCents,
         shippingCents: order.shippingCents,
         totalCents: order.totalCents,
         paymentMethod: order.paymentMethod,
-        createdAt: order.createdAt,
-        updatedAt: order.updatedAt,
+        createdAt: order.createdAt instanceof Date ? order.createdAt.toISOString() : order.createdAt,
+        updatedAt: order.updatedAt instanceof Date ? order.updatedAt.toISOString() : order.updatedAt,
       },
       items,
-      shipment: shipments[0]
-        ? {
-            carrier: shipments[0].carrier,
-            trackingCode: shipments[0].trackingCode,
-            estimatedDays: shipments[0].estimatedDays,
-            shippedAt: shipments[0].shippedAt,
-            deliveredAt: shipments[0].deliveredAt,
-          }
-        : null,
+      shipment,
       events,
       history,
+      timeline,
     });
   });
 
