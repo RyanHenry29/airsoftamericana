@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "next dev -p 3001",
+    "dev": "next dev --webpack -p 3001",
     "build": "next build",
     "vercel-build": "cd packages/shared && npm run build && cd ../../apps/admin && npm run build",
     "start": "next start -p 3001",
