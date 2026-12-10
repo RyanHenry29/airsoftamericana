@@ -7,7 +7,8 @@ import { checkOrderVolume, nextOrderNumber, transitionOrder } from "./orders.js"
 import { reserveStock } from "./inventory.js";
 import { assessRisk, saveAssessment } from "./fraud.js";
 import { validateCoupon, incrementCouponUsage } from "./coupons.js";
-import { calculateShipping, getCheapestOption, type ShippingOption } from "./shipping.js";
+import { getCheapestOption, type ShippingOption } from "./shipping.js";
+import { resolveShippingOptions } from "./shipping/quote.js";
 import { getCommercialSettings, getFreeShippingFromCents } from "./settings.js";
 import { resolveActiveAdapter, loadGatewayConfig, isSandboxProvider, type QueryPaymentResult } from "./payments/types.js";
 import { initAdapters } from "./payments/index.js";
@@ -82,13 +83,50 @@ export async function handleCheckout(
     idempotencyKey?: string;
   },
 ): Promise<CheckoutResult> {
+  // ---- CHK-01: visitante resolve (ou cria) o cliente pelo e-mail ANTES do
+  // hash/idempotência. E-mail de conta com senha exige login (anti-takeover).
+  let customerId = context.customerId;
+  if (!customerId) {
+    const guest = input.guest;
+    if (!guest) {
+      throw badRequest("guest_required", "Informe nome e e-mail para finalizar como visitante, ou entre na sua conta.");
+    }
+    const guestEmail = guest.email.trim().toLowerCase();
+    const [existingGuest] = await db.select().from(schema.customers).where(eq(schema.customers.email, guestEmail)).limit(1);
+    if (existingGuest?.passwordHash) {
+      throw conflict("guest_email_registered", "Este e-mail já tem conta. Entre para continuar a compra.");
+    }
+    if (existingGuest) {
+      customerId = existingGuest.id;
+      await db
+        .update(schema.customers)
+        .set({ name: guest.name, cpf: guest.cpf ?? existingGuest.cpf, phone: guest.phone ?? existingGuest.phone })
+        .where(eq(schema.customers.id, existingGuest.id));
+    } else {
+      try {
+        const [created] = await db
+          .insert(schema.customers)
+          .values({ name: guest.name, email: guestEmail, cpf: guest.cpf ?? null, phone: guest.phone ?? null })
+          .returning();
+        customerId = created!.id;
+      } catch {
+        // Corrida: outro checkout criou o mesmo e-mail — relê e segue como visitante.
+        const [again] = await db.select().from(schema.customers).where(eq(schema.customers.email, guestEmail)).limit(1);
+        if (!again || again.passwordHash) {
+          throw conflict("guest_email_registered", "Este e-mail já tem conta. Entre para continuar a compra.");
+        }
+        customerId = again.id;
+      }
+    }
+  }
+
   // ---- Hash semântico do payload: TUDO que muda o significado financeiro
   // do pedido (ponto 3 da revisão): itens, método, endereço, cupom, serviço
   // de frete, parcelamento, notas. Sem componente temporal — é o payloadHash
   // comparado em toda reutilização de Idempotency-Key.
   const semanticHash = sha256(
     JSON.stringify({
-      c: context.customerId,
+      c: customerId,
       i: input.items,
       t: input.paymentMethod,
       a: input.address,
@@ -96,6 +134,8 @@ export async function handleCheckout(
       sh: input.shippingService ?? null,
       ins: input.installments ?? null,
       n: input.customerNotes ?? null,
+      bd: input.birthDate ?? null,
+      g: input.guest?.email ?? null,
     }),
   );
   // Chave automática (sem header): fingerprint + janela de 5 min — retry
@@ -107,7 +147,7 @@ export async function handleCheckout(
   // idempotency_keys com unique — dois checkouts idênticos concorrentes
   // resolvem para UM pedido, mesmo em múltiplas instâncias e após
   // reinicialização (o estado vive no banco, não em memória).
-  const idemKey = `checkout:${context.customerId}:${context.idempotencyKey ?? fingerprint}`;
+  const idemKey = `checkout:${customerId}:${context.idempotencyKey ?? fingerprint}`;
   const [existingIdem] = await db
     .select()
     .from(schema.idempotencyKeys)
@@ -214,7 +254,7 @@ export async function handleCheckout(
 
   // Frete grátis: o limite vem do settings (banco), nunca do ambiente.
   const freeShippingFromCents = await getFreeShippingFromCents(db);
-  const shippingOptions = calculateShipping({
+  const shippingOptions = await resolveShippingOptions(db, {
     zip: input.address.zip,
     subtotalCents,
     totalWeightGrams,
@@ -245,7 +285,7 @@ export async function handleCheckout(
   }
   if (amountCents < 0) amountCents = 0;
 
-  const volumeCheck = await checkOrderVolume(db, { customerId: context.customerId, totalCents: amountCents });
+  const volumeCheck = await checkOrderVolume(db, { customerId, totalCents: amountCents });
   if (!volumeCheck.allowed) {
     throw conflict("volume_exceeded", volumeCheck.reason ?? "Cota diária de pedidos excedida");
   }
@@ -255,27 +295,34 @@ export async function handleCheckout(
   const orderNumber = await nextOrderNumber(db);
   const day = new Date().toISOString().slice(0, 10);
 
-  const customerRows = await db.select().from(schema.customers).where(eq(schema.customers.id, context.customerId));
+  const customerRows = await db.select().from(schema.customers).where(eq(schema.customers.id, customerId));
   const customer = customerRows[0];
   if (!customer) throw notFound("Cliente não encontrado");
 
   if (requiresAgeGate) {
     const ageConfirmed = (input as { ageConfirmed?: boolean }).ageConfirmed === true;
+    // CHK-04: nascimento informado agora no checkout vale como prova — valida
+    // os 18+ e grava bornAt/ageVerifiedAt no cliente para as próximas compras.
+    let bornAt = customer.bornAt ? new Date(customer.bornAt) : null;
+    const informedBornAt = input.birthDate ? new Date(`${input.birthDate}T12:00:00Z`) : null;
+    if (informedBornAt && !Number.isNaN(informedBornAt.getTime())) bornAt = informedBornAt;
     let isAdult = false;
     if (customer.ageVerifiedAt) {
       isAdult = true;
-    } else if (customer.bornAt) {
-      const born = new Date(customer.bornAt);
+    } else if (bornAt) {
       const now = new Date();
-      let age = now.getFullYear() - born.getFullYear();
-      const m = now.getMonth() - born.getMonth();
-      if (m < 0 || (m === 0 && now.getDate() < born.getDate())) age--;
+      let age = now.getFullYear() - bornAt.getFullYear();
+      const m = now.getMonth() - bornAt.getMonth();
+      if (m < 0 || (m === 0 && now.getDate() < bornAt.getDate())) age--;
       isAdult = age >= 18;
+      if (isAdult && informedBornAt) {
+        await db.update(schema.customers).set({ bornAt: informedBornAt, ageVerifiedAt: new Date() }).where(eq(schema.customers.id, customerId));
+      }
     }
     if (!isAdult || !ageConfirmed) {
       throw badRequest(
         "age_verification_required",
-        "Este pedido contém itens com restrição 18+. Confirme que você tem 18 anos ou mais para continuar.",
+        "Este pedido contém itens com restrição 18+. Informe a data de nascimento e confirme que você tem 18 anos ou mais para continuar.",
       );
     }
   }
@@ -315,7 +362,7 @@ export async function handleCheckout(
       await tx.insert(schema.orders).values({
         id: orderId,
         number: orderNumber,
-        customerId: context.customerId,
+        customerId,
         // AUD-15: o pedido NASCE aguardando_pagamento e SAI dele apenas pelo
         // resultado financeiro do provedor (ou decisão humana). A criação da
         // cobrança não é resultado.
@@ -406,7 +453,7 @@ export async function handleCheckout(
       .from(schema.orders)
       .where(
         and(
-          eq(schema.orders.customerId, context.customerId),
+          eq(schema.orders.customerId, customerId),
           gte(schema.orders.createdAt, new Date(Date.now() - 24 * 60 * 60 * 1000)),
         ),
       )
@@ -419,19 +466,19 @@ export async function handleCheckout(
       .innerJoin(schema.orders, eq(schema.payments.orderId, schema.orders.id))
       .where(
         and(
-          eq(schema.orders.customerId, context.customerId),
+          eq(schema.orders.customerId, customerId),
           eq(schema.payments.status, "recusado"),
           gte(schema.payments.createdAt, new Date(Date.now() - 24 * 60 * 60 * 1000)),
         ),
       )
   )[0]?.n ?? 0;
 
-  const customerAddresses = await db.select().from(schema.customerAddresses).where(eq(schema.customerAddresses.customerId, context.customerId));
+  const customerAddresses = await db.select().from(schema.customerAddresses).where(eq(schema.customerAddresses.customerId, customerId));
   const addressDivergent = customerAddresses.length > 0 && !customerAddresses.some((a) => a.zip === input.address.zip);
 
   const risk = await assessRisk(db, {
     orderId,
-    customerId: context.customerId,
+    customerId,
     customerEmail: customer.email,
     customerCpf: customer.cpf,
     totalCents: amountCents,
@@ -443,7 +490,7 @@ export async function handleCheckout(
   });
   await saveAssessment(db, {
     orderId,
-    customerId: context.customerId,
+    customerId,
     customerEmail: customer.email,
     customerCpf: customer.cpf,
     totalCents: amountCents,

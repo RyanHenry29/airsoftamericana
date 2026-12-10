@@ -96,6 +96,20 @@ export const checkoutSchema = z.object({
   }),
   /** Confirmação 18+ — obrigatória quando o carrinho contém itens com restrição etária. */
   ageConfirmed: z.boolean().optional(),
+  /** Nascimento para a verificação 18+ no checkout (CHK-04); gravado no cliente. */
+  birthDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Data de nascimento inválida")
+    .optional(),
+  /** Compra como visitante (CHK-01): cria/reusa cliente sem senha pelo e-mail. */
+  guest: z
+    .object({
+      name: z.string().trim().min(2).max(120),
+      email: emailSchema,
+      cpf: z.string().regex(/^\d{11}$/).optional(),
+      phone: z.string().trim().max(20).optional(),
+    })
+    .optional(),
 });
 
 // ------------------------------------------------------------- Estoque (admin)

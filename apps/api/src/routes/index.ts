@@ -28,7 +28,7 @@ import {
 import { handleCheckout } from "../services/checkout.js";
 import { transitionOrder, getOrderDetailForCustomer } from "../services/orders.js";
 import { validateCoupon } from "../services/coupons.js";
-import { calculateShipping } from "../services/shipping.js";
+import { resolveShippingOptions } from "../services/shipping/quote.js";
 import { getFreeShippingFromCents } from "../services/settings.js";
 import { canTransition, maskCpf, maskPhone, decodeHtmlEntities, getProductReadiness, type OrderStatus } from "@airsoft/shared";
 import { registerAdapter, type NormalizedWebhookEvent } from "../services/payments/types.js";
@@ -367,7 +367,7 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
     // Regra de frete grátis: uma fonte só — settings.free_shipping_from_cents.
     const freeShippingFromCents = await getFreeShippingFromCents(db);
     reply.send({
-      options: calculateShipping({ zip, subtotalCents, totalWeightGrams: weight, freeShippingFromCents }),
+      options: await resolveShippingOptions(db, { zip, subtotalCents, totalWeightGrams: weight, freeShippingFromCents }),
       freeShippingFromCents,
     });
   });
@@ -399,20 +399,22 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
 
   app.post("/api/checkout", async (request, reply) => {
     const customer = await requireCustomer(request as never);
-    if (!customer) {
-      reply.status(401);
-      reply.send({ error: { code: "unauthorized", message: "Faça login para finalizar a compra" } });
-      return;
-    }
     const parsed = checkoutSchema.safeParse(request.body);
     if (!parsed.success) {
       reply.status(400);
       reply.send({ error: { code: "invalid_input", message: "Dados inválidos", details: parsed.error.flatten() } });
       return;
     }
+    // CHK-01: visitante bem-formado (guest no payload) finaliza sem sessão; o
+    // serviço resolve o cliente pelo e-mail e recusa e-mail de conta com senha.
+    if (!customer && !parsed.data.guest) {
+      reply.status(401);
+      reply.send({ error: { code: "unauthorized", message: "Entre na conta ou informe nome e e-mail para finalizar como visitante" } });
+      return;
+    }
     try {
       const result = await handleCheckout(db, parsed.data, {
-        customerId: customer.id,
+        customerId: customer?.id ?? "",
         ip: request.ip,
         correlationId: request.id,
         idempotencyKey: (request.headers["idempotency-key"] as string | undefined)?.slice(0, 160),
@@ -1518,10 +1520,10 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
           const [product] = await tx
             .insert(products)
             .values({
-              name: data.name,
+              name: decodeHtmlEntities(String(data.name)),
               slug: data.slug,
-              description: data.description,
-              shortDescription: (data as any).shortDescription ?? "",
+              description: decodeHtmlEntities(String(data.description ?? "")),
+              shortDescription: decodeHtmlEntities(String((data as any).shortDescription ?? "")),
               categoryId: data.categoryId,
               brandId: data.brandId ?? null,
               ageRestricted,
@@ -1608,10 +1610,10 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
       const actorLabel = (request as any).user?.email ?? role ?? null;
       const set: Record<string, any> = {};
       if (body.archived === true) { body.published = false; body.featured = false; }
-      if (body.name !== undefined) set.name = String(body.name).trim().slice(0, 160);
+      if (body.name !== undefined) set.name = decodeHtmlEntities(String(body.name).trim()).slice(0, 160);
       if (body.slug !== undefined) set.slug = String(body.slug).trim();
-      if (body.description !== undefined) set.description = String(body.description);
-      if (body.shortDescription !== undefined) set.shortDescription = String(body.shortDescription).slice(0, 500);
+      if (body.description !== undefined) set.description = decodeHtmlEntities(String(body.description));
+      if (body.shortDescription !== undefined) set.shortDescription = decodeHtmlEntities(String(body.shortDescription)).slice(0, 500);
       if (body.categoryId !== undefined) set.categoryId = body.categoryId;
       if (body.brandId !== undefined) set.brandId = body.brandId || null;
       if (body.ageRestricted !== undefined) set.ageRestricted = !!body.ageRestricted;
