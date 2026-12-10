@@ -120,7 +120,10 @@ function isDelegatedPath(path: string, method: string): boolean {
     path.startsWith("/api/customer/addresses") ||
     (method === "PUT" && path === "/api/auth/me") ||
     // Esqueci a senha: rate-limit e serviço de e-mail vivem no Fastify.
-    (method === "POST" && (path === "/api/auth/forgot-password" || path === "/api/auth/reset-password"))
+    (method === "POST" && (path === "/api/auth/forgot-password" || path === "/api/auth/reset-password")) ||
+    // Diagnóstico detalhado: rota registrada no Fastify (registerHealthDetailed);
+    // sem delegar, o handler cru respondia 404 em produção.
+    (method === "GET" && path === "/health/detailed")
   );
 }
 
