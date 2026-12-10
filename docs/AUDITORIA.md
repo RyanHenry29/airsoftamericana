@@ -103,7 +103,8 @@ Critérios verificados contra a suíte de testes; sem evidência, permanecem abe
       *(evidência: `storefront-track.test.ts` (e-mail de terceiro → 404), `orders.test.ts` (escopo do dono))*
 - [x] Sem estoque não vende: concorrência entre dois checkouts.
       *(evidência: `checkout.test.ts` (concorrência de estoque), `price-stock-transactional.test.ts` (serialização, reservado nunca violado))*
-- [ ] Frete e total no servidor prevalecem sobre o navegador.
+- [x] Frete e total no servidor prevalecem sobre o navegador.
+      *(evidência: `vitest/checkout-e2e.test.ts` — servidor recalcula preço, desconto, frete e total; valores do navegador são sugestão)*
 - [ ] Falha do provedor deixa pedido com diagnóstico no painel.
 - [x] Cada mudança importante aparece no histórico administrativo.
       *(evidência: `audit.test.ts`, `audit.immutability.test.ts`)*
