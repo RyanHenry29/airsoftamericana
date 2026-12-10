@@ -117,13 +117,18 @@ function isDelegatedPath(path: string, method: string): boolean {
     // (PUT /api/auth/me; GET/POST/PUT/DELETE abaixo). O GET /api/auth/me
     // continua no handler crudo — é chamado em toda página e não precisa
     // do peso do Fastify.
-    path.startsWith("/api/customer/addresses") ||
+    // Conta do cliente no Fastify: endereços, avatar (implementação única) e
+    // cancelamento de pedido — sem delegar, o handler cru respondia 404.
+    path.startsWith("/api/customer/") ||
     (method === "PUT" && path === "/api/auth/me") ||
     // Esqueci a senha: rate-limit e serviço de e-mail vivem no Fastify.
     (method === "POST" && (path === "/api/auth/forgot-password" || path === "/api/auth/reset-password")) ||
     // Diagnóstico detalhado: rota registrada no Fastify (registerHealthDetailed);
     // sem delegar, o handler cru respondia 404 em produção.
-    (method === "GET" && path === "/health/detailed")
+    (method === "GET" && path === "/health/detailed") ||
+    // Reviews/perguntas da PDP: implementação única no Fastify (moderação no
+    // painel); sem delegar, a loja recebia 404 em produção.
+    (path.startsWith("/api/store/products/") && (path.endsWith("/reviews") || path.endsWith("/questions")))
   );
 }
 
