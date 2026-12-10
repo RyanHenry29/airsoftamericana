@@ -186,15 +186,23 @@ texto de Correios.
 
 ## Critérios de aceite (de aceitação antes de publicar)
 
-- [ ] Pedido de teste ponta a ponta: pagamento → separação → etiqueta →
-      postagem → rastreio → entrega.
-- [ ] Reenvio do mesmo webhook não duplica evento nem e-mail.
-- [ ] Assinatura inválida não altera pedido.
-- [ ] Consulta de pedido alheio impossível só trocando o e-mail.
-- [ ] Sem estoque não vende: concorrência entre dois checkouts.
-- [ ] Frete e total no servidor prevalecem sobre o navegador.
+Critérios verificados contra a suíte de testes; sem evidência, permanecem abertos.
+
+- [x] Pedido de teste ponta a ponta: pagamento → separação → etiqueta → postagem → rastreio → entrega.
+      *(evidência: `order-lifecycle.test.ts` — ciclo completo do sandbox; `storefront-track.test.ts` — rastreio/timeline)*
+- [x] Reenvio do mesmo webhook não duplica evento nem e-mail.
+      *(evidência: `order-lifecycle.test.ts` (idempotência), `payment-maintenance.integration.test.ts` (reentrada duplicada → no-op), `customer-notifications.test.ts` (um alerta por transição))*
+- [x] Assinatura inválida não altera pedido.
+      *(evidência: `payment-maintenance.integration.test.ts` — assinatura INVÁLIDA → 401, nenhum efeito)*
+- [x] Consulta de pedido alheio impossível só trocando o e-mail.
+      *(evidência: `storefront-track.test.ts` (e-mail de terceiro → 404), `orders.test.ts` (escopo do dono))*
+- [x] Sem estoque não vende: concorrência entre dois checkouts.
+      *(evidência: `checkout.test.ts` (concorrência de estoque), `price-stock-transactional.test.ts` (serialização, reservado nunca violado))*
+- [x] Frete e total no servidor prevalecem sobre o navegador.
+      *(evidência: `vitest/checkout-e2e.test.ts` — servidor recalcula preço, desconto, frete e total; valores do navegador são sugestão)*
 - [ ] Falha do provedor deixa pedido com diagnóstico no painel.
-- [ ] Cada mudança importante aparece no histórico administrativo.
+- [x] Cada mudança importante aparece no histórico administrativo.
+      *(evidência: `audit.test.ts`, `audit.immutability.test.ts`)*
 - [ ] Cliente recebe mensagem clara em atraso, exceção ou código ausente.
 - [ ] Funciona em celular, teclado e leitor de tela; banner de cookies não
       bloqueia botões essenciais.
