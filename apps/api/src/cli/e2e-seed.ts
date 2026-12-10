@@ -129,6 +129,9 @@ async function main() {
     await db.insert(schema.products).values({ id: pid, name: "[DEMO] E2E Produto", slug: "demo-e2e-produto", shortDescription: "DEMO", description: "Produto DEMO para E2E.", categoryId: ecat.id, brandId: ebrand.id, ageRestricted: false, featured: true, published: true, condicao: "novo" } as any).onConflictDoNothing({ target: schema.products.slug } as any);
     await db.insert(schema.productVariants).values({ id: vid, productId: pid, sku: "DEMO-E2E-SKU-001", name: "Padrao", priceCents: 19900, active: true, weightGrams: 500 } as any).onConflictDoNothing({ target: schema.productVariants.sku } as any);
     await db.insert(schema.inventory).values({ variantId: vid, physical: 10, reserved: 0, minQuantity: 2 } as any).onConflictDoNothing({ target: schema.inventory.variantId } as any);
+    // CAT-02: sem foto o produto demo não aparece na vitrine pública (o spec
+    // de ESPIAR/QuickView depende dele no catálogo).
+    await db.insert(schema.productImages).values({ productId: pid, url: "https://example.invalid/demo-e2e-produto.jpg", alt: "[DEMO] E2E Produto", position: 0 } as any);
   }
 
   // imprime APENAS identificadores/tokens de convite e secrets de TOTP de TESTE (ambiente isolado E2E)
