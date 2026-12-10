@@ -1502,6 +1502,16 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
       const videos = Array.isArray((data as any).videos) ? (data as any).videos : [];
       const technical = (data as any).technical && typeof (data as any).technical === "object" ? (data as any).technical : {};
       const publishedAt = data.published ? new Date() : null;
+      // CAT-12: sem flag explícita, o produto herda a restrição 18+ da categoria.
+      let ageRestricted = data.ageRestricted;
+      if (ageRestricted === undefined) {
+        const [cat] = await db
+          .select({ ageRestricted: categories.ageRestricted })
+          .from(categories)
+          .where(eq(categories.id, data.categoryId))
+          .limit(1);
+        ageRestricted = cat?.ageRestricted ?? false;
+      }
       try {
         // FASE3-ATOMIC-PRODUCT: produto+variantes+invent?rio+hist?rico+auditoria em transa??o ?nica
         const { product, variants } = await (db as any).transaction(async (tx: any) => {
@@ -1514,7 +1524,7 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
               shortDescription: (data as any).shortDescription ?? "",
               categoryId: data.categoryId,
               brandId: data.brandId ?? null,
-              ageRestricted: data.ageRestricted,
+              ageRestricted,
               featured: data.featured,
               published: data.published,
               condicao,
@@ -1605,6 +1615,15 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
       if (body.categoryId !== undefined) set.categoryId = body.categoryId;
       if (body.brandId !== undefined) set.brandId = body.brandId || null;
       if (body.ageRestricted !== undefined) set.ageRestricted = !!body.ageRestricted;
+      // CAT-12: trocou de categoria sem flag explícita → herda a regra da nova.
+      if (body.categoryId !== undefined && body.ageRestricted === undefined && body.categoryId !== before.categoryId) {
+        const [cat] = await db
+          .select({ ageRestricted: categories.ageRestricted })
+          .from(categories)
+          .where(eq(categories.id, body.categoryId))
+          .limit(1);
+        if (cat) set.ageRestricted = cat.ageRestricted;
+      }
       if (body.featured !== undefined) set.featured = !!body.featured;
       if (body.tags !== undefined) set.tags = String(body.tags).slice(0, 500);
       if (body.seoTitle !== undefined) set.seoTitle = String(body.seoTitle).slice(0, 200);

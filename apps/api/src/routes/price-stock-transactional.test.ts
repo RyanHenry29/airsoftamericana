@@ -117,6 +117,39 @@ describe("Criação atômica de produto (POST /api/admin/products)", () => {
     await app.close();
   });
 
+  it("CAT-12: produto sem flag explícita herda a restrição 18+ da categoria; explícita vence", async () => {
+    const app = await buildAppIndex();
+    const a = await makeAuthed("superadmin");
+    const slugCat = `cat-18-${RUN}`;
+    await db.insert(schema.categories).values({ name: `[DEMO] ${slugCat}`, slug: slugCat, description: "", ageRestricted: true, active: true, position: 0 } as any).onConflictDoNothing({ target: schema.categories.slug } as any);
+    const [cat] = await db.select({ id: schema.categories.id }).from(schema.categories).where(eq(schema.categories.slug, slugCat)).limit(1);
+    const catId = cat!.id;
+    const baseVariant = { name: "V", priceCents: 1000, stockPhysical: 1, stockMin: 0, weightGrams: 100, active: true };
+
+    const inherited = await app.inject({
+      method: "POST", url: "/api/admin/products",
+      cookies: { aa_session: a.token }, headers: { "x-csrf-token": a.csrf },
+      payload: {
+        name: "[DEMO] Herda 18", slug: `herda18-${RUN}`, description: "d", categoryId: catId, featured: false, published: false,
+        variants: [{ ...baseVariant, sku: `HERDA18-${RUN}` }],
+      },
+    });
+    expect(inherited.statusCode, inherited.body).toBe(201);
+    expect(inherited.json().product.ageRestricted).toBe(true);
+
+    const explicit = await app.inject({
+      method: "POST", url: "/api/admin/products",
+      cookies: { aa_session: a.token }, headers: { "x-csrf-token": a.csrf },
+      payload: {
+        name: "[DEMO] Explícito livre", slug: `expliv-${RUN}`, description: "d", categoryId: catId, ageRestricted: false, featured: false, published: false,
+        variants: [{ ...baseVariant, sku: `EXPLIV-${RUN}` }],
+      },
+    });
+    expect(explicit.statusCode, explicit.body).toBe(201);
+    expect(explicit.json().product.ageRestricted).toBe(false);
+    await app.close();
+  });
+
   it("rollback total quando variante falha (SKU duplicado na mesma requisição) — nenhum produto/variante/inventário/histórico órfão", async () => {
     const app = await buildAppIndex();
     const a = await makeAuthed("superadmin");

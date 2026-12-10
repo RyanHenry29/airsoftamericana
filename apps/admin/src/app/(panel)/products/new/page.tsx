@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { API_URL, adminFetch } from "../../../../lib/api";
 import { ImagePicker } from "../../../components/ImagePicker";
 
-type Category = { id: string; name: string; slug: string };
+type Category = { id: string; name: string; slug: string; ageRestricted?: boolean };
 type Brand = { id: string; name: string; slug: string };
 
 export default function NewProductPage() {
@@ -52,7 +52,7 @@ export default function NewProductPage() {
       ]);
       setCats(Array.isArray(c) ? c : []);
       setBrands(Array.isArray(b) ? b : []);
-      if (Array.isArray(c) && c[0]) setData((d) => ({ ...d, categoryId: c[0].id }));
+      if (Array.isArray(c) && c[0]) setData((d) => ({ ...d, categoryId: c[0].id, ageRestricted: !!c[0].ageRestricted }));
     }
     load();
   }, []);
@@ -150,7 +150,7 @@ export default function NewProductPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div className="field">
             <label htmlFor="categoryId">Categoria</label>
-            <select id="categoryId" className="select" value={data.categoryId} onChange={(e) => setData({ ...data, categoryId: e.target.value })}>
+            <select id="categoryId" className="select" value={data.categoryId} onChange={(e) => { const cat = cats.find((c) => c.id === e.target.value); setData({ ...data, categoryId: e.target.value, ...(cat ? { ageRestricted: !!cat.ageRestricted } : {}) }); }}>
               {cats.map((c) => (
                 <option key={c.id} value={c.id}>{c.name}</option>
               ))}

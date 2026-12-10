@@ -169,7 +169,8 @@ export const productSchema = z.object({
   categoryId: z.string().min(1),
   brandId: z.string().min(1).optional(),
   /** Restrição 18+ por categoria/produto (conformidade legal). */
-  ageRestricted: z.boolean().default(false),
+  // Sem default: omitido = herda a restrição da categoria (CAT-12) no servidor.
+  ageRestricted: z.boolean().optional(),
   featured: z.boolean().default(false),
   published: z.boolean().default(false),
   variants: z.array(productVariantSchema).min(1),
