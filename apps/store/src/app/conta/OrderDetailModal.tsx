@@ -37,6 +37,8 @@ type DetailOrder = {
   paymentMethod: "pix" | "cartao" | "boleto" | null;
   addressJson: Record<string, string | null | undefined> | null;
   customerNotes?: string | null;
+  invoiceKey?: string | null;
+  invoiceUrl?: string | null;
   createdAt: string;
 };
 
@@ -187,9 +189,8 @@ export function OrderDetailModal({
   const [added, setAdded] = useState(0);
   const [itemErrors, setItemErrors] = useState<Record<string, string>>({});
 
-  useEffect(() => {
-    let alive = true;
-    (async () => {
+  const loadDetail = useCallback(
+    async (applyChoices: boolean) => {
       try {
         const res = await fetchWithTimeout(`${API_URL}/api/orders/${encodeURIComponent(orderNumber)}`, {
           credentials: "include",
@@ -200,30 +201,43 @@ export function OrderDetailModal({
           payment?: OrderPayment;
           error?: { message?: string };
         };
-        if (!alive) return;
         if (!res.ok || !json.order) {
-          setFailure(json.error?.message ?? "Pedido não encontrado.");
+          if (applyChoices) setFailure(json.error?.message ?? "Pedido não encontrado.");
           return;
         }
         const items = json.items ?? [];
         setDetail({ order: json.order, items });
         setPayment(json.payment ?? null);
-        const initial: Record<string, Choice> = {};
-        for (const item of items) {
-          const v = defaultVariant(item);
-          if (v) initial[item.id] = { variantId: v.id, qty: Math.min(999, Math.max(1, item.quantity)) };
+        if (applyChoices) {
+          const initial: Record<string, Choice> = {};
+          for (const item of items) {
+            const v = defaultVariant(item);
+            if (v) initial[item.id] = { variantId: v.id, qty: Math.min(999, Math.max(1, item.quantity)) };
+          }
+          setChoices(initial);
         }
-        setChoices(initial);
       } catch {
-        if (alive) setFailure("Erro de conexão com a API.");
+        if (applyChoices) setFailure("Erro de conexão com a API.");
       } finally {
-        if (alive) setLoading(false);
+        if (applyChoices) setLoading(false);
       }
-    })();
-    return () => {
-      alive = false;
-    };
-  }, [orderNumber]);
+    },
+    [orderNumber],
+  );
+
+  useEffect(() => {
+    void loadDetail(true);
+  }, [loadDetail]);
+
+  // CHK-06: pagamento pendente se atualiza sozinho até o gateway decidir.
+  const paymentStatus = payment?.status;
+  useEffect(() => {
+    if (paymentStatus !== "pendente" && paymentStatus !== "autorizado") return;
+    const t = window.setInterval(() => {
+      void loadDetail(false);
+    }, 5000);
+    return () => window.clearInterval(t);
+  }, [paymentStatus, loadDetail]);
 
   // Esc fecha; trava o scroll do fundo enquanto o modal está aberto.
   useEffect(() => {
@@ -418,6 +432,18 @@ export function OrderDetailModal({
               {payment && <PaymentBlock payment={payment} />}
 
               <AddressBlock address={order.addressJson} />
+
+              {order.invoiceKey || order.invoiceUrl ? (
+                <div className="omodal__block">
+                  <span className="omodal__label">Nota fiscal</span>
+                  {order.invoiceUrl ? (
+                    <a href={order.invoiceUrl} target="_blank" rel="noopener noreferrer" className="omodal__addr">
+                      Abrir nota fiscal
+                    </a>
+                  ) : null}
+                  {order.invoiceKey ? <p className="omodal__addr">Chave: {order.invoiceKey}</p> : null}
+                </div>
+              ) : null}
 
               {order.customerNotes && (
                 <div className="omodal__block">

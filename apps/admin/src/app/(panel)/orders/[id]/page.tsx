@@ -82,6 +82,8 @@ type Detail = {
     addressJson: Record<string, unknown>;
     customerName: string;
     customerEmail: string;
+    invoiceKey?: string | null;
+    invoiceUrl?: string | null;
   };
   customer: { id: string; name: string; email: string; cpf: string | null; phone: string | null } | null;
   items: OrderItem[];
@@ -242,6 +244,7 @@ export default function OrderDetailPage() {
   const [meBuyingId, setMeBuyingId] = useState<number | null>(null);
   const [meQuote, setMeQuote] = useState<MeQuoteResult | null>(null);
   const [refundForm, setRefundForm] = useState({ amount: "", reason: "" });
+  const [invoiceForm, setInvoiceForm] = useState({ key: "", url: "" });
   const [copied, setCopied] = useState(false);
   useGateRedirect(failure);
 
@@ -264,6 +267,14 @@ export default function OrderDetailPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    if (data) {
+      setInvoiceForm({ key: data.order.invoiceKey ?? "", url: data.order.invoiceUrl ?? "" });
+    }
+    // Só recarrega os campos quando troca de pedido.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data?.order.id]);
 
   const timeline = useMemo(() => {
     if (!data) return [];
@@ -452,6 +463,26 @@ export default function OrderDetailPage() {
     } catch (e) {
       setFailure(e);
       setActionError(messageOf(e, "Falha ao estornar o pagamento."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveInvoice() {
+    if (!data || busy) return;
+    setBusy(true);
+    setActionError("");
+    setNotice("");
+    try {
+      await adminJson(`/api/admin/orders/${data.order.id}/invoice`, {
+        method: "PATCH",
+        body: JSON.stringify({ invoiceKey: invoiceForm.key, invoiceUrl: invoiceForm.url }),
+      });
+      setNotice("Nota fiscal anexada ao pedido.");
+      await load();
+    } catch (e) {
+      setFailure(e);
+      setActionError(messageOf(e, "Falha ao salvar a nota fiscal."));
     } finally {
       setBusy(false);
     }
@@ -970,6 +1001,33 @@ export default function OrderDetailPage() {
                 Abrir rastreio no provedor
               </a>
             ) : null}
+            <form
+              className="mt-5 flex flex-col gap-2 border-t border-[#111] pt-4"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void saveInvoice();
+              }}
+            >
+              <span className="font-mono text-[0.7rem] uppercase tracking-widest text-[#666]">Nota fiscal (manual)</span>
+              <input
+                className="input"
+                aria-label="Chave da NF-e (44 dígitos)"
+                value={invoiceForm.key}
+                onChange={(e) => setInvoiceForm({ ...invoiceForm, key: e.target.value })}
+                placeholder="Chave de acesso (44 dígitos)"
+                inputMode="numeric"
+              />
+              <input
+                className="input"
+                aria-label="URL da nota fiscal"
+                value={invoiceForm.url}
+                onChange={(e) => setInvoiceForm({ ...invoiceForm, url: e.target.value })}
+                placeholder="URL pública da nota (https://…)"
+              />
+              <button type="submit" className="btn-secondary px-4 py-2" disabled={busy}>
+                Salvar nota fiscal
+              </button>
+            </form>
           </div>
 
           {order.customerNotes ? (

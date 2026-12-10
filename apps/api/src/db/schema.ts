@@ -444,6 +444,9 @@ export const orders = pgTable(
     termsVersion: varchar("terms_version", { length: 20 }),
     termsAcceptedAt: timestamp("terms_accepted_at", { withTimezone: true }),
     termsIp: varchar("terms_ip", { length: 45 }),
+    /** NF-e manual (PED-06): chave de acesso (44 dígitos) e URL pública/XML quando emitida fora do sistema. */
+    invoiceKey: varchar("invoice_key", { length: 44 }),
+    invoiceUrl: text("invoice_url"),
     volumeDay: varchar("volume_day", { length: 10 }),
     riskLevel: varchar("risk_level", { length: 16 }),
     riskScore: integer("risk_score").default(0),

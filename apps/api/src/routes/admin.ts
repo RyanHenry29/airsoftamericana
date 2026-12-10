@@ -1425,6 +1425,40 @@ await db.delete(schema.categories).where(eq(schema.categories.id, id));
     reply.send({ shipment });
   });
 
+  // NF-e manual (PED-06): anexa chave/URL da nota emitida fora do sistema.
+  app.patch("/api/admin/orders/:id/invoice", { preHandler: [A, adminGuard("orders", "update")] }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const body = (request.body ?? {}) as { invoiceKey?: unknown; invoiceUrl?: unknown };
+    const set: Record<string, unknown> = {};
+    if (body.invoiceKey !== undefined) {
+      const key = String(body.invoiceKey ?? "").replace(/\D/g, "");
+      if (key.length > 0 && key.length !== 44) {
+        reply.status(400);
+        return reply.send({ error: { code: "invalid_input", message: "Chave da NF-e deve ter 44 dígitos." } });
+      }
+      set.invoiceKey = key || null;
+    }
+    if (body.invoiceUrl !== undefined) {
+      const url = String(body.invoiceUrl ?? "").trim();
+      if (url && !/^https?:\/\//i.test(url)) {
+        reply.status(400);
+        return reply.send({ error: { code: "invalid_input", message: "URL da nota fiscal deve começar com http(s)://." } });
+      }
+      set.invoiceUrl = url || null;
+    }
+    if (Object.keys(set).length === 0) {
+      reply.status(400);
+      return reply.send({ error: { code: "invalid_input", message: "Informe a chave ou a URL da nota fiscal." } });
+    }
+    const [row] = await db.update(schema.orders).set({ ...(set as any), updatedAt: new Date() }).where(eq(schema.orders.id, id)).returning();
+    if (!row) {
+      reply.status(404);
+      return reply.send({ error: { code: "not_found", message: "Pedido não encontrado." } });
+    }
+    await audit(request, "order.invoice_updated", "orders", id);
+    reply.send({ order: { id: row.id, invoiceKey: (row as any).invoiceKey ?? null, invoiceUrl: (row as any).invoiceUrl ?? null } });
+  });
+
   app.get("/api/admin/orders/:id/shipment", { preHandler: [A, adminGuard("orders","read")] }, async (request, reply) => {
     const { id } = request.params as { id: string };
     const shipments = await db.select().from(schema.shipments).where(eq(schema.shipments.orderId, id));

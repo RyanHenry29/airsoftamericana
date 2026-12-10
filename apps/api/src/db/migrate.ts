@@ -1415,6 +1415,15 @@ export const MIGRATION_STEPS: MigrationStep[] = [
       `ALTER TABLE "product_variants" ADD COLUMN IF NOT EXISTS "height_cm" integer;`,
     ],
   },
+  {
+    name: "041_orders_invoice",
+    description:
+      "NF-e manual por pedido (PED-06): chave de acesso (44 dígitos) e URL da nota emitida fora do sistema, anexadas ao pedido pelo admin e visíveis ao cliente. Aditivo e idempotente; pedidos antigos nascem nulos.",
+    statements: [
+      `ALTER TABLE "orders" ADD COLUMN IF NOT EXISTS "invoice_key" varchar(44);`,
+      `ALTER TABLE "orders" ADD COLUMN IF NOT EXISTS "invoice_url" text;`,
+    ],
+  },
 ];
 
 /**
