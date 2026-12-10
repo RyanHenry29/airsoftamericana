@@ -173,7 +173,7 @@ export interface PaymentAdapter {
   ): boolean;
   parseWebhook(rawBody: string): NormalizedWebhookEvent;
   /** Consulta o estado no provedor — base da reconciliação e da validação de webhook. */
-  queryPayment?(providerTransactionId: string): Promise<QueryPaymentResult>;
+  queryPayment?(providerTransactionId: string): Promise<QueryPaymentResult | null>;
   /**
    * Consulta pelo NOSSO orderId — resolve timeout ambíguo: se a cobrança
    * existe no provedor, o pedido não é cancelado e o estoque fica reservado

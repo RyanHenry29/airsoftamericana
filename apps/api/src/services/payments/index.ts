@@ -12,8 +12,14 @@ import { SandboxAdapter } from "./sandbox.js";
 import { MercadoPagoAdapter } from "./mercadopago.js";
 import { PagBankAdapter } from "./pagbank.js";
 import { CieloAdapter } from "./cielo.js";
+import { GenericPaymentAdapter } from "./generic-adapter.js";
 import { config } from "../../config.js";
 import { audit } from "../../lib/audit.js";
+import { gatewayConfigs } from "../../db/schema.js";
+
+/** Linha de gateway_config no formato esperado por decryptCredentials. */
+type GatewayRow = Parameters<typeof decryptCredentials>[0];
+import { eq } from "drizzle-orm";
 import type { Db } from "../../db/index.js";
 
 export async function initAdapters(db: Db): Promise<void> {
@@ -47,9 +53,14 @@ export async function initAdapters(db: Db): Promise<void> {
   const pgRow = await loadGatewayConfig(db, "pagbank");
   if (pgRow && pgRow.enabled) {
     try {
-      const creds = decryptCredentials(pgRow);
+      const creds = decryptCredentials(pgRow as GatewayRow);
       const key = creds.apiKey ?? creds.PAGBANK_API_KEY;
+      const accountId = creds.accountId ?? creds.MERCHANT_ACCOUNT_ID;
       if (key) {
+        // NOTA: o PagBankAdapter em produção (pagbank.ts) recebe só a apiKey.
+        // accountId/environment/baseUrl das credenciais são ignorados por ele;
+        // migrar para o pagbank-adapter.ts (novo) exige teste de protocolo.
+        void accountId;
         registerAdapter(new PagBankAdapter(key));
         clearCredentialFailure("pagbank");
       }
@@ -93,6 +104,73 @@ export async function initAdapters(db: Db): Promise<void> {
         isProductionApi() ? "production" : "sandbox",
       ),
     );
+  }
+
+  // ---------------------------------------------------------------- Gateways genéricos (universal)
+  // Carrega TODOS os gateways que não têm adapter especializado
+  const allGateways = await db.select().from(gatewayConfigs).where(eq(gatewayConfigs.enabled, true));
+  for (const gwRow of allGateways) {
+    if (["mercadopago", "pagbank", "cielo", "sandbox"].includes(gwRow.provider)) continue;
+    
+    try {
+      const creds = decryptCredentials(gwRow as GatewayRow);
+
+      // AUD-02: em produção, rejeitar sandbox (ambiente mora nas credenciais).
+      if (isProductionApi() && creds.environment === "sandbox") {
+        throw new Error(`Provider "${gwRow.provider}" configurado para sandbox em produção — recusado (AUD-02).`);
+      }
+      // Sem baseUrl/apiKey o adapter não tem como chamar o provedor: não
+      // registra (mesmo padrão de MP/PagBank — "não configurado", não 503 confuso).
+      if (!creds.baseUrl || !(creds.apiKey ?? creds.token)) continue;
+      const g = gwRow as any;
+      // Credenciais cifradas são Record<string,string>: mappings vêm como
+      // JSON serializado — parseia quando houver objeto, senão undefined.
+      const asRecord = (v: string | undefined): Record<string, string> | undefined => {
+        if (!v) return undefined;
+        try {
+          const p = JSON.parse(v) as unknown;
+          return p && typeof p === "object" && !Array.isArray(p) ? (p as Record<string, string>) : undefined;
+        } catch {
+          return undefined;
+        }
+      };
+      const asUnknownRecord = (v: string | undefined): Record<string, unknown> | undefined => {
+        if (!v) return undefined;
+        try {
+          const p = JSON.parse(v) as unknown;
+          return p && typeof p === "object" && !Array.isArray(p) ? (p as Record<string, unknown>) : undefined;
+        } catch {
+          return undefined;
+        }
+      };
+      registerAdapter(new GenericPaymentAdapter(g.provider, {
+        baseUrl: creds.baseUrl ?? "",
+        apiKey: creds.apiKey ?? creds.token ?? "",
+        accountId: creds.accountId ?? "",
+        supportedMethods: Array.isArray(g.methods) && g.methods.length > 0
+          ? g.methods.map(String)
+          : ["pix", "cartao", "boleto"],
+        createPaymentPath: creds.createPaymentPath,
+        capturePath: creds.capturePath,
+        refundPath: creds.refundPath,
+        queryPath: creds.queryPath,
+        queryByOrderPath: creds.queryByOrderPath,
+        statusField: creds.statusField,
+        orderIdField: creds.orderIdField,
+        apiKeyHeader: creds.apiKeyHeader,
+        mapRequestFields: asRecord(creds.mapRequestFields),
+        responseMapping: asRecord(creds.responseMapping),
+        statusMapping: asRecord(creds.statusMapping),
+        webhookPayloadTemplate: asRecord(creds.webhookPayloadTemplate),
+        webhookEventTypeField: creds.webhookEventTypeField,
+        pixOptions: asUnknownRecord(creds.pixOptions),
+        webhookSignatureHeader: creds.webhookSignatureHeader ?? "x-signature",
+        webhookSecret: creds.webhookSecret ?? creds.apiKey,
+      }));
+      clearCredentialFailure(gwRow.provider);
+    } catch (error) {
+      await recordCredentialFailure(db, gwRow.provider, error);
+    }
   }
 }
 

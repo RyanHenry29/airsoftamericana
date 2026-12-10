@@ -120,6 +120,10 @@ async function resolvePendingEvent(
   } catch {
     return { event, resolved: false, reason: "gateway_query_unavailable" };
   }
+  // queryPayment pode devolver null (transação não encontrada no provedor).
+  if (!remote) {
+    return { event, resolved: false, reason: "gateway_query_unavailable" };
+  }
 
   const resolvedType = EVENT_FOR_GATEWAY_STATUS[remote.status];
   if (!resolvedType) {
@@ -319,6 +323,9 @@ async function validateFinancialEvent(
     if (adapter?.queryPayment) {
       try {
         const remote = await adapter.queryPayment(payment.providerTransactionId);
+        if (!remote) {
+          return { ok: false, reason: "gateway_query_unavailable", detail: { provider: input.provider } };
+        }
         effectiveAmount = remote.amountCents ?? null;
         // Moeda da consulta também valida.
         if (remote.currency && remote.currency.toUpperCase() !== "BRL") {
