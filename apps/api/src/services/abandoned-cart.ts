@@ -105,13 +105,16 @@ export async function runAbandonedCartReminders(
   return result;
 }
 
-/** Varredura periódica (15 min) — mesmo cadência da manutenção de pagamentos. */
+/** Varredura periódica (15 min) — mesmo cadência da manutenção de pagamentos.
+ *  Roda também no boot: em serverless a instância pode viver menos que o
+ *  intervalo, e o cold start é o único momento garantido de varredura. */
 export function startAbandonedCartJob(db: Db, config: Config, intervalMs = 15 * 60 * 1000): NodeJS.Timeout {
   const run = () => {
     void runAbandonedCartReminders(db, config).catch((err) => {
       console.error("[abandoned-cart] varredura falhou:", err);
     });
   };
+  run();
   const timer = setInterval(run, intervalMs);
   timer.unref?.();
   return timer;
