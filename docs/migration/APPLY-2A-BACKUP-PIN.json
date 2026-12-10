@@ -1,0 +1,11 @@
+{
+  "backup_id": "apply2a-20261210-001515",
+  "dump_sha256": "862815e070045de299f5b2a2b819ac4cfc93e29a65739075ceac0b19b805cb61",
+  "dump_bytes": 228575,
+  "snapshot_em": "2026-12-10T03:15:17.232Z",
+  "restore_test": "RESTAURAVEL E IDENTICO",
+  "tabelas_identicas": "4/4",
+  "colunas_divergentes_no_restaurado": 0,
+  "gerado_em": "2026-12-10T03:16:26.174Z",
+  "nota": "Pin do backup validado do apply da 2a passagem. Escrito por scripts/prepare-2a-apply.mts. O gate confere dump == pin == manifesto."
+}

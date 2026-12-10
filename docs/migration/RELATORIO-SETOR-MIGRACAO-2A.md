@@ -22,9 +22,11 @@ divergência. O apply **não** foi executado: falta a autorização do titular.
 | `sha256` do artefato | `57dc8d2adf676d3aa48de8776be2abb002ba04086269d55927348386aa4787d4` |
 | Importador pinado | `apps/api/src/services/catalog-import.ts` · sha256 `09f3e1a228b3ba8bc14653ff6b4c9e27a071ec14711a19680b050fd30da7cbb6` |
 | Banco | Supabase `psswdwsvybsqrflhpuqx` · db `postgres` · PostgreSQL 17.11 · **produção** |
-| Snapshot | `2026-12-10T01:39:01.733Z` |
-| Backup | `apply2a-20261209-223859` · dump 228.575 B · sha256 `fc9afc3e241c6e535ede4fb903800f255c185404e444599925ed45c3ff456981` |
+| Snapshot | `2026-12-10T03:15:17.232Z` |
+| Backup | `apply2a-20261210-001515` · dump 228.575 B · sha256 `862815e070045de299f5b2a2b819ac4cfc93e29a65739075ceac0b19b805cb61` |
 | Rollback | `docs/migration/rollback-2a-passagem.sql` · 661.776 B · **testado** |
+| Pin | `docs/migration/APPLY-2A-BACKUP-PIN.json` — fonte de verdade do backup vigente |
+| Ciclo | `scripts/prepare-2a-apply.mts` — backup → rollback → pin → dry-run → comando |
 | Preview | `valid 310 · invalid 0 · wouldCreate 0 · wouldUpdate 310 · rejected 0` |
 | Divergências fora de texto | **0** (21 invariantes conferidas) |
 
@@ -43,10 +45,12 @@ PostgreSQL local real e comparado **byte a byte** com a origem.
 - 0 órfãos de FK no cluster restaurado; cluster derrubado depois do teste.
 - **46/46 checksums por coluna idênticos** (26 products + 8 variants + 6 inventory + 6 images).
 - Dump inclui `brands` (84) e `categories` (165) para a FK de `products` fechar.
-- Manifesto: `…\aaenv\backups\apply2a-20261209-223859\manifesto-backup.json`
+- Manifesto: `…\aaenv\backups\apply2a-20261210-001515\manifesto-backup.json`
   (`veredito_backup_validado: VALIDADO`, `restore_test.veredito: RESTAURAVEL E IDENTICO`).
-- Snapshot linha a linha: `…\apply2a-20261209-223859\snapshot-linhas.json` (1.130.220 B) —
+- Snapshot linha a linha: `…\apply2a-20261210-001515\snapshot-linhas.json` (1.130.220 B) —
   é o que permite ao gate dizer **qual linha e qual coluna** divergiram.
+- Pin versionado: `docs/migration/APPLY-2A-BACKUP-PIN.json` — o gate confere
+  **dump == pin == manifesto**.
 
 ## 3. Rollback testado
 
@@ -84,8 +88,8 @@ com o catálogo no estado validado.
 
 Consequências já aplicadas:
 
-1. Backups refeitos (`…-201316` → `…-220540` → `…-223859`) e rollback
-   regenerado e re-testado a cada vez.
+1. Backups refeitos (`…-201316` → `…-220540` → `…-223859` → `…-001515`) e
+   rollback regenerado e re-testado a cada vez.
 2. O gate passou a **abortar se o `inventory` divergir do snapshot**, mesmo que
    o valor final volte ao original.
 3. **O gate ficou preciso** (esta rodada): o backup agora guarda checksum **por
@@ -100,11 +104,16 @@ Consequências já aplicadas:
    321 variantes "fora do escopo" que estavam no CSV.
 6. **Totais pós-execução passaram a ser do escopo do CSV**, com o catálogo
    inteiro reportado à parte.
-7. O apply precisa rodar em **janela sem atividade de painel sobre estoque ou
+7. **O pin do backup saiu da constante e virou arquivo versionado**
+   (`APPLY-2A-BACKUP-PIN.json`), e o **ciclo inteiro** (backup → rollback
+   testado → pin → dry-run → comando de autorização) virou um comando:
+   `scripts/prepare-2a-apply.mts`. Refazer isso à mão foi o que custou as três
+   rodadas da madrugada. O gate também **rejeita backup com mais de 120 min**.
+8. O apply precisa rodar em **janela sem atividade de painel sobre estoque ou
    catálogo**.
 
 **Estado:** o produto de teste foi removido pela própria frente que o criou
-(catálogo voltou a 310/566/631 às 01:39Z). Backup `…-223859` validado
+(catálogo voltou a 310/566/631). Backup `…-001515` validado
 (4/4 + 46/46 colunas), rollback re-testado (4/4 + guarda), dry-run **verde**.
 
 ## 5. Write-set do apply (o que muda e o que não muda)
@@ -127,7 +136,7 @@ tocados**. A garantia presente com valor vazio não é escrita.
 |---|---|
 | Artefato (sha256 do CSV) | ✅ `57dc8d2a…7d4` |
 | Importador pinado | ✅ `09f3e1a2…cbb6` |
-| Backup validado (dump + restore test + 46/46 checksums por coluna) | ✅ `apply2a-20261209-223859` |
+| Backup validado (dump + restore test + 46/46 checksums por coluna) | ✅ `apply2a-20261210-001515` (pin versionado) |
 | Concorrência (preço, estoque, promoção, imagem, variação) | ✅ sem alteração |
 | Fingerprint × snapshot | ✅ 4/4 idênticas |
 | Checksums por coluna × snapshot | ✅ 46/46 idênticas |
@@ -143,6 +152,15 @@ Estado do catálogo em produção no momento: 310 produtos · 566 variantes ·
 154 com 18+ · **estoque físico 0** (soma 0 em 566 linhas, reservado 0, min 0).
 
 ## 7. Como autorizar (comando exato)
+
+**Antes do apply, rode o ciclo completo** — ele refaz backup, rollback testado,
+pin e dry-run, e só então imprime o comando:
+
+```bash
+npx tsx scripts/prepare-2a-apply.mts --env "<arquivo local com DATABASE_URL>"
+```
+
+Depois, com a autorização do titular:
 
 ```bash
 npx tsx scripts/apply-2a-gated.mts \
@@ -235,6 +253,8 @@ redefinição de senha ainda cai no WordPress legado.
 | `docs/migration/APPLY-2A-PREFLIGHT.json` | pré-flight bruto (21 invariantes, 353 normalizações, fingerprint, diff, estoque, write-set) |
 | `docs/migration/APPLY-2A-ROLLBACK-EVIDENCIA.json` | evidência do rollback (4/4 + guarda) |
 | `docs/migration/APPLY-2A-EXECUCAO.json` | saída do gate (dry-run agora; execução após autorização) |
+| `docs/migration/APPLY-2A-BACKUP-PIN.json` | pin versionado do backup vigente (fonte de verdade) |
+| `scripts/prepare-2a-apply.mts` | ciclo completo: backup → rollback → pin → dry-run → comando |
 | `docs/migration/RELATORIO-SETOR-MIGRACAO-2A.md` | este relatório único (para a IA que compacta e faz o deploy) |
 | `docs/migration/rollback-2a-passagem.sql` | rollback transacional com guarda (661.776 B) |
 | `docs/migration/catalogo-import-2a-passagem.csv` | artefato do apply (310 linhas) |

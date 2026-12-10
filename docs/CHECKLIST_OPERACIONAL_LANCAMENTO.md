@@ -795,10 +795,11 @@ explícita do titular.
 
 | Item | Resultado |
 |---|---|
-| Dump | `pg_dump -Fc -Z 6 --serializable-deferrable` das 4 tabelas + `brands` + `categories` · 228.575 B · sha256 `fc9afc3e…` |
+| Dump | `pg_dump -Fc -Z 6 --serializable-deferrable` das 4 tabelas + `brands` + `categories` · 228.575 B · sha256 `862815e0…` |
 | Restore test | cluster PostgreSQL 17.12 local (`initdb`) → `pg_restore --exit-on-error` → **4/4 tabelas com md5 idêntico ao snapshot** · **46/46 checksums por coluna idênticos** · **0 órfãos de FK** · cluster derrubado |
-| Manifesto | `apply2a-20261209-223859` — contagens, checksums por coluna, md5 por linha e veredito `RESTAURAVEL E IDENTICO` |
+| Manifesto | `apply2a-20261210-001515` — contagens, checksums por coluna, md5 por linha e veredito `RESTAURAVEL E IDENTICO` |
 | Snapshot linha a linha | `snapshot-linhas.json` (1.130.220 B) — valores no texto exato do servidor, para o gate apontar a linha divergente |
+| Pin | `docs/migration/APPLY-2A-BACKUP-PIN.json` — versionado; o gate confere dump == pin == manifesto |
 
 ### 2. Concorrência
 
@@ -848,6 +849,19 @@ refaz todas as verificações e aborta na primeira falha. O hash do importador �
 **pinado**: se o arquivo mudar, o gate exige aceite explícito e registra o hash.
 Nova trava `sem-linhas-fora-do-escopo`: linhas de produção fora do CSV abortam
 o apply (produto de teste de outra frente contaminaria as contagens).
+O gate também **rejeita backup com mais de 120 min** (`MAX_IDADE_BACKUP_MIN`).
+
+### 5.1 Ciclo completo de preparação
+
+`scripts/prepare-2a-apply.mts` — backup → rollback testado → pin → dry-run →
+comando de autorização, num comando só:
+
+```bash
+npx tsx scripts/prepare-2a-apply.mts --env "<arquivo local com DATABASE_URL>"
+```
+
+É o que substitui refazer backup, rollback e pin à mão — o que custou as três
+rodadas da madrugada de 09→10/12. Nada nessa etapa escreve em produção.
 
 ### 6. Painel admin — "Falha na credencial" (diagnóstico · **corrigido**)
 
@@ -867,7 +881,10 @@ WordPress legado.
 
 ### 7. Ordem operacional atualizada
 
-1. **2ª passagem: autorizar o apply** (`scripts/apply-2a-gated.mts --apply --autorizar=APPLY-2A-PRODUCAO`)
+1. **2ª passagem: preparar e autorizar o apply** — primeiro
+   `scripts/prepare-2a-apply.mts --env <arquivo.env>` (backup → rollback → pin
+   → dry-run → comando), depois
+   `scripts/apply-2a-gated.mts --apply --autorizar=APPLY-2A-PRODUCAO`
    — em janela **sem teste de estoque/catálogo em produção**
 2. **Mídia:** upload dos 765 arquivos → **só depois** o rewrite das 631 URLs
 3. **Publicar** as 61 regras de redirect (só por `workflow_dispatch` com `environment=production`, sem autoaprovar o portão)

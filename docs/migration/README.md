@@ -373,13 +373,14 @@ Relatório único para a IA que compacta e faz o deploy:
 
 | Bloco | Estado |
 |---|---|
-| Backup | `apply2a-20261209-223859` — `pg_dump -Fc -Z 6 --serializable-deferrable` (228.575 B, sha256 `fc9afc3e…`) + **restore test real** (cluster PG17 local, `pg_restore --exit-on-error`, 4/4 tabelas com md5 idêntico, **46/46 checksums por coluna idênticos**, 0 órfãos de FK) + `snapshot-linhas.json` (linha a linha, no texto do servidor) |
+| Backup | `apply2a-20261210-001515` (pin versionado em `APPLY-2A-BACKUP-PIN.json`) — `pg_dump -Fc -Z 6 --serializable-deferrable` (228.575 B, sha256 `862815e0…`) + **restore test real** (cluster PG17 local, `pg_restore --exit-on-error`, 4/4 tabelas com md5 idêntico, **46/46 checksums por coluna idênticos**, 0 órfãos de FK) + `snapshot-linhas.json` (linha a linha, no texto do servidor) |
 | Concorrência | 0 sessões não-ociosas · 0 advisory lock · fingerprint das 4 tabelas idêntico ao snapshot · **0 linhas fora do escopo do CSV** · diff categoria/marca 461 = 461 |
 | Pré-flight | `valid 310 · invalid 0 · wouldCreate 0 · wouldUpdate 310 · rejected 0` · 21 invariantes com **0 divergências reais** · 353 normalizações de texto (entidades HTML) em 207 produtos · estoque: 566 linhas, soma 0, 0 reservas, 0 `min_quantity ≠ 0` |
 | Write-set | 310 produtos · 245 variantes (preço/promoção/nome) · 245 `inventory` · 0 movimentos · 631 imagens apagadas/reinseridas · 0 inserções de variação/marca/categoria |
 | Rollback | [`rollback-2a-passagem.sql`](./rollback-2a-passagem.sql) — transacional, com guarda; **testado**: apply simulado + rollback → 4/4 byte-idênticas; guarda aborta sem escrever |
 | Execução | [`scripts/apply-2a-gated.mts`](../../scripts/apply-2a-gated.mts) — dry-run verde; exige autorização e o hash do importador pinado; **com diagnóstico de drift por linha e coluna** |
-| Scripts | [`scripts/backup-2a.mjs`](../../scripts/backup-2a.mjs) (backup novo + restore test + manifesto) · [`scripts/backup-2a-restore-test.mjs`](../../scripts/backup-2a-restore-test.mjs) (restore test de um dump existente) · [`scripts/gen-rollback-2a.mts`](../../scripts/gen-rollback-2a.mts) (gera e testa o rollback) — os três só rodam em cluster PG17 local |
+| Ciclo | [`scripts/prepare-2a-apply.mts`](../../scripts/prepare-2a-apply.mts) — **backup → rollback testado → pin → dry-run → comando de autorização** num comando só |
+| Scripts | [`scripts/backup-2a.mjs`](../../scripts/backup-2a.mjs) (backup novo + restore test + manifesto + snapshot linha a linha) · [`scripts/backup-2a-restore-test.mjs`](../../scripts/backup-2a-restore-test.mjs) (restore test de um dump existente) · [`scripts/gen-rollback-2a.mts`](../../scripts/gen-rollback-2a.mts) (gera e testa o rollback) — os três só rodam em cluster PG17 local |
 
 A diferença entre o importador **publicado** (`3baca3f`) e o **pinado no gate**
 é o `cleanText`: ele decodifica `&#8211;`/`&#215;`/`&` na entrada. Com ele, o
@@ -409,7 +410,10 @@ WordPress legado.
 
 ## Próximo passo
 
-1. **2ª passagem: autorizar o apply** — `npx tsx scripts/apply-2a-gated.mts --env <arquivo.env> --apply --autorizar=APPLY-2A-PRODUCAO`.
+1. **2ª passagem: autorizar o apply** — primeiro
+   `npx tsx scripts/prepare-2a-apply.mts --env <arquivo.env>` (backup → rollback
+   → pin → dry-run → comando), depois
+   `npx tsx scripts/apply-2a-gated.mts --env <arquivo.env> --apply --autorizar=APPLY-2A-PRODUCAO`.
    O script refaz todas as verificações e aborta sozinho se algo divergir.
    **Rodar numa janela sem teste de estoque/catálogo em produção** — as três
    interrupções até agora vieram de teste E2E do painel (seção 4.2 do pacote).

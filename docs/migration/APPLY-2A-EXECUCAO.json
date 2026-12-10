@@ -1,6 +1,6 @@
 {
   "modo": "DRY-RUN",
-  "started_at": "2026-12-10T02:47:47.726Z",
+  "started_at": "2026-12-10T04:01:17.475Z",
   "etapas": [
     {
       "etapa": "artefato-csv",
@@ -15,7 +15,12 @@
     {
       "etapa": "backup-validado",
       "ok": true,
-      "detalhe": "backup_id=apply2a-20261209-223859 dump sha256=fc9afc3e241c6e53 (pin=fc9afc3e241c6e53 manifesto=fc9afc3e241c6e53) restore_test=RESTAURAVEL E IDENTICO"
+      "detalhe": "backup_id=apply2a-20261210-001515 dump sha256=862815e070045de2 (pin=862815e070045de2 manifesto=862815e070045de2) restore_test=RESTAURAVEL E IDENTICO"
+    },
+    {
+      "etapa": "backup-atual",
+      "ok": true,
+      "detalhe": "46 min desde o snapshot (limite 120 min) · snapshot_em=2026-12-10T03:15:17.232Z"
     },
     {
       "etapa": "sem-import-em-andamento",
@@ -69,6 +74,12 @@
     }
   ],
   "bloqueios": [],
+  "backup": {
+    "backup_id": "apply2a-20261210-001515",
+    "dump_sha256": "862815e070045de299f5b2a2b819ac4cfc93e29a65739075ceac0b19b805cb61",
+    "snapshot_em": "2026-12-10T03:15:17.232Z",
+    "idade_min": 46
+  },
   "fingerprint_antes": {
     "products": {
       "linhas": 310,

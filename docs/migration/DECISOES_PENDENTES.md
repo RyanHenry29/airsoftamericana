@@ -297,7 +297,7 @@ que compacta: `docs/migration/RELATORIO-SETOR-MIGRACAO-2A.md`).
 
 | Item | Estado |
 |---|---|
-| Backup validado | `apply2a-20261209-223859` — dump `pg_dump -Fc -Z 6 --serializable-deferrable` (228.575 B, sha256 `fc9afc3e…`) + **restore test real**: cluster PG17 local, `pg_restore --exit-on-error`, 4/4 tabelas com md5 idêntico ao snapshot, **46/46 checksums por coluna idênticos**, 0 órfãos de FK, + `snapshot-linhas.json` (linha a linha) |
+| Backup validado | `apply2a-20261210-001515` (pin versionado em `APPLY-2A-BACKUP-PIN.json`) — dump `pg_dump -Fc -Z 6 --serializable-deferrable` (228.575 B, sha256 `862815e0…`) + **restore test real**: cluster PG17 local, `pg_restore --exit-on-error`, 4/4 tabelas com md5 idêntico ao snapshot, **46/46 checksums por coluna idênticos**, 0 órfãos de FK, + `snapshot-linhas.json` (linha a linha) |
 | Concorrência | 0 sessões não-ociosas · 0 advisory lock · fingerprint das 4 tabelas idêntico ao snapshot · **0 linhas fora do escopo do CSV** · diff categoria/marca 461 = 461 (0 novas, 0 desaparecidas) |
 | Pré-flight final | `valid 310 · invalid 0 · wouldCreate 0 · wouldUpdate 310 · rejected 0` · 21 invariantes com **0 divergências reais** · 353 normalizações de texto (entidades HTML decodificadas) em 207 produtos · estoque: 566 linhas, soma 0, 0 reservas, 0 `min_quantity ≠ 0` |
 | Write-set | 310 produtos · 245 variantes com preço/promoção/nome · 245 `inventory` reescritos · 0 movimentos de estoque · 631 imagens apagadas/reinseridas · 0 variações/marcas/categorias inseridas |
@@ -330,7 +330,12 @@ estado validado.
    abortam o apply;
 4. **escopo do CSV corrigido** (SKU principal + SKUs de `variations` = 631),
    e totais pós-execução passaram a ser do escopo do CSV;
-5. backup refeito (`…-223859`), rollback regenerado e re-testado, dry-run verde.
+5. backup refeito (`…-001515`), rollback regenerado e re-testado, dry-run verde;
+6. **o pin do backup saiu da constante e virou arquivo versionado**
+   (`APPLY-2A-BACKUP-PIN.json`), e o **ciclo inteiro** virou um comando:
+   `scripts/prepare-2a-apply.mts` (backup → rollback testado → pin → dry-run →
+   comando de autorização). O gate também **rejeita backup com mais de
+   120 min** — a idade do backup é a medida direta da janela de risco.
 
 **Pendência operacional:** o apply tem de rodar numa janela sem teste de
 estoque/catálogo em produção.
@@ -390,7 +395,9 @@ continuam caindo no WordPress legado. Detalhe em `APPLY-2A-PACOTE.md` §8.
 | `APPLY-2A-ROLLBACK-EVIDENCIA.json` | — | teste do rollback: 4/4 byte-idênticas + guarda abortando |
 | `APPLY-2A-EXECUCAO.json` | — | saída do script gated (dry-run agora; execução depois da autorização) |
 | `rollback-2a-passagem.sql` | — | rollback transacional com guarda, gerado do snapshot validado |
-| `scripts/apply-2a-gated.mts` | — | o gate: dry-run por padrão, apply só com `--apply --autorizar=APPLY-2A-PRODUCAO`; diagnóstico de drift por linha/coluna |
+| `scripts/apply-2a-gated.mts` | — | o gate: dry-run por padrão, apply só com `--apply --autorizar=APPLY-2A-PRODUCAO`; diagnóstico de drift por linha/coluna; pin do backup lido de arquivo versionado; rejeita backup com mais de 120 min |
+| `scripts/prepare-2a-apply.mts` | — | ciclo completo: backup → rollback testado → pin → dry-run → comando de autorização |
+| `APPLY-2A-BACKUP-PIN.json` | — | pin versionado do backup vigente (fonte de verdade do `backup_id` + sha256) |
 | `scripts/backup-2a.mjs` | — | backup novo: dump consistente + restore test (4/4 + colunas) + manifesto + snapshot linha a linha |
 | `scripts/backup-2a-restore-test.mjs` | — | restore test do backup (cluster PG17 local, md5 Snapshot × restaurado) |
 | `scripts/gen-rollback-2a.mts` | — | gera o rollback a partir do snapshot e testa (4/4 + guarda) |

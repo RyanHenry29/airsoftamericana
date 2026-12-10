@@ -8,13 +8,15 @@ Aguardando autorização explícita do titular para o apply (seção 10).
 | Data do pacote | 2026-12-10 (revisão 3, após a recorrência de concorrência — seções 4.1 e 4.2) |
 | Artefato | `docs/migration/catalogo-import-2a-passagem.csv` (310 linhas) |
 | Escopo | 310 produtos · 566 variantes · 631 imagens · 165 categorias · 84 marcas |
-| Backup | `apply2a-20261209-223859` — validado por restore test real (4/4 + 46/46 colunas) |
+| Backup | `apply2a-20261210-001515` — validado por restore test real (4/4 + 46/46 colunas) · pin em `APPLY-2A-BACKUP-PIN.json` |
 | Rollback | `docs/migration/rollback-2a-passagem.sql` — testado byte a byte (661.776 B) |
 | Script do apply | `scripts/apply-2a-gated.mts` (dry-run validado) |
+| Ciclo completo | `scripts/prepare-2a-apply.mts` — backup → rollback → pin → dry-run → comando de autorização |
 
 Evidências brutas: `APPLY-2A-PREFLIGHT.json`, `APPLY-2A-ROLLBACK-EVIDENCIA.json`,
-`APPLY-2A-EXECUCAO.json` (dry-run) e
-`C:\Users\Henryxin7\AppData\Local\Temp\opencode\aaenv\backups\apply2a-20261209-223859\manifesto-backup.json`
+`APPLY-2A-EXECUCAO.json` (dry-run), `APPLY-2A-BACKUP-PIN.json` (pin do backup
+vigente) e
+`C:\Users\Henryxin7\AppData\Local\Temp\opencode\aaenv\backups\apply2a-20261210-001515\manifesto-backup.json`
 (+ `snapshot-linhas.json` na mesma pasta).
 
 Scripts reproduzíveis (no repo, fora do pacote de produção):
@@ -25,6 +27,7 @@ Scripts reproduzíveis (no repo, fora do pacote de produção):
 | `scripts/backup-2a-restore-test.mjs` | reexecuta o restore test de um dump já existente |
 | `scripts/gen-rollback-2a.mts` | gera o `rollback-2a-passagem.sql` a partir do snapshot e **testa** o rollback (4/4 + guarda) |
 | `scripts/apply-2a-gated.mts` | o gate do apply: dry-run por padrão, apply só com token |
+| `scripts/prepare-2a-apply.mts` | **ciclo completo**: backup → rollback testado → pin → dry-run → comando de autorização |
 
 Os três primeiros só tocam o cluster local (porta 54329). Nenhum deles escreve
 em produção.
@@ -40,7 +43,7 @@ em produção.
 | Database | `postgres` |
 | Usuário | `airsoft_ddl` (ACL dedicada; nunca exposta) |
 | Servidor | PostgreSQL **17.11** · ferramentas de dump/restore **17.12** |
-| Snapshot | `2026-12-10T01:39:01.733Z` · apply autorizado só depois desse ponto |
+| Snapshot | `2026-12-10T03:15:17.232Z` · apply autorizado só depois desse ponto |
 | Ambiente | **produção** (não staging, não local) |
 
 O apply **não** passa pelo endpoint HTTP do painel. O proxy `/api/*` do admin
@@ -69,13 +72,21 @@ arquivo pinado, não o de uma versão qualquer.
 
 | Item | Valor |
 |---|---|
-| `backup_id` | `apply2a-20261209-223859` |
-| Artefato | `catalogo-4tablas.dump` — 228.575 B, sha256 `fc9afc3e241c6e535ede4fb903800f255c185404e444599925ed45c3ff456981` |
+| `backup_id` | `apply2a-20261210-001515` (fonte de verdade: `APPLY-2A-BACKUP-PIN.json`) |
+| Artefato | `catalogo-4tablas.dump` — 228.575 B, sha256 `862815e070045de299f5b2a2b819ac4cfc93e29a65739075ceac0b19b805cb61` |
 | Comando | `pg_dump -Fc -Z 6 --serializable-deferrable` (snapshot único, consistente) |
 | Tabelas no dump | `products`, `product_variants`, `inventory`, `product_images` **+ `brands` + `categories`** (FK de `products`) |
 | Contagens | 310 · 566 · 566 · 631 · brands 84 · categories 165 |
-| Snapshot | `2026-12-10T01:39:01.733Z` |
+| Snapshot | `2026-12-10T03:15:17.232Z` |
 | Extras | `snapshot-linhas.json` (1.130.220 B) — linha a linha, no texto exato do servidor |
+
+> **O pin é a fonte de verdade.** `docs/migration/APPLY-2A-BACKUP-PIN.json` guarda
+> o `backup_id` + sha256 do dump vigente; o gate confere **dump == pin ==
+> manifesto**. Trocar de backup não é mais edição manual de constante: é
+> `npx tsx scripts/prepare-2a-apply.mts --env <arquivo.env>`, que refaz
+> backup → rollback testado → pin → dry-run e imprime o comando de autorização.
+> O gate também passa a **rejeitar backup com mais de 120 min** (`MAX_IDADE_BACKUP_MIN`) —
+> a idade do backup é a medida direta da janela de risco.
 
 Checksums de conteúdo do snapshot (md5 das linhas ordenadas pela PK):
 
@@ -193,10 +204,13 @@ código de outra frente):
    é reportado à parte — assim a contagem não depende de linhas de terceiros.
 
 **Estado atual:** o produto de teste foi removido pela própria frente que o
-criou (catálogo voltou a 310/566/631 às 01:39Z). Backup refeito →
-`apply2a-20261209-223859`, restore test 4/4 **e** checksums por coluna
+criou (catálogo voltou a 310/566/631). Backup refeito →
+`apply2a-20261210-001515`, restore test 4/4 **e** checksums por coluna
 TODAS IDÊNTICAS; rollback regenerado e re-testado (4/4 byte-idênticas,
-guarda abortando com exit 3); dry-run **verde**.
+guarda abortando com exit 3); dry-run **verde**. O ciclo completo foi
+automatizado em `scripts/prepare-2a-apply.mts` (backup → rollback → pin →
+dry-run → comando), porque refazer isso na mão foi o que custou as três
+rodadas da madrugada.
 
 **Risco residual (inalterado e agora instrumentado):** existe outra sessão
 operando o painel admin em produção (entradas/saídas de estoque de teste,
@@ -324,7 +338,7 @@ O arquivo é **gerado**, não editado à mão: `scripts/gen-rollback-2a.mts` o
 produz a partir do dump e roda o teste acima (4/4 + guarda) num cluster local
 antes de gravar. O(sql) atual: 661.776 B (o sha256 muda a cada geração porque
 o cabeçalho carrega o timestamp; o identificador estável é o `backup_id` do
-cabeçalho: `apply2a-20261209-223859`). A evidência do teste está em
+cabeçalho: `apply2a-20261210-001515`). A evidência do teste está em
 `APPLY-2A-ROLLBACK-EVIDENCIA.json`.
 
 ### 7.2 Secundária — repor o dump

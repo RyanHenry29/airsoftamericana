@@ -1,10 +1,10 @@
 -- =============================================================================
 -- ROLLBACK DA 2a PASSAGEM DO CATALOGO (310 produtos)
--- Gerado em 2026-12-10T01:44:25.411Z a partir do backup validado
---   backup_id : apply2a-20261209-223859
+-- Gerado em 2026-12-10T03:16:21.628Z a partir do backup validado
+--   backup_id : apply2a-20261210-001515
 --   dump      : catalogo-4tablas.dump (pg_dump -Fc --serializable-deferrable)
---   sha256    : fc9afc3e241c6e535ede4fb903800f255c185404e444599925ed45c3ff456981
---   snapshot  : 2026-12-10T01:39:01.733Z (producao, Supabase psswdwsvybsqrflhpuqx)
+--   sha256    : 862815e070045de299f5b2a2b819ac4cfc93e29a65739075ceac0b19b805cb61
+--   snapshot  : 2026-12-10T03:15:17.232Z (producao, Supabase psswdwsvybsqrflhpuqx)
 --
 -- O QUE ESTE ARQUIVO FAZ
 --   Devolve products / product_variants / inventory / product_images ao estado

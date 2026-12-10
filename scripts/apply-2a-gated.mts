@@ -36,16 +36,27 @@ const CSV_SHA256 = "57dc8d2adf676d3aa48de8776be2abb002ba04086269d55927348386aa47
 const IMPORTADOR_REL = "apps/api/src/services/catalog-import.ts";
 const IMPORTADOR_SHA256_ESPERADO = "09f3e1a228b3ba8bc14653ff6b4c9e27a071ec14711a19680b050fd30da7cbb6";
 // O backup pinado: o gate exige que o dump e o manifesto existam, que o sha256
-// do dump bata com o do manifesto e que o restore test do manifesto seja
-// "RESTAURAVEL E IDENTICO". Trocar de backup = trocar BACKUP_ID e BACKUP_DUMP_SHA256.
+// do dump bata com o pin E com o do manifesto, e que o restore test do
+// manifesto seja "RESTAURAVEL E IDENTICO".
+//
+// O pin vive em docs/migration/APPLY-2A-BACKUP-PIN.json (versionado no git:
+// adulterar o pin deixa rastro no historico) e e escrito por
+// scripts/prepare-2a-apply.mts depois de um backup + restore test + rollback
+// aprovados. Editar o pin a mao foi exatamente o que precisei fazer tres vezes
+// na madrugada de 09->10/12 — cada vez que o gate abortava por concorrencia.
 const AAENV = process.env.AAENV ?? "C:/Users/Henryxin7/AppData/Local/Temp/opencode/aaenv";
-const BACKUP_ID = process.env.BACKUP_ID ?? "apply2a-20261209-223859";
+const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const PIN_REL = "docs/migration/APPLY-2A-BACKUP-PIN.json";
+const PIN_PATH = join(REPO, PIN_REL);
+const pin: any = existsSync(PIN_PATH) ? JSON.parse(readFileSync(PIN_PATH, "utf8")) : null;
+const BACKUP_ID = process.env.BACKUP_ID ?? pin?.backup_id ?? "apply2a-20261209-223859";
 const BACKUP_DIR = join(AAENV, "backups", BACKUP_ID);
 const BACKUP_MANIFESTO = join(BACKUP_DIR, "manifesto-backup.json");
 const BACKUP_DUMP = join(BACKUP_DIR, "catalogo-4tablas.dump");
-// sha256 do dump: pinado aqui E conferido contra o proprio manifesto. Os dois
-// precisam bater — o manifesto sozinho nao protege contra manifesto adulterado.
-const BACKUP_DUMP_SHA256 = "fc9afc3e241c6e535ede4fb903800f255c185404e444599925ed45c3ff456981";
+// sha256 esperado do dump: o pin (ou BACKUP_DUMP_SHA256 no env) E o manifesto.
+// Os tres precisam bater — o manifesto sozinho nao protege contra manifesto
+// adulterado, e o pin sozinho nao protege contra dump trocado.
+const BACKUP_DUMP_SHA256 = process.env.BACKUP_DUMP_SHA256 ?? pin?.dump_sha256 ?? "fc9afc3e241c6e535ede4fb903800f255c185404e444599925ed45c3ff456981";
 const TABELAS = ["products", "product_variants", "inventory", "product_images"];
 const ALVO = {
   produtos: 310, variantes: 566, imagens: 631, promocoes: 67, publicados: 310, idade18: 154,
@@ -55,7 +66,6 @@ const DIFF_CATEGORIA_ESPERADO = 309;
 const DIFF_MARCA_ESPERADO = 152;
 const TOTAL_NORMALIZACOES_ESPERADO = 353;
 
-const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
 const arg = (nome: string) => args.find((a) => a.startsWith(`--${nome}=`))?.split("=").slice(1).join("=") ?? args.find((a) => a === `--${nome}`) ? args[args.indexOf(`--${nome}`) + 1] : undefined;
 const aplicar = args.includes("--apply");
@@ -102,9 +112,20 @@ if (!existsSync(BACKUP_MANIFESTO) || !existsSync(BACKUP_DUMP)) {
 const manifesto = JSON.parse(readFileSync(BACKUP_MANIFESTO, "utf8"));
 const dumpSha = createHash("sha256").update(readFileSync(BACKUP_DUMP)).digest("hex");
 const dumpShaManifesto = manifesto.dump?.sha256 ?? "";
+const pinConfere = dumpSha === BACKUP_DUMP_SHA256;
 etapa("backup-validado",
-  dumpSha === BACKUP_DUMP_SHA256 && dumpSha === dumpShaManifesto && manifesto.restore_test?.veredito === "RESTAURAVEL E IDENTICO",
+  pinConfere && dumpSha === dumpShaManifesto && manifesto.restore_test?.veredito === "RESTAURAVEL E IDENTICO",
   `backup_id=${manifesto.backup_id} dump sha256=${dumpSha.slice(0, 16)} (pin=${BACKUP_DUMP_SHA256.slice(0, 16)} manifesto=${dumpShaManifesto.slice(0, 16)}) restore_test=${manifesto.restore_test?.veredito}`);
+
+// Idade do backup: e a medida direta da janela de risco. Um backup de horas
+// atras pode nao refletir o catalogo que sera gravado — mesmo que o drift
+// check ainda passe (ele compara com o MESMO backup).
+const snapshotEm = new Date(manifesto.snapshot_em).getTime();
+const idadeMin = Math.round((Date.now() - snapshotEm) / 60_000);
+const MAX_IDADE_MIN = Number(process.env.MAX_IDADE_BACKUP_MIN ?? 120);
+etapa("backup-atual", idadeMin >= 0 && idadeMin <= MAX_IDADE_MIN,
+  `${idadeMin} min desde o snapshot (limite ${MAX_IDADE_MIN} min) · snapshot_em=${manifesto.snapshot_em}`);
+relatorio.backup = { backup_id: manifesto.backup_id, dump_sha256: dumpSha, snapshot_em: manifesto.snapshot_em, idade_min: idadeMin };
 
 // ------------------------------------------------------------------ 1. conexao
 const vars: Record<string, string> = {};

@@ -5,6 +5,11 @@
 > ninguém. Nenhuma IA edita arquivo que esté na coluna "Não tocar" de outra
 > frente sem combinar antes — e mesmo assim, quem combina registra aqui.
 >
+> **Este mapa substitui `docs/SETORES_IA_2026-12-10.md`**, que foi removido da
+> árvore por outra frente sem substituto próprio. Se você era o dono daquele
+> arquivo e tinha algo que não está aqui, acrescente — este é o arquivo de
+> coordenação em uso.
+>
 > Fontes: `git log` (últimos 40 commits), `git status` (árvore suja) e o
 > carimbo de modificação dos arquivos nas últimas 6 h. Re-validar antes de
 > assumir qualquer coisa: o repositório muda enquanto as IAs trabalham.
@@ -28,7 +33,7 @@
 | 3 | **API / domínio** | backend | `apps/api/**`, `packages/shared/**` | — (dono) |
 | 4 | **Logística / Expedição** | Melhor Envio | `apps/api/src/services/shipping*`, `apps/api/src/routes/webhooks.ts` (rota `/api/webhooks/melhor-envio`), `apps/api/src/routes/shipping-melhor-envio.ts`, `apps/api/src/db/schema.ts` (tabelas `shipments`/`shipping_webhook_events`), `apps/api/src/db/migrate.ts` (passo `036_*`), `apps/api/src/config.ts` (vars `MELHOR_ENVIO_*`), `.env.example` (bloco Melhor Envio) | — (dono) |
 | 5 | **Auditoria / correções transversais** | auditoria | fases 0–7 já commitadas (estoque, checkout, pedido, pagamento, dashboard, alertas, rastreamento, hardening), `docs/AUDITORIA.md`, `docs/BACKLOG_POS_AUDITORIA_LOJA_2026-12-09.md` | reabrir sem combinar |
-| 6 | **Migração 2A / catálogo (produção)** | **esta IA** | `docs/migration/**`, `scripts/apply-2a-gated.mts`, `scripts/backup-2a.mjs`, `scripts/backup-2a-restore-test.mjs`, `scripts/gen-rollback-2a.mts`, `docs/CHECKLIST_OPERACIONAL_LANCAMENTO.md` | — (dono) |
+| 6 | **Migração 2A / catálogo (produção)** | **esta IA** | `docs/migration/**`, `scripts/apply-2a-gated.mts`, `scripts/prepare-2a-apply.mts`, `scripts/backup-2a.mjs`, `scripts/backup-2a-restore-test.mjs`, `scripts/gen-rollback-2a.mts`, `docs/CHECKLIST_OPERACIONAL_LANCAMENTO.md` | — (dono) |
 
 > O commit `0008607` ("feat(loja+admin): tema claro/escuro…") **incluiu** arquivos
 > do setor 6 dentro de um commit de outro setor (mesmo autor `RyanHenry29`, todas
@@ -80,14 +85,16 @@
 | Diff da frente 4 (`schema.ts`/`migrate.ts`/`config.ts`) | só `shipments`, `shipping_webhook_events` e vars `MELHOR_ENVIO_*` — **zero** mudança nas 4 tabelas do meu write-set |
 | Árvore suja | 13 arquivos em `apps/store` (frente 1), 2 em `apps/admin` + 2 novos de gateway (frente 2), 3 de schema/config/shared (frente 4), 9 meus (frente 6) |
 
-## Fim de linha do setor 6 (2026-12-10, 01:45Z)
+## Fim de linha do setor 6 (2026-12-10, 04:20Z)
 
-- Backup validado `apply2a-20261209-223859` com **restore test real**
-  (4/4 tabelas byte-idênticas + 46/46 checksums por coluna).
+- Backup validado `apply2a-20261210-001515` com **restore test real**
+  (4/4 tabelas byte-idênticas + 46/46 checksums por coluna), pinado em
+  `docs/migration/APPLY-2A-BACKUP-PIN.json`.
 - Rollback transacional gerado e **testado** (apply → rollback → 4/4
   byte-idênticas; guarda testada).
 - Gate `scripts/apply-2a-gated.mts` em dry-run **verde**, agora com
-  **diagnóstico de drift por linha e coluna**.
+  **diagnóstico de drift por linha e coluna** e **rejeição de backup velho**.
+- Ciclo completo de preparação em `scripts/prepare-2a-apply.mts`.
 - **Apply bloqueado** aguardando autorização do titular.
 
 ## Sinalização para as outras frentes (2026-12-10, 01:45Z)
