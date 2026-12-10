@@ -7,6 +7,7 @@ import {
   productSpecs, inventory, homepageSections,
   fraudRules, orderVolumeLimits, gatewayConfigs, systemSettings, notifications, dailyMetrics,
 } from "./schema.js";
+import { seedGatewayTemplates } from "./gateway-templates.js";
 
 /**
  * Seed de desenvolvimento/operação.
@@ -196,6 +197,9 @@ export async function seed(db: Db) {
       });
       console.log("✅ Default daily metrics seeded");
     }
+
+    // ---------------------------------------------------------------- Gateways (templates não configurados)
+    await seedGatewayTemplates(db);
 
     console.log("✅ Seed completed (catálogo DEMO; catálogo real via importação CSV autorizada)");
   } catch (err) {

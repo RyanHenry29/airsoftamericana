@@ -26,7 +26,8 @@ export class GenericPaymentAdapter implements PaymentAdapter {
   }
 
   supportsMethod(method: string): boolean {
-    return this.config.supportedMethods?.includes(method) ?? true;
+    // Fail-closed: sem lista configurada, não afirma suportar meio nenhum.
+    return this.config.supportedMethods?.includes(method) ?? false;
   }
 
   private async createRequest(
@@ -111,6 +112,11 @@ export class GenericPaymentAdapter implements PaymentAdapter {
     }, obj);
   }
 
+  /** mapStatus pode cair em expirado/estornado — fora da união de criação/captura. */
+  private toFlowStatus(mapped: string): 'pendente' | 'autorizado' | 'aprovado' | 'recusado' {
+    return mapped === 'aprovado' || mapped === 'autorizado' || mapped === 'recusado' ? mapped : 'pendente';
+  }
+
   async createPayment(input: CreatePaymentInput): Promise<CreatePaymentResult> {
     const path = this.config.createPaymentPath ?? '/payments';
     
@@ -125,8 +131,11 @@ export class GenericPaymentAdapter implements PaymentAdapter {
         }
       });
     } else {
-      // Mapeamento padrão
-      body.amount = Math.round(input.amountCents / 100);
+      // Mapeamento padrão: valor EXATO (nunca arredondar centavos para reais
+      // inteiros — divergência de centavos quebra a conciliação). Gateways
+      // que cobram em centavos usam amount_cents ou mapRequestFields.
+      body.amount = input.amountCents / 100;
+      body.amount_cents = input.amountCents;
       body.currency = 'BRL';
       body.description = `Pedido ${input.orderId}`;
       body.order_id = input.orderId;
@@ -160,7 +169,7 @@ export class GenericPaymentAdapter implements PaymentAdapter {
 
     return {
       providerTransactionId: String(transactionId ?? ''),
-      status: this.mapStatus(mappedData) as 'pendente' | 'autorizado' | 'aprovado' | 'recusado',
+      status: this.toFlowStatus(this.mapStatus(mappedData)),
       payload: JSON.stringify(mappedData),
       expiresAt: mappedData.expiresAt ? new Date(mappedData.expiresAt as string) : undefined,
     };
@@ -170,7 +179,7 @@ export class GenericPaymentAdapter implements PaymentAdapter {
     const path = (this.config.capturePath ?? '/payments').replace('{id}', providerTransactionId);
     
     const response = await this.createRequest(path, 'PUT', {
-      amount: Math.round(amountCents / 100),
+      amount: amountCents / 100,
     });
 
     if (!response.ok) {
@@ -182,7 +191,7 @@ export class GenericPaymentAdapter implements PaymentAdapter {
     const mappedData = this.mapResponse(data);
 
     return {
-      status: this.mapStatus(mappedData) as 'aprovado' | 'recusado' | 'autorizado' | 'pendente',
+      status: this.toFlowStatus(this.mapStatus(mappedData)),
       amountCents,
     };
   }
@@ -191,7 +200,7 @@ export class GenericPaymentAdapter implements PaymentAdapter {
     const path = (this.config.refundPath ?? '/payments').replace('{id}', providerTransactionId);
     
     const response = await this.createRequest(path, 'PUT', {
-      amount: Math.round(amountCents / 100),
+      amount: amountCents / 100,
     });
 
     if (!response.ok) {
@@ -203,7 +212,9 @@ export class GenericPaymentAdapter implements PaymentAdapter {
 
     return {
       providerRefundId: String(data.refund_id ?? data.id ?? providerTransactionId),
-      status: this.mapStatus(data) as 'estornado' | 'recusado',
+      // RefundResult só admite estornado|recusado — qualquer outro desfecho
+      // mapeado é tratado como não-estornado (revisão manual no painel).
+      status: this.mapStatus(data) === 'estornado' ? 'estornado' : 'recusado',
     };
   }
 
@@ -211,13 +222,14 @@ export class GenericPaymentAdapter implements PaymentAdapter {
     if (!signature) return this.config.disableWebhookSignature ?? false;
     
     const secret = this.config.webhookSecret ?? this.config.apiKey ?? '';
-    
+    if (!secret) return false;
+
     const expectedSignature = crypto
       .createHmac('sha256', secret)
       .update(rawBody)
       .digest('hex');
 
-    const a = Buffer.from(signature);
+    const a = Buffer.from(signature.trim().replace(/^sha256=/i, ''));
     const b = Buffer.from(expectedSignature);
     return a.length === b.length && crypto.timingSafeEqual(a, b);
   }
@@ -241,12 +253,12 @@ export class GenericPaymentAdapter implements PaymentAdapter {
       type,
       providerTransactionId: asStr(mapped.providerTransactionId ?? mapped.transactionId ?? mapped.id),
       amountCents: mapped.amount ? Math.round(Number(mapped.amount) * 100) : undefined,
-      currency: mapped.currency as string | undefined,
+      currency: typeof mapped.currency === 'string' ? mapped.currency : undefined,
       externalReference: asStr(mapped.externalReference ?? mapped.orderId ?? mapped.order_id),
       accountId: this.config.accountId,
       disputeId: asStr(mapped.disputeId ?? mapped.chargebackId),
       disputeReason: asStr(mapped.disputeReason ?? mapped.chargebackReason),
-      respondBy: mapped.respondBy ? new Date(mapped.respondBy as string) : undefined,
+      respondBy: mapped.respondBy ? new Date(asStr(mapped.respondBy)!) : undefined,
       raw: payload,
     };
   }
@@ -309,13 +321,15 @@ export class GenericPaymentAdapter implements PaymentAdapter {
     return result;
   }
 
-  async queryPayment?(providerTransactionId: string): Promise<QueryPaymentResult | null> {
+  async queryPayment(providerTransactionId: string): Promise<QueryPaymentResult> {
     const path = (this.config.queryPath ?? '/payments').replace('{id}', providerTransactionId);
-    
+
     const response = await this.createRequest(path, 'GET');
 
     if (!response.ok) {
-      if (response.status === 404) return null;
+      // Contrato PaymentAdapter.queryPayment: não-encontrado LANÇA (os
+      // chamadores tratam como gateway indisponível e mantêm pendente).
+      if (response.status === 404) throw new Error(`${this.provider}: pagamento ${providerTransactionId} não encontrado`);
       const error = await response.json().catch(() => ({}));
       throw new Error(error.message || `${this.provider} query error: ${response.status}`);
     }
@@ -326,12 +340,12 @@ export class GenericPaymentAdapter implements PaymentAdapter {
     return {
       status: this.mapStatus(mappedData) as 'pendente' | 'autorizado' | 'aprovado' | 'recusado' | 'expirado' | 'estornado',
       amountCents: Math.round(Number(mappedData.amount ?? 0) * 100),
-      currency: mappedData.currency as string | undefined,
+      currency: typeof mappedData.currency === 'string' ? mappedData.currency : undefined,
       raw: data,
     };
   }
 
-  async queryPaymentByOrder?(orderId: string): Promise<QueryPaymentResult | null> {
+  async queryPaymentByOrder(orderId: string): Promise<QueryPaymentResult | null> {
     if (!this.config.orderIdField) return null;
     
     const path = (this.config.queryByOrderPath ?? '/payments').replace('{id}', orderId);

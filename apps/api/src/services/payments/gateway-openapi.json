@@ -1,0 +1,253 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Airsoft Americana - Gateway de Pagamento",
+    "description": "Gateways de pagamento (PAG-01): GET lista, PUT cria/atualiza (mercadopago, pagbank, cielo ou provedor genérico HTTP). Credenciais cifradas no servidor; nunca devolvidas.",
+    "version": "1.0.0",
+    "contact": {
+      "name": "Suporte Airsoft Americana",
+      "email": "suporte@airsoftamericana.com.br"
+    }
+  },
+  "servers": [
+    {
+      "url": "https://api.airsoftamericana.com.br",
+      "description": "Production Server"
+    },
+    {
+      "url": "https://api-sandbox.airsoftamericana.com.br",
+      "description": "Sandbox Server"
+    }
+  ],
+  "paths": {
+    "/api/admin/gateways": {
+      "get": {
+        "summary": "Listar Gateways Configurados",
+        "description": "Retorna todos os gateways de pagamento configurados no sistema",
+        "operationId": "listGateways",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista de gateways",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GatewayConfig"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/gateways/{provider}": {
+      "put": {
+        "summary": "Atualizar Gateway",
+        "operationId": "updateGateway",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GatewayConfigInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Gateway atualizado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GatewayConfig"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "GatewayConfig": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string",
+            "description": "Nome do provider (ex: pagbank, stripe, meu_gateway)"
+          },
+          "enabled": {
+            "type": "boolean",
+            "default": false
+          },
+          "isDefault": {
+            "type": "boolean",
+            "default": false
+          },
+          "methods": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "pix",
+                "cartao",
+                "boleto"
+              ]
+            },
+            "description": "Métodos de pagamento suportados"
+          },
+          "captureAfterReview": {
+            "type": "boolean",
+            "default": false
+          },
+          "require3ds": {
+            "type": "boolean",
+            "default": false
+          },
+          "pixDiscountPercent": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "default": 0
+          },
+          "configured": {
+            "type": "boolean",
+            "readOnly": true
+          },
+          "testResult": {
+            "type": "object",
+            "properties": {
+              "success": {
+                "type": "boolean"
+              },
+              "message": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "GatewayConfigInput": {
+        "type": "object",
+        "required": [
+          "provider",
+          "baseUrl",
+          "apiKey",
+          "methods"
+        ],
+        "properties": {
+          "provider": {
+            "type": "string",
+            "description": "Nome único do provider"
+          },
+          "baseUrl": {
+            "type": "string",
+            "format": "uri",
+            "description": "URL base da API do gateway"
+          },
+          "apiKey": {
+            "type": "string",
+            "description": "API Key ou token de autenticação"
+          },
+          "accountId": {
+            "type": "string",
+            "description": "Account ID (opcional, depende do gateway)"
+          },
+          "methods": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "pix",
+                "cartao",
+                "boleto"
+              ]
+            },
+            "description": "Métodos de pagamento suportados"
+          },
+          "apiKeyHeader": {
+            "type": "string",
+            "default": "Authorization",
+            "description": "Header de autenticação"
+          },
+          "webhookSignatureHeader": {
+            "type": "string",
+            "description": "Header para verificação de assinatura de webhook"
+          },
+          "pixDiscountPercent": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "Desconto PIX em porcentagem"
+          },
+          "captureAfterReview": {
+            "type": "boolean",
+            "description": "Capturar após revisão de antifraude"
+          },
+          "require3ds": {
+            "type": "boolean",
+            "description": "Exigir 3DS para cartões"
+          },
+          "templates": {
+            "type": "object",
+            "properties": {
+              "createPaymentPath": {
+                "type": "string"
+              },
+              "capturePath": {
+                "type": "string"
+              },
+              "refundPath": {
+                "type": "string"
+              },
+              "queryPath": {
+                "type": "string"
+              },
+              "statusField": {
+                "type": "string"
+              },
+              "responseMapping": {
+                "type": "object"
+              },
+              "statusMapping": {
+                "type": "object"
+              },
+              "webhookPayloadTemplate": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    }
+  }
+}

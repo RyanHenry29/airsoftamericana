@@ -172,7 +172,9 @@ export interface PaymentAdapter {
     context?: WebhookSignatureContext,
   ): boolean;
   parseWebhook(rawBody: string): NormalizedWebhookEvent;
-  /** Consulta o estado no provedor — base da reconciliação e da validação de webhook. */
+  /** Consulta o estado no provedor — base da reconciliação e da validação de webhook.
+   *  Não-encontrado = exceção (nunca null): os chamadores tratam erro como
+   *  "gateway indisponível" e mantêm o evento pendente, sem aprovar nada. */
   queryPayment?(providerTransactionId: string): Promise<QueryPaymentResult | null>;
   /**
    * Consulta pelo NOSSO orderId — resolve timeout ambíguo: se a cobrança

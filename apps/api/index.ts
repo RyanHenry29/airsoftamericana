@@ -48,6 +48,7 @@ import { resolveShippingOptions } from "./src/services/shipping/quote.js";
 import { routes as registerRoutes } from "./src/routes/index.js";
 import { registerMfaRoutes } from "./src/routes/mfa.js";
 import { registerWebhookRoutes } from "./src/routes/webhooks.js";
+import { registerHealthDetailed } from "./src/metrics/healthz-detailed.js";
 
 const SORTS: SortKey[] = [
   "featured_first",
@@ -320,6 +321,9 @@ async function getFastifyApp() {
         return reply.status(200).send(healthPayload(request.headers as never));
       });
 
+      // Diagnóstico detalhado (ADM-06/OBS): banco, processo e gateways.
+      await registerHealthDetailed(app, db);
+
       // Recuperação no boot (AUD-15/ponto 1 e 8 da revisão): eventos
       // persistidos mas não aplicados (crash, corrida checkout×webhook) e
       // estados parciais legados (pagamento atualizado, pedido não). Não
@@ -371,6 +375,8 @@ async function getFastifyApp() {
         // longevos — reservas abandonadas com a aplicação ligada precisam do
         // intervalo. 15 min, não-reentrante, unref.
         startPaymentMaintenance(db, runMaintenance, { intervalMs: 15 * 60 * 1000 });
+        const { startAbandonedCartJob } = await import("./src/services/abandoned-cart.js");
+        startAbandonedCartJob(db, config);
       } catch (err) {
         app.log.warn({ err }, "payment event recovery skipped");
       }
