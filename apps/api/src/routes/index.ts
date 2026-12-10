@@ -26,7 +26,7 @@ import {
   sendResetEmail,
 } from "../services/password-reset.js";
 import { handleCheckout } from "../services/checkout.js";
-import { transitionOrder, getOrderDetailForCustomer } from "../services/orders.js";
+import { transitionOrder, transitionOrderInTx, getOrderDetailForCustomer } from "../services/orders.js";
 import { validateCoupon } from "../services/coupons.js";
 import { resolveShippingOptions } from "../services/shipping/quote.js";
 import { getFreeShippingFromCents } from "../services/settings.js";
@@ -942,6 +942,78 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
       return;
     }
     reply.send({ success: true });
+  });
+
+  // ------------------------------------------- Cancelamento pelo cliente (conta)
+  // Só pedido aguardando pagamento (nenhum valor capturado): cancela pela
+  // máquina central na MESMA transação da trava de linha (FOR UPDATE) —
+  // corrida com o webhook de aprovação fica serializada, e estoque volta
+  // pela liberação transacional do serviço de pedidos. Pedido de outro
+  // cliente e id inexistente respondem o mesmo 404 (anti-enumeração).
+  app.post("/api/customer/orders/:id/cancel", async (request, reply) => {
+    const customer = await requireCustomer(request as never);
+    if (!customer) {
+      reply.status(401);
+      reply.send({ error: { code: "unauthorized", message: "Não autenticado" } });
+      return;
+    }
+    const { id } = request.params as { id: string };
+    if (!UUID_RE.test(id)) {
+      reply.status(404);
+      reply.send({ error: { code: "not_found", message: "Pedido não encontrado" } });
+      return;
+    }
+    const outcome = await db.transaction(async (tx) => {
+      const rows = await tx
+        .select()
+        .from(orders)
+        .where(and(eq(orders.id, id), eq(orders.customerId, customer.id)))
+        .limit(1)
+        .for("update");
+      const order = rows[0];
+      if (!order) return { kind: "not_found" as const };
+      if (order.status !== "aguardando_pagamento") {
+        return { kind: "not_cancellable" as const, status: order.status as string };
+      }
+      const pays = await tx
+        .select({ status: payments.status })
+        .from(payments)
+        .where(eq(payments.orderId, id));
+      if (pays.some((p) => p.status === "aprovado")) {
+        return { kind: "not_cancellable" as const, status: order.status as string };
+      }
+      const moved = await transitionOrderInTx(tx as unknown as Db, {
+        orderId: id,
+        to: "cancelado",
+        reason: "Cancelado pelo cliente na conta",
+        actorLabel: "cliente",
+        ip: request.ip,
+      });
+      return { kind: "cancelled" as const, from: moved.from, moved: moved.transitioned };
+    });
+    if (outcome.kind === "not_found") {
+      reply.status(404);
+      reply.send({ error: { code: "not_found", message: "Pedido não encontrado" } });
+      return;
+    }
+    if (outcome.kind === "not_cancellable") {
+      reply.status(409);
+      reply.send({
+        error: {
+          code: "order_not_cancellable",
+          message: "Este pedido não pode mais ser cancelado aqui (pagamento já confirmado ou em preparação). Fale com o suporte para estorno ou troca.",
+        },
+      });
+      return;
+    }
+    await writeAudit(db, request, {
+      action: "order.transition",
+      entity: "order",
+      entityId: id,
+      actorLabel: "cliente",
+    });
+    const [current] = await db.select().from(orders).where(eq(orders.id, id)).limit(1);
+    reply.send({ order: current, moved: outcome.moved });
   });
 
   // ------------------------------------------- Foto de perfil do cliente

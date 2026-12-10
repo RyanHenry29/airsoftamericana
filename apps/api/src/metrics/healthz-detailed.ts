@@ -10,6 +10,7 @@ interface HealthCheckResult {
     database: HealthCheckStatus;
     api: HealthCheckStatus;
     gateway: HealthCheckStatus;
+    paymentQueue: HealthCheckStatus;
   };
   version: string;
 }
@@ -94,15 +95,49 @@ async function checkGateway(db: Db): Promise<HealthCheckStatus> {
   }
 }
 
+/**
+ * Fila de eventos de pagamento (OBS-04): evento pendente parado há mais de
+ * 15 min ou dead-letter nas últimas 24h = fila travada/consumidor morto —
+ * degrada o health (200) sem derrubar o processo. Contagens no detail para
+ * o monitor/alertista externo.
+ */
+async function checkPaymentQueue(db: Db): Promise<HealthCheckStatus> {
+  const start = Date.now();
+  try {
+    const res = (await db.execute(sql`
+      SELECT
+        count(*) FILTER (WHERE processed_at IS NULL AND NOT dead_letter)::int AS pending,
+        count(*) FILTER (WHERE processed_at IS NULL AND NOT dead_letter AND created_at < now() - interval '15 minutes')::int AS stuck,
+        count(*) FILTER (WHERE dead_letter AND created_at > now() - interval '24 hours')::int AS dead24h
+      FROM ${schema.paymentEvents}`)) as unknown as {
+      rows: Array<{ pending: number; stuck: number; dead24h: number }>;
+    };
+    const r = res.rows[0] ?? { pending: 0, stuck: 0, dead24h: 0 };
+    const bad = Number(r.stuck) > 0 || Number(r.dead24h) > 0;
+    return {
+      status: bad ? 'unhealthy' : 'ok',
+      responseTimeMs: Date.now() - start,
+      detail: `pending:${Number(r.pending)} stuck15m:${Number(r.stuck)} dead24h:${Number(r.dead24h)}`,
+    };
+  } catch (error) {
+    return {
+      status: 'unhealthy',
+      responseTimeMs: Date.now() - start,
+      error: error instanceof Error ? error.message : 'Payment queue check failed',
+    };
+  }
+}
+
 // Registro direto (sem fastify-plugin): recebe o `db` do runtime da API —
 // o mesmo das rotas — em vez de abrir uma segunda conexão via getDb().
 export async function registerHealthDetailed(fastify: FastifyInstance, db: Db): Promise<void> {
   fastify.get('/health/detailed', async (request, reply) => {
     const check = async (): Promise<HealthCheckResult> => {
-      const [dbCheck, apiCheck, gatewayCheck] = await Promise.allSettled([
+      const [dbCheck, apiCheck, gatewayCheck, queueCheck] = await Promise.allSettled([
         checkDatabase(db),
         checkApi(),
         checkGateway(db),
+        checkPaymentQueue(db),
       ]);
 
       const database = dbCheck.status === 'fulfilled' ? dbCheck.value : { 
@@ -115,9 +150,14 @@ export async function registerHealthDetailed(fastify: FastifyInstance, db: Db): 
         error: 'Check failed' 
       };
       
-      const gateway = gatewayCheck.status === 'fulfilled' ? gatewayCheck.value : { 
-        status: 'unhealthy' as const, 
-        error: 'Check failed' 
+      const gateway = gatewayCheck.status === 'fulfilled' ? gatewayCheck.value : {
+        status: 'unhealthy' as const,
+        error: 'Check failed'
+      };
+
+      const paymentQueue = queueCheck.status === 'fulfilled' ? queueCheck.value : {
+        status: 'unhealthy' as const,
+        error: 'Check failed'
       };
 
       // Banco fora = unhealthy (503). API/gateway com falha = degraded (200,
@@ -125,14 +165,14 @@ export async function registerHealthDetailed(fastify: FastifyInstance, db: Db): 
       let overallStatus: 'healthy' | 'degraded' | 'unhealthy' = 'healthy';
       if (database.status === 'unhealthy') {
         overallStatus = 'unhealthy';
-      } else if (api.status === 'unhealthy' || gateway.status === 'unhealthy') {
+      } else if (api.status === 'unhealthy' || gateway.status === 'unhealthy' || paymentQueue.status === 'unhealthy') {
         overallStatus = 'degraded';
       }
 
       return {
         status: overallStatus,
         timestamp: new Date().toISOString(),
-        checks: { database, api, gateway },
+        checks: { database, api, gateway, paymentQueue },
         version: getVersion(),
       };
     };
