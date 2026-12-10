@@ -241,6 +241,7 @@ export default function OrderDetailPage() {
   const [meBusy, setMeBusy] = useState<"quote" | "sync" | null>(null);
   const [meBuyingId, setMeBuyingId] = useState<number | null>(null);
   const [meQuote, setMeQuote] = useState<MeQuoteResult | null>(null);
+  const [refundForm, setRefundForm] = useState({ amount: "", reason: "" });
   const [copied, setCopied] = useState(false);
   useGateRedirect(failure);
 
@@ -412,6 +413,47 @@ export default function OrderDetailPage() {
       setActionError(messageOf(e, "Falha ao sincronizar o rastreio."));
     } finally {
       setMeBusy(null);
+    }
+  }
+
+  async function refundPaymentAction() {
+    if (!data?.payment || busy) return;
+    const reason = refundForm.reason.trim();
+    if (reason.length < 3) {
+      setActionError("Informe o motivo do estorno.");
+      return;
+    }
+    const rawAmount = refundForm.amount.trim();
+    const amountCents = rawAmount ? Math.round(Number(rawAmount.replace(",", ".")) * 100) : undefined;
+    if (amountCents !== undefined && (!Number.isFinite(amountCents) || amountCents <= 0)) {
+      setActionError("Valor de estorno inválido.");
+      return;
+    }
+    if (
+      !window.confirm(
+        amountCents
+          ? `Estornar ${brl(amountCents)} deste pagamento? Motivo: ${reason}`
+          : `Estornar o pagamento inteiro (${brl(data.payment.amountCents)})? Motivo: ${reason}`,
+      )
+    ) {
+      return;
+    }
+    setBusy(true);
+    setActionError("");
+    setNotice("");
+    try {
+      await adminJson(`/api/admin/payments/${data.payment.id}/refund`, {
+        method: "POST",
+        body: JSON.stringify({ reason, ...(amountCents ? { amountCents } : {}) }),
+      });
+      setNotice("Estorno realizado.");
+      setRefundForm({ amount: "", reason: "" });
+      await load();
+    } catch (e) {
+      setFailure(e);
+      setActionError(messageOf(e, "Falha ao estornar o pagamento."));
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -825,6 +867,41 @@ export default function OrderDetailPage() {
                   <br />
                   {payment.capturedAt ? `capturado em ${when(payment.capturedAt)}` : `criado em ${when(payment.createdAt)}`}
                 </p>
+                {payment.status === "aprovado" ? (
+                  <form
+                    className="mt-4 flex flex-col gap-2"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void refundPaymentAction();
+                    }}
+                  >
+                    <label className="font-mono text-[0.7rem] uppercase tracking-widest text-[#666]" htmlFor="refund-amount">
+                      Estornar (R$ — vazio = total)
+                    </label>
+                    <input
+                      id="refund-amount"
+                      className="input"
+                      inputMode="decimal"
+                      value={refundForm.amount}
+                      onChange={(e) => setRefundForm({ ...refundForm, amount: e.target.value })}
+                      placeholder="0,00"
+                    />
+                    <label className="font-mono text-[0.7rem] uppercase tracking-widest text-[#666]" htmlFor="refund-reason">
+                      Motivo *
+                    </label>
+                    <input
+                      id="refund-reason"
+                      className="input"
+                      required
+                      value={refundForm.reason}
+                      onChange={(e) => setRefundForm({ ...refundForm, reason: e.target.value })}
+                      placeholder="Ex.: cliente desistiu da compra"
+                    />
+                    <button type="submit" className="btn-secondary px-4 py-2" disabled={busy}>
+                      Estornar pagamento
+                    </button>
+                  </form>
+                ) : null}
               </>
             ) : (
               <p className="font-mono text-xs text-[#666]">Nenhum pagamento registrado para este pedido.</p>

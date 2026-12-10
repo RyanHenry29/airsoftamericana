@@ -18,8 +18,8 @@ const infoLinks = [
   { label: "Guias", href: "/guia" },
   { label: "Blog", href: "/blog" },
   { label: "Loja física", href: "/institucional" },
-  { label: "Trocas / devoluções / garantias", href: "/termos" },
-  { label: "Perguntas frequentes", href: "/busca" },
+  { label: "Trocas / devoluções / garantias", href: "/trocas" },
+  { label: "Perguntas frequentes", href: "/faq" },
   { label: "Condições de frete", href: "/frete" },
   { label: "Termos de compra", href: "/termos" },
 ];
@@ -201,7 +201,7 @@ export function Footer({
             ? `Copyright ${company.nome_fantasia}${company.razao_social ? ` — ${company.razao_social}` : ""} · CNPJ ${company.cnpj} — ${year}. Todos os direitos reservados.`
             : `© ${year} Airsoft Americana. Todos os direitos reservados.`}
         </span>
-        <span className="footer__age">Produtos com restrição de idade: 18+</span>
+        <span className="footer__age">Venda exclusiva para maiores de 18 anos. Produtos de uso permitido conforme a legislação vigente.</span>
         <PaymentMarks />
       </div>
 

@@ -12,6 +12,7 @@ import { createInvite, listInvites, revokeInvite } from "../services/invites.js"
 import { outboxNotify, roleChangedBody, bulkPriceBody } from "../services/outbox.js";
 import { getCommercialSettings } from "../services/settings.js";
 import { notifyStoreRevalidate } from "../services/revalidate-store.js";
+import { refundPayment, RefundError } from "../services/payments/refund.js";
 import { parseImageSize } from "../lib/image-dims.js";
 import { listAudit } from "../lib/audit.js";
 import { validateAndPreview, confirmAndApply } from "../services/catalog-import.js";
@@ -1705,6 +1706,35 @@ await db.delete(schema.categories).where(eq(schema.categories.id, id));
           }
         : null,
     });
+  });
+
+  // ---------------------------------------------------------------- Estorno (PAG-04)
+  app.post("/api/admin/payments/:id/refund", { preHandler: [A, adminGuard("payments", "update")] }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const body = (request.body ?? {}) as { amountCents?: unknown; reason?: unknown };
+    const actor = (request as any).user as { sub?: string; email?: string } | undefined;
+    try {
+      const result = await refundPayment(db, {
+        paymentId: id,
+        amountCents: typeof body.amountCents === "number" ? body.amountCents : undefined,
+        reason: String(body.reason ?? ""),
+        actorUserId: actor?.sub ?? null,
+        actorLabel: actor?.email ?? null,
+        ip: request.ip ?? null,
+      });
+      reply.send({
+        refund: result.refund,
+        paymentStatus: result.paymentStatus,
+        refundedCents: result.refundedCents,
+        orderStatus: result.orderStatus,
+      });
+    } catch (e) {
+      if (e instanceof RefundError) {
+        reply.status(e.status).send({ error: { code: e.code, message: e.message } });
+        return;
+      }
+      throw e;
+    }
   });
 
   // ---------------------------------------------------------------- Auditoria e relatórios
