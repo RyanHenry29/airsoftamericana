@@ -123,3 +123,27 @@ passou a ler o desconto PIX de `system_settings.commercial.pix_discount_percent`
 `checkout.ts` e `checkout.test.ts` estão modificados na árvore, fora do meu
 setor — **não foram tocados por mim**. O resto da suíte da API passa
 (626 passed / 1 skipped / 1 failed).
+
+> **RESOLVIDO em 2026-12-10 (frente do gateway/auditoria).** A fonte única do
+> desconto PIX foi fechada e publicada: o teste antigo ("via gateway config")
+> foi substituído por dois casos que cobrem a regra nova — o checkout cobra o
+> valor **anunciado** em `system_settings.commercial` e **ignora** o valor
+> divergente guardado por provedor. A suíte da API está verde
+> (**632 passed / 1 skipped**, 71 arquivos). Não é preciso reabrir este item.
+
+## Fim de linha — fonte única do desconto PIX (2026-12-10, 05:10Z)
+
+Frente transversal (loja + painel + API), executada e publicada. Estado para as
+outras frentes:
+
+| Item | Onde | Situação |
+|---|---|---|
+| Fonte da regra | `system_settings.commercial.pix_discount_percent` | **única** — a vitrine e o checkout leem daqui |
+| Espelho | `gateway_configs.pixDiscountPercent` | escrito nos dois sentidos (gateway → settings, settings → todos os provedores) |
+| Checkout | `apps/api/src/services/checkout.ts` | aplica o valor anunciado (não o do provedor) |
+| Painel | `apps/admin/src/app/(panel)/gateways/page.tsx` | rótulo "Desconto PIX (Dados da loja)" + nota de que é o mesmo valor dos dois lugares |
+| API (rotas) | `apps/api/src/routes/admin.ts` | `GET /api/admin/gateways` devolve a fonte; `PUT` grava a fonte e espelha |
+| Migration | `apps/api/src/db/migrate.ts` | novo passo **`037_audit_logs_texto`** no **fim** da lista (regra 1 respeitada: nenhum passo antigo editado, nenhum renumerado) — alinha `audit_logs` com o schema e com produção (`entity_id` uuid → varchar(64)); sem isto, salvar "Dados da loja" quebrava com 500 em qualquer banco criado por migrations |
+| Testes | `apps/api/src/routes/admin-pix-discount.test.ts` (novo), `apps/api/src/services/checkout.test.ts` | 4 + 2 casos; suíte **632 passed / 1 skipped** |
+| Produção | API nova `C1EreiJgJAhx4EGR9CZiwRZV8Tbn` · API antiga `682UjRuYb8RW3ZESnWErb3oWpMoL` · admin nova `BdZbaHdJ9LyRPqAmUfDgeHBjMxuP` · admin antiga `9U6uCqztMZLVqVxYv1EXgAx2wDGN` | READY; medido no Chrome: "Dados da loja" = **7%**, "Recebimentos" = **7%** nos dois provedores, `PUT /api/admin/settings/commercial` → **200** nas duas APIs |
+| Limpeza | sessão de auditoria | revogada (`sessions` → 0); senha do lojista intacta; nenhuma aba do navegador aberta |

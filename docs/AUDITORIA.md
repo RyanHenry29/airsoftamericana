@@ -110,3 +110,58 @@ Critérios verificados contra a suíte de testes; sem evidência, permanecem abe
       *(evidência: `audit.test.ts`, `audit.immutability.test.ts`)*
 - [ ] Cliente recebe mensagem clara em atraso, exceção ou código ausente.
 - [ ] Funciona em celular, teclado e leitor de tela; banner de cookies não bloqueia botões essenciais.
+
+---
+
+## Rodada de auditoria ao vivo — 2026-12-09 → 2026-12-10
+
+Auditoria executada no **Chrome real** (extensão `browse`) contra a **produção**,
+não contra espelho ou descrição. O que segue é o resultado desta rodada; o
+registro operacional completo (deploys, evidência por tela, limpeza de dados de
+teste) está em `docs/CHECKLIST_OPERACIONAL_LANCAMENTO.md`.
+
+### Achados desta rodada
+
+| # | Achado | Situação |
+|---|---|---|
+| 1 | **Preço 100× inflado na lista de produtos do painel** — centavos formatados como reais (`R$ 199,90` exibido como `R$ 19.990,00`) | **CORRIGIDO e publicado** — dividia por 100; as outras 10 telas do painel já estavam certas |
+| 2 | **Banner hero não podia ser criado** — `POST /api/admin/banners` → 500 (colunas ausentes no banco de produção) | **CORRIGIDO e publicado** — upload 201 → criação 201 → remoção 200 |
+| 3 | **Painel estourava 43 px na horizontal em 375 px** (paginação sem quebra de linha) | **CORRIGIDO e publicado** — `flex-wrap` em `/products` e `/inventory`; 0 overflow em 375/768/1280 |
+| 4 | **Qualidade de imagem fora da allowlist do Next 16** (`quality={82}`/`{85}` coagidos) | **CORRIGIDO e publicado** — `qualities: [75, 82, 85, 90]` |
+| 5 | **Vitrine sem "Avise-me" para esgotado** e home sem seção de esgotados | **CORRIGIDO e publicado** — card e PDP com formulário; home com "Esgotados — avise-me" |
+| 6 | **Catálogo podia abrir vazio** por filtro de estoque padrão | **CORRIGIDO e publicado** — 24 produtos na primeira página, 24/24 esgotados com badge |
+| 7 | **Botão "Ajuda" do painel** apontava para o WhatsApp do atendimento da loja | **CORRIGIDO e publicado** — `https://wa.me/5511919443132` (programador); o WhatsApp público da loja segue `5519984504992` |
+| 8 | **Rótulos do menu ambíguos** ("Banners" / "Homepage") | **CORRIGIDO e publicado** — "Banners da home" e "Destaques da home" |
+| 9 | **Desconto PIX com duas fontes** — a vitrine anunciava **7%** (`system_settings.commercial.pix_discount_percent`) e o checkout cobrava o valor do provedor (**Mercado Pago 0%**, sandbox 5%): o lojista podia prometer 7% e cobrar 0% | **CORRIGIDO e publicado** — a fonte única é `system_settings.commercial`; `gateway_configs.pixDiscountPercent` virou **espelho** com escrita nos dois sentidos (gateway → dados da loja, dados da loja → todos os provedores) e o checkout aplica exatamente o valor anunciado |
+| 10 | **`audit_logs.entity_id` como `uuid` nas migrations** (produção e Drizzle usam `varchar(64)`) — em qualquer banco criado por migrations, salvar uma configuração quebrava com **500** (`invalid input syntax for type uuid: "commercial"`) | **CORRIGIDO** — migration `037_audit_logs_texto` alinha `entity_id`, `before_json`, `after_json`, `action` e `entity` com o schema e com produção; teste de rota cobre o save de "Dados da loja" |
+
+### Verificações que passaram sem defeito
+
+- 21 telas do painel e 15 da loja: **0 erro de console**, 0 tela quebrada, 0
+  imagem quebrada, 0 link vazio, 0 overflow horizontal.
+- Frete, desconto PIX e total **recalculados no servidor**; gate 18+ e termos
+  versionados ("Versão 1.0") presentes no checkout.
+- Checkout **não fecha** porque nenhum provedor tem credencial — o painel mostra
+  "SEM CREDENCIAIS" nos 3 (Mercado Pago ativo/padrão, PagBank e Cielo inativos).
+  O bloqueio é honesto e o esperado; falta a credencial do lojista.
+- Com carrinho limpo, um produto esgotado **desabilita** "Adicionar ao carrinho"
+  e "Comprar agora".
+
+### Fechamento da fonte única do desconto PIX (medido em produção)
+
+| Medida | Resultado |
+|---|---|
+| `GET /api/store/settings` | `pix_discount_percent: 7` (o que a vitrine anuncia) |
+| `GET /api/admin/gateways` | **7%** nos dois provedores (Mercado Pago e sandbox) — a tela de Recebimentos mostra a fonte, nunca um número guardado por provedor |
+| `PUT /api/admin/settings/commercial` | **200** nas duas APIs (nova e antiga) e rastro em `audit_logs` (`settings.updated`, `entity_id = commercial`) |
+| Espelho em `gateway_configs` | `mercadopago = 7%` · `sandbox = 7%` (antes 0% e 5%) |
+| Cobertura de teste | `apps/api/src/routes/admin-pix-discount.test.ts` (4 casos) + `apps/api/src/services/checkout.test.ts` (o checkout cobra o anunciado e **ignora** o valor divergente do provedor) |
+
+### Pendências que dependem de terceiros (não são defeito do código)
+
+| Pendência | Quem resolve |
+|---|---|
+| DNS do domínio: apex ainda no host legado (`216.172.173.17`), `admin.`/`api.` em NXDOMAIN | lojista (Hostgator) — os valores TXT foram enviados |
+| Credencial de gateway de pagamento | lojista (autorização financeira) |
+| Saldo real dos 310 produtos (todos com estoque 0) | lojista |
+| Mídia ainda servida pelo host legado (631 URLs de `product_images`) | credencial de serviço do Supabase + bucket `produtos` |

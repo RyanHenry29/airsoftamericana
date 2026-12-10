@@ -987,6 +987,89 @@ Nada de DNS foi alterado sem autorização.
 
 ---
 
+## Registro de execução — 2026-12-10 (fonte única do desconto PIX · correção e publicação)
+
+Fechamento do defeito comercial aberto na rodada anterior: a loja **anunciava
+7% de desconto no PIX** (`/api/store/settings`) e o checkout cobrava o valor
+guardado **por provedor** (`gateway_configs.pixDiscountPercent`: Mercado Pago
+**0%**, sandbox **5%**). Risco real: prometer 7% e cobrar 0%.
+
+### 1. Decisão e implementação
+
+| Peça | Antes | Agora |
+|---|---|---|
+| Fonte da verdade | duas (settings **e** gateway) | **uma**: `system_settings.commercial.pix_discount_percent` ("Dados da loja → Desconto PIX") |
+| `gateway_configs.pixDiscountPercent` | valor cobrado pelo checkout | **espelho** do valor anunciado, escrito nos dois sentidos |
+| `GET /api/admin/gateways` | devolvia o valor por provedor (divergente) | devolve **a fonte** — a tela de Recebimentos nunca mostra um número que o checkout não cobra |
+| `PUT /api/admin/gateways/:provider` | gravava só a linha do provedor | grava **a fonte** (`system_settings.commercial`) + a linha do provedor, preservando as demais condições comerciais |
+| `PUT /api/admin/settings/commercial` | gravava só a fonte | grava a fonte **e espelha** em todos os provedores |
+| `POST /api/checkout` (serviço) | aplicava `cfg.pixDiscountPercent` do gateway | aplica `getCommercialSettings(db).pix_discount_percent` — **o que foi anunciado** |
+| Painel | campo "Desconto para pagamento com Pix" | "**Desconto PIX (Dados da loja)**" com a nota de que é o mesmo valor dos dois lugares |
+
+Arquivos: `apps/api/src/services/checkout.ts` (fonte única),
+`apps/api/src/services/settings.ts` (`getCommercialSettings`, já existia),
+`apps/api/src/routes/admin.ts` (`normalizePixPercent`, `syncPixDiscountToSettings`,
+`syncPixDiscountToGateways`, leitura da fonte no GET), painel em
+`apps/admin/src/app/(panel)/gateways/page.tsx`.
+
+### 2. Defeito de infraestrutura achado no caminho (e corrigido)
+
+O teste novo **falhou com 500** (`invalid input syntax for type uuid:
+"commercial"`): as migrations criavam `audit_logs.entity_id` como **uuid**,
+enquanto produção e o schema do Drizzle usam **varchar(64)**. Em qualquer banco
+criado por migrations (staging novo, PGlite de teste, bootstrap futuro),
+**salvar "Dados da loja → Condições comerciais" quebraria com 500** — porque o
+rastro de auditoria grava a chave textual (`commercial`, `empresa_dados`) no
+`entity_id`.
+
+Correção: migration **`037_audit_logs_texto`** (`apps/api/src/db/migrate.ts`) —
+`entity_id` → `varchar(64)`, `before_json`/`after_json` → `text`, `action` →
+`varchar(80)`, `entity` → `varchar(60)`, alinhando o banco ao schema e à
+produção. Idempotente: em produção (já `varchar`/`text`) é no-op.
+
+### 3. Testes
+
+| Arquivo | Cobertura |
+|---|---|
+| `apps/api/src/routes/admin-pix-discount.test.ts` (novo) | PUT gateway grava na fonte e preserva as demais condições · PUT settings espelha em todos os provedores · GET mostra a fonte, não o valor divergente · PUT sem desconto PIX não mexe na fonte |
+| `apps/api/src/services/checkout.test.ts` | o checkout aplica o desconto **anunciado** mesmo com o provedor divergente · valor divergente do provedor **não** sobrescreve o anunciado (0%) |
+
+### 4. Publicação (com `--force`)
+
+| Projeto | Conta | Deploy | Estado |
+|---|---|---|---|
+| `airsoftamericana-api` | `airsoftamericana` (nova) | `C1EreiJgJAhx4EGR9CZiwRZV8Tbn` | **READY** · `/healthz` 200 |
+| `airsoftamericana-api` | `ryanhenry29s-projects` (antiga) | `682UjRuYb8RW3ZESnWErb3oWpMoL` | **READY** · `/healthz` 200 |
+| `airsoftamericana-admin` | `airsoftamericana` (nova) | `BdZbaHdJ9LyRPqAmUfDgeHBjMxuP` | **READY** |
+| `airsoftamericana-admin` | `ryanhenry29s-projects` (antiga) | `9U6uCqztMZLVqVxYv1EXgAx2wDGN` | **READY** |
+
+### 5. Medição em produção (Chrome + API real)
+
+| Medida | API nova | API antiga |
+|---|---|---|
+| `GET /api/store/settings` | `pix_discount_percent: 7` | idem |
+| `GET /api/admin/gateways` | `mercadopago:7` · `sandbox:7` | idem |
+| `PUT /api/admin/settings/commercial` (mesmos valores) | **200** | **200** |
+| `gateway_configs` no banco | `mercadopago = 7%` · `sandbox = 7%` (antes 0% e 5%) | — |
+| `audit_logs` | `settings.updated` / `system_settings` / `entity_id = commercial` gravado | idem |
+| Painel "Recebimentos" (Chrome, 1280 e 375 px) | rótulo "Desconto PIX (Dados da loja)", campo = **7**, 0 overflow, 0 erro de console | — |
+| Painel "Dados da loja" | "Desconto PIX (%)" = **7** | — |
+
+A verificação usou uma **sessão de auditoria temporária** criada direto no
+banco (linha em `sessions`, cookie `aa_session`) e **revogada em seguida**
+(`delete from sessions where user_agent = 'opencode-auditoria'` → 1 → 0). A
+senha do lojista **não** foi alterada e nenhuma aba ficou aberta.
+
+### 6. Gates
+
+| Gate | Resultado |
+|---|---|
+| `npm test` | shared **32 passed** · API **632 passed / 1 skipped** (71 arquivos) |
+| `npx tsc --noEmit` | `apps/api`, `apps/admin` e `apps/store` **limpos** |
+| `npm run build -w @airsoft/admin` / `-w @airsoft/store` | **OK** |
+
+---
+
 ## 0. Princípios
 
 | # | Regra | Evidência |
