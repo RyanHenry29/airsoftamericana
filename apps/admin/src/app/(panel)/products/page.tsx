@@ -242,7 +242,7 @@ function ProductsInner() {
                     const first = p.variants[0];
                     const effective = first ? (first.promoPriceCents ?? first.priceCents) : null;
                     const price = effective != null && effective > 0
-                      ? effective.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })
+                      ? (effective / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })
                       : "—";
                     const available = p.variants.reduce((a, v) => a + (v.stock?.available ?? 0), 0);
                     const readiness = p.readiness;
@@ -308,11 +308,11 @@ function ProductsInner() {
           )}
 
           {pageCount > 1 ? (
-            <div className="mt-6 flex items-center gap-4">
+            <div className="mt-6 flex flex-wrap items-center gap-4">
               <button type="button" className="btn-secondary px-6 py-2" disabled={currentPage <= 1} onClick={() => setPage(currentPage - 1)}>
                 Anterior
               </button>
-              <span className="font-mono text-xs text-[#666]">Página {currentPage} de {pageCount} · {filtered.length} produto(s)</span>
+              <span className="min-w-0 font-mono text-xs text-[#666]">Página {currentPage} de {pageCount} · {filtered.length} produto(s)</span>
               <button type="button" className="btn-secondary px-6 py-2" disabled={currentPage >= pageCount} onClick={() => setPage(currentPage + 1)}>
                 Próxima
               </button>

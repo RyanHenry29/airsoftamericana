@@ -1,229 +1,606 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+// language: TSX, file: apps/admin/src/app/(panel)/gateways/page.tsx, target: Next.js 16 admin
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  AlertCircle,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  Clipboard,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Loader2,
+  RefreshCw,
+  Settings2,
+  ShieldCheck,
+} from "lucide-react";
 import { adminJson, messageOf } from "../../../lib/api";
 import { useGateRedirect } from "../../../lib/useGate";
+import {
+  METHOD_LABELS,
+  PROVIDERS,
+  credentialsForSave,
+  formForGateway,
+  initialCredentials,
+  validateGateway,
+  type CredentialField,
+  type Gateway,
+  type GatewayForm,
+  type PaymentMethod,
+  type Provider,
+  type ProviderId,
+} from "./gateway-config";
+import styles from "./gateways.module.css";
 
-type Gateway = {
-  id?: string;
-  provider: string;
-  enabled: boolean;
-  isDefault: boolean;
-  methods: string[];
-  captureAfterReview: boolean;
-  require3ds: boolean;
-  pixDiscountPercent: number;
-  hasCredentials: boolean;
-  updatedAt?: string;
+type SwitchProps = {
+  id: string;
+  checked: boolean;
+  title: string;
+  description: string;
+  onChange: (checked: boolean) => void;
 };
 
-const PROVIDERS: { id: string; label: string; fields: { key: string; label: string; hint?: string }[] }[] = [
-  { id: "mercadopago", label: "Mercado Pago", fields: [{ key: "accessToken", label: "Access Token", hint: "Token de produção/teste do Mercado Pago." }] },
-  { id: "pagbank", label: "PagBank", fields: [{ key: "token", label: "Token", hint: "Token da API PagBank." }] },
-  { id: "cielo", label: "Cielo", fields: [
-    { key: "merchantId", label: "Merchant ID" },
-    { key: "merchantKey", label: "Merchant Key" },
-  ] },
-];
+function OptionSwitch({ id, checked, title, description, onChange }: SwitchProps) {
+  return (
+    <label className={styles.option} htmlFor={id}>
+      <span className={styles.switchControl}>
+        <input
+          id={id}
+          type="checkbox"
+          checked={checked}
+          onChange={(event) => onChange(event.target.checked)}
+        />
+        <span className={styles.switchTrack} aria-hidden="true"><span /></span>
+      </span>
+      <span className={styles.optionCopy}>
+        <strong>{title}</strong>
+        <small>{description}</small>
+      </span>
+    </label>
+  );
+}
 
-const ALL_METHODS = ["pix", "cartao", "boleto"] as const;
+type CredentialInputProps = {
+  providerId: ProviderId;
+  field: CredentialField;
+  value: string;
+  hasSavedCredentials: boolean;
+  revealed: boolean;
+  onReveal: () => void;
+  onChange: (value: string) => void;
+};
 
-export default function GatewaysPage() {
-  const [items, setItems] = useState<Gateway[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [failure, setFailure] = useState<unknown>(null);
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
-  const [busy, setBusy] = useState<string | null>(null);
-  const [edit, setEdit] = useState<string | null>(null);
-  const [form, setForm] = useState<Record<string, unknown>>({});
-  const [creds, setCreds] = useState<Record<string, string>>({});
-  useGateRedirect(failure);
+function CredentialInput({
+  providerId,
+  field,
+  value,
+  hasSavedCredentials,
+  revealed,
+  onReveal,
+  onChange,
+}: CredentialInputProps) {
+  const id = `${providerId}-${field.key}`;
+  const hintId = `${id}-hint`;
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError("");
-    try {
-      const payload = await adminJson<{ items?: Gateway[] }>("/api/admin/gateways");
-      setItems(payload.items ?? []);
-      setFailure(null);
-    } catch (e) {
-      setFailure(e);
-      setError(messageOf(e, "Falha ao carregar gateways."));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => { load(); }, [load]);
-
-  function byProvider(provider: string): Gateway | undefined {
-    return items.find((i) => i.provider === provider);
-  }
-
-  function openEdit(provider: string) {
-    const g = byProvider(provider);
-    setEdit(provider);
-    setForm({
-      enabled: g?.enabled ?? false,
-      isDefault: g?.isDefault ?? false,
-      methods: Array.isArray(g?.methods) && g?.methods.length ? g!.methods : ["pix", "cartao", "boleto"],
-      captureAfterReview: g?.captureAfterReview ?? false,
-      require3ds: g?.require3ds ?? false,
-      pixDiscountPercent: g?.pixDiscountPercent ?? 0,
-    });
-    setCreds({});
-    setError("");
-    setNotice("");
-  }
-
-  function toggleMethod(m: string) {
-    const cur = Array.isArray(form.methods) ? (form.methods as string[]) : [];
-    const next = cur.includes(m) ? cur.filter((x) => x !== m) : [...cur, m];
-    setForm({ ...form, methods: next.length ? next : [m] });
-  }
-
-  async function save(provider: string) {
-    if (busy) return;
-    setBusy(provider); setError(""); setNotice("");
-    try {
-      const body: Record<string, unknown> = { ...form };
-      const cleanCreds: Record<string, string> = {};
-      for (const [k, v] of Object.entries(creds)) {
-        if (v && v.trim()) cleanCreds[k] = v.trim();
-      }
-      if (Object.keys(cleanCreds).length) body.credentials = cleanCreds;
-      await adminJson(`/api/admin/gateways/${provider}`, { method: "PUT", body: JSON.stringify(body) });
-      setNotice(`Gateway ${provider} atualizado. Credenciais novas (se enviadas) foram salvas cifradas; valores não são exibidos.`);
-      setEdit(null);
-      setCreds({});
-      load();
-    } catch (e) {
-      setFailure(e);
-      setError(messageOf(e, "Falha ao salvar gateway."));
-    } finally { setBusy(null); }
-  }
-
-  if (loading) {
+  if (field.kind === "select") {
     return (
-      <main className="px-6 pb-24">
-        <p className="font-mono text-xs text-[#666]" role="status">Carregando gateways…</p>
-      </main>
+      <div className={styles.credentialField}>
+        <label htmlFor={id}>{field.label}</label>
+        <select
+          id={id}
+          className={styles.select}
+          value={value}
+          aria-describedby={hintId}
+          onChange={(event) => onChange(event.target.value)}
+        >
+          {field.options?.map((option) => (
+            <option key={option.value} value={option.value}>{option.label}</option>
+          ))}
+        </select>
+        <p id={hintId}>{field.hint}</p>
+      </div>
     );
   }
 
   return (
-    <main className="px-6 pb-24">
-      <div className="admin-section-head">
-        <div>
-          <span className="admin-section-head__kicker">Pagamentos</span>
-          <h1 className="admin-section-head__title">Pagamentos recebidos</h1>
-          <p className="admin-section-head__subtitle">Configure provedores, métodos, captura e 3DS. Credenciais são salvas cifradas e nunca exibidas após o envio.</p>
+    <div className={styles.credentialField}>
+      <label htmlFor={id}>{field.label}</label>
+      <div className={styles.secretInput}>
+        <input
+          id={id}
+          type={revealed ? "text" : "password"}
+          value={value}
+          autoComplete="new-password"
+          spellCheck={false}
+          aria-describedby={hintId}
+          placeholder={hasSavedCredentials ? "Vazio mantém a credencial atual" : "Obrigatório para ativar"}
+          onChange={(event) => onChange(event.target.value)}
+        />
+        <button
+          type="button"
+          onClick={onReveal}
+          aria-label={`${revealed ? "Ocultar" : "Exibir"} ${field.label}`}
+          title={`${revealed ? "Ocultar" : "Exibir"} ${field.label}`}
+        >
+          {revealed ? <EyeOff size={18} aria-hidden /> : <Eye size={18} aria-hidden />}
+        </button>
+      </div>
+      <p id={hintId}>{field.hint}</p>
+    </div>
+  );
+}
+
+function LoadingRows() {
+  return (
+    <div className={styles.providerList} aria-label="Carregando provedores" role="status">
+      {[0, 1, 2].map((item) => (
+        <div className={styles.skeletonRow} key={item}>
+          <span className={styles.skeletonMark} />
+          <span className={styles.skeletonCopy}><i /><i /><i /></span>
+          <span className={styles.skeletonButton} />
         </div>
-      </div>
+      ))}
+    </div>
+  );
+}
 
-      {error ? (
-        <p className="admin-notice admin-notice--err" role="alert">{error}</p>
+function formatUpdatedAt(value?: string): string | null {
+  if (!value) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return new Intl.DateTimeFormat("pt-BR", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(date);
+}
+
+export default function GatewaysPage() {
+  const [items, setItems] = useState<Gateway[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [failure, setFailure] = useState<unknown>(null);
+  const [loadError, setLoadError] = useState("");
+  const [formError, setFormError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState<ProviderId | null>(null);
+  const [edit, setEdit] = useState<ProviderId | null>(null);
+  const [form, setForm] = useState<GatewayForm>(() => formForGateway(PROVIDERS[0]!));
+  const [credentials, setCredentials] = useState<Record<string, string>>({});
+  const [revealed, setRevealed] = useState<Record<string, boolean>>({});
+  const [copied, setCopied] = useState<ProviderId | null>(null);
+  const [origin, setOrigin] = useState("");
+  useGateRedirect(failure);
+
+  useEffect(() => {
+    setOrigin(window.location.origin);
+  }, []);
+
+  const load = useCallback(async (initial = false) => {
+    if (initial) setLoading(true);
+    else setRefreshing(true);
+    setLoadError("");
+    try {
+      const payload = await adminJson<{ items?: Gateway[] }>("/api/admin/gateways");
+      setItems(Array.isArray(payload.items) ? payload.items : []);
+      setFailure(null);
+    } catch (error) {
+      setFailure(error);
+      setLoadError(messageOf(error, "Não foi possível carregar os provedores."));
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load(true);
+  }, [load]);
+
+  useEffect(() => {
+    if (!copied) return;
+    const timeout = window.setTimeout(() => setCopied(null), 2400);
+    return () => window.clearTimeout(timeout);
+  }, [copied]);
+
+  const byProvider = useCallback(
+    (provider: ProviderId) => items.find((item) => item.provider === provider),
+    [items],
+  );
+
+  const summary = useMemo(() => {
+    const known = items.filter((item) => PROVIDERS.some((provider) => provider.id === item.provider));
+    const active = known.filter((item) => item.enabled);
+    const defaultItem = active.find((item) => item.isDefault);
+    return {
+      activeCount: active.length,
+      credentialsCount: known.filter((item) => item.hasCredentials).length,
+      defaultLabel: defaultItem
+        ? PROVIDERS.find((provider) => provider.id === defaultItem.provider)?.label ?? "Não definido"
+        : "Não definido",
+      activeWithoutCredentials: active.some((item) => !item.hasCredentials),
+    };
+  }, [items]);
+
+  function openEdit(provider: Provider) {
+    const gateway = byProvider(provider.id);
+    setEdit(provider.id);
+    setForm(formForGateway(provider, gateway));
+    setCredentials(initialCredentials(provider));
+    setRevealed({});
+    setCopied(null);
+    setFormError("");
+    setNotice("");
+  }
+
+  function closeEdit() {
+    setEdit(null);
+    setFormError("");
+    setCopied(null);
+  }
+
+  function toggleMethod(method: PaymentMethod) {
+    const selected = form.methods.includes(method);
+    const methods = selected
+      ? form.methods.filter((item) => item !== method)
+      : [...form.methods, method];
+    setForm({
+      ...form,
+      methods,
+      require3ds: method === "cartao" && selected ? false : form.require3ds,
+      captureAfterReview: method === "cartao" && selected ? false : form.captureAfterReview,
+    });
+  }
+
+  async function copyWebhook(provider: Provider) {
+    setFormError("");
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}/api/webhooks/${provider.id}`);
+      setCopied(provider.id);
+    } catch {
+      setFormError("Não foi possível copiar a URL. Selecione e copie o endereço exibido.");
+    }
+  }
+
+  async function save(event: React.FormEvent, provider: Provider) {
+    event.preventDefault();
+    if (busy) return;
+    const gateway = byProvider(provider.id);
+    const validation = validateGateway(provider, form, credentials, gateway?.hasCredentials ?? false);
+    if (validation) {
+      setFormError(validation);
+      return;
+    }
+
+    setBusy(provider.id);
+    setFormError("");
+    setNotice("");
+    try {
+      const nextCredentials = credentialsForSave(provider, credentials);
+      const payload = await adminJson<{ gateway: Gateway }>(`/api/admin/gateways/${provider.id}`, {
+        method: "PUT",
+        body: JSON.stringify({
+          ...form,
+          ...(nextCredentials ? { credentials: nextCredentials } : {}),
+        }),
+      });
+      if (payload.gateway) {
+        setItems((current) => [
+          ...current.filter((item) => item.provider !== provider.id),
+          payload.gateway,
+        ]);
+      }
+      setNotice(`${provider.label} atualizado. A configuração já está registrada no servidor.`);
+      closeEdit();
+      await load(false);
+    } catch (error) {
+      setFailure(error);
+      setFormError(messageOf(error, "Não foi possível salvar o provedor."));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <main className={styles.page}>
+      <header className={styles.header}>
+        <div className={styles.headingCopy}>
+          <p className={styles.breadcrumb}>Financeiro <span>/</span> Recebimentos</p>
+          <h1>Recebimentos</h1>
+          <p className={styles.subtitle}>
+            Defina provedores, métodos aceitos e regras de captura. As credenciais são cifradas no servidor e não voltam a ser exibidas.
+          </p>
+        </div>
+        <button
+          type="button"
+          className={styles.refreshButton}
+          onClick={() => void load(false)}
+          disabled={loading || refreshing || busy !== null}
+          aria-busy={refreshing}
+        >
+          <RefreshCw size={16} className={refreshing ? styles.spin : undefined} aria-hidden />
+          {refreshing ? "Atualizando" : "Atualizar status"}
+        </button>
+      </header>
+
+      {!loading ? (
+        <dl className={styles.summary} aria-label="Resumo dos recebimentos">
+          <div><dt>Provedor padrão</dt><dd>{summary.defaultLabel}</dd></div>
+          <div><dt>Provedores ativos</dt><dd>{summary.activeCount} de {PROVIDERS.length}</dd></div>
+          <div><dt>Com credenciais</dt><dd>{summary.credentialsCount} de {PROVIDERS.length}</dd></div>
+        </dl>
       ) : null}
+
       {notice ? (
-        <p className="admin-notice admin-notice--ok">{notice}</p>
+        <div className={`${styles.notice} ${styles.noticeSuccess}`} role="status">
+          <CheckCircle2 size={19} aria-hidden />
+          <p>{notice}</p>
+          <button type="button" onClick={() => setNotice("")} aria-label="Fechar confirmação">Fechar</button>
+        </div>
       ) : null}
 
-      <div className="grid grid-cols-1 gap-6">
-        {PROVIDERS.map((p) => {
-          const g = byProvider(p.id);
-          const isEdit = edit === p.id;
-          return (
-            <section key={p.id} className="admin-form" style={{ margin: 0, padding: "1.25rem" }}>
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div>
-                  <h2 className="font-display font-black text-xl uppercase text-white">{p.label}</h2>
-                  <div className="flex flex-wrap items-center gap-2 mt-2">
-                    <span className={`admin-badge admin-badge--sm ${g?.enabled ? "admin-badge--ok" : "admin-badge--err"}`}>
-                      {g?.enabled ? "Ativo" : "Inativo"}
-                    </span>
-                    {g?.isDefault ? (
-                      <span className="admin-badge admin-badge--ok admin-badge--sm">Padrão</span>
-                    ) : null}
-                    <span className={`admin-badge admin-badge--sm ${g?.hasCredentials ? "admin-badge--ok" : "admin-badge--warn"}`}>
-                      {g?.hasCredentials ? "Credenciais configuradas" : "Sem credenciais"}
-                    </span>
-                  </div>
-                </div>
-                <button type="button" className="font-mono text-[0.75rem] uppercase font-bold py-2 px-4 border border-[#333] text-white" onClick={() => isEdit ? setEdit(null) : openEdit(p.id)}>
-                  {isEdit ? "Fechar" : "Configurar"}
-                </button>
-              </div>
+      {loadError && items.length > 0 ? (
+        <div className={`${styles.notice} ${styles.noticeError}`} role="alert">
+          <AlertCircle size={19} aria-hidden />
+          <p>{loadError}</p>
+          <button type="button" onClick={() => void load(false)}>Tentar novamente</button>
+        </div>
+      ) : null}
 
-              {isEdit ? (
-                <div className="border-t border-[#111] pt-4 mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <label className="font-mono text-[0.75rem] uppercase tracking-widest text-[#666] flex items-center gap-2">
-                    <input type="checkbox" checked={Boolean(form.enabled)} onChange={e => setForm({ ...form, enabled: e.target.checked })} />
-                    Habilitado
-                  </label>
-                  <label className="font-mono text-[0.75rem] uppercase tracking-widest text-[#666] flex items-center gap-2">
-                    <input type="checkbox" checked={Boolean(form.isDefault)} onChange={e => setForm({ ...form, isDefault: e.target.checked })} />
-                    Gateway padrão
-                  </label>
-                  <label className="font-mono text-[0.75rem] uppercase tracking-widest text-[#666] flex items-center gap-2">
-                    <input type="checkbox" checked={Boolean(form.captureAfterReview)} onChange={e => setForm({ ...form, captureAfterReview: e.target.checked })} />
-                    Captura após revisão manual
-                  </label>
-                  <label className="font-mono text-[0.75rem] uppercase tracking-widest text-[#666] flex items-center gap-2">
-                    <input type="checkbox" checked={Boolean(form.require3ds)} onChange={e => setForm({ ...form, require3ds: e.target.checked })} />
-                    Exigir 3DS (quando suportado)
-                  </label>
+      {!loading && summary.activeCount === 0 && !loadError ? (
+        <aside className={styles.setupCallout}>
+          <ShieldCheck size={22} aria-hidden />
+          <div>
+            <strong>Nenhum provedor está ativo</strong>
+            <p>Configure as credenciais e ative ao menos um provedor para liberar o recebimento no checkout.</p>
+          </div>
+        </aside>
+      ) : null}
 
-                  <div className="field">
-                    <span className="font-mono text-[0.75rem] uppercase tracking-widest text-[#666] block mb-2">Métodos</span>
-                    <div className="flex flex-wrap gap-3">
-                      {ALL_METHODS.map((m) => (
-                        <label key={m} className="font-mono text-xs text-white flex items-center gap-2">
-                          <input type="checkbox" checked={(form.methods as string[] | undefined)?.includes(m) ?? false} onChange={() => toggleMethod(m)} />
-                          {m.toUpperCase()}
-                        </label>
-                      ))}
+      {!loading && summary.activeWithoutCredentials ? (
+        <div className={`${styles.notice} ${styles.noticeError}`} role="alert">
+          <AlertCircle size={19} aria-hidden />
+          <p>Existe provedor ativo sem credenciais. Revise a configuração antes de receber pedidos.</p>
+        </div>
+      ) : null}
+
+      {loading ? <LoadingRows /> : null}
+
+      {!loading && loadError && items.length === 0 ? (
+        <section className={styles.errorState} role="alert">
+          <AlertCircle size={26} aria-hidden />
+          <h2>Não foi possível consultar os provedores</h2>
+          <p>{loadError}</p>
+          <button type="button" className={styles.primaryButton} onClick={() => void load(true)}>
+            <RefreshCw size={16} aria-hidden /> Tentar novamente
+          </button>
+        </section>
+      ) : null}
+
+      {!loading && !(loadError && items.length === 0) ? (
+        <div className={styles.providerList}>
+          {PROVIDERS.map((provider) => {
+            const gateway = byProvider(provider.id);
+            const isEdit = edit === provider.id;
+            const configuredMethods = gateway
+              ? provider.methods.filter((method) => gateway.methods?.includes(method))
+              : [];
+            const updatedAt = formatUpdatedAt(gateway?.updatedAt);
+            const webhookUrl = `${origin}/api/webhooks/${provider.id}`;
+
+            return (
+              <section className={styles.provider} key={provider.id} aria-labelledby={`${provider.id}-title`}>
+                <div className={styles.providerTop}>
+                  <div className={styles.providerIdentity}>
+                    <span className={styles.providerMark} aria-hidden="true">{provider.shortLabel}</span>
+                    <div>
+                      <div className={styles.providerTitleLine}>
+                        <h2 id={`${provider.id}-title`}>{provider.label}</h2>
+                        {gateway?.isDefault && gateway.enabled ? <span className={styles.defaultLabel}>Padrão da loja</span> : null}
+                      </div>
+                      <p>{provider.description}</p>
+                      <div className={styles.statusLine}>
+                        <span className={gateway?.enabled ? styles.statusActive : styles.statusInactive}>
+                          <i aria-hidden="true" />{gateway?.enabled ? "Ativo" : "Inativo"}
+                        </span>
+                        <span className={gateway?.hasCredentials ? styles.credentialsSaved : styles.credentialsMissing}>
+                          {gateway?.hasCredentials ? "Credenciais salvas" : "Credenciais pendentes"}
+                        </span>
+                      </div>
                     </div>
                   </div>
 
-                  <div className="field">
-                    <label htmlFor={`${p.id}-pix`} className="font-mono text-[0.75rem] uppercase tracking-widest text-[#666] block mb-1">Desconto PIX (%)</label>
-                    <input id={`${p.id}-pix`} className="input w-full" type="number" min={0} max={100} value={Number(form.pixDiscountPercent ?? 0)} onChange={e => setForm({ ...form, pixDiscountPercent: Number(e.target.value) })} />
+                  <div className={styles.providerMethods}>
+                    <span>Métodos configurados</span>
+                    {gateway ? (
+                      configuredMethods.length > 0 ? (
+                        <ul>
+                          {configuredMethods.map((method) => (
+                            <li key={method}><Check size={13} aria-hidden />{METHOD_LABELS[method]}</li>
+                          ))}
+                        </ul>
+                      ) : <strong>Nenhum método selecionado</strong>
+                    ) : <strong>Ainda não configurado</strong>}
+                    {updatedAt ? <small>Atualizado em {updatedAt}</small> : null}
                   </div>
 
-                  <div className="md:col-span-2 border border-[#111] p-4">
-                    <p className="font-mono text-[0.75rem] uppercase tracking-widest text-[#8bcf16] mb-3">Credenciais (envie para atualizar; não são exibidas)</p>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                      {p.fields.map((f) => (
-                        <div key={f.key} className="field">
-                          <label htmlFor={`${p.id}-${f.key}`} className="font-mono text-[0.75rem] uppercase tracking-widest text-[#666] block mb-1">{f.label}</label>
-                          <input
-                            id={`${p.id}-${f.key}`}
-                            className="input w-full"
-                            type="password"
-                            autoComplete="new-password"
-                            placeholder={g?.hasCredentials ? "•••••• (deixe vazio para manter)" : "Informe para configurar"}
-                            value={creds[f.key] ?? ""}
-                            onChange={e => setCreds({ ...creds, [f.key]: e.target.value })}
-                          />
-                          {f.hint ? <p className="font-mono text-[0.75rem] text-[#444] mt-1">{f.hint}</p> : null}
+                  <button
+                    type="button"
+                    className={isEdit ? styles.configureButtonOpen : styles.configureButton}
+                    onClick={() => isEdit ? closeEdit() : openEdit(provider)}
+                    aria-expanded={isEdit}
+                    aria-controls={`${provider.id}-settings`}
+                  >
+                    <Settings2 size={16} aria-hidden />
+                    {isEdit ? "Fechar" : "Configurar"}
+                    <ChevronDown size={15} className={isEdit ? styles.chevronOpen : undefined} aria-hidden />
+                  </button>
+                </div>
+
+                {isEdit ? (
+                  <form
+                    id={`${provider.id}-settings`}
+                    className={styles.settingsForm}
+                    onSubmit={(event) => void save(event, provider)}
+                  >
+                    <div className={styles.formIntro}>
+                      <div>
+                        <span>Configuração do provedor</span>
+                        <h3>{provider.label}</h3>
+                      </div>
+                      <p>Revise operação, segurança e credenciais antes de salvar.</p>
+                    </div>
+
+                    <div className={styles.formGrid}>
+                      <fieldset className={styles.formSection}>
+                        <legend>Operação no checkout</legend>
+                        <OptionSwitch
+                          id={`${provider.id}-enabled`}
+                          checked={form.enabled}
+                          title="Provedor ativo"
+                          description="Permite que o adaptador seja escolhido para novas cobranças."
+                          onChange={(enabled) => setForm({ ...form, enabled, isDefault: enabled ? form.isDefault : false })}
+                        />
+                        <OptionSwitch
+                          id={`${provider.id}-default`}
+                          checked={form.isDefault}
+                          title="Usar como padrão"
+                          description="Tem prioridade sobre os demais provedores ativos."
+                          onChange={(isDefault) => setForm({ ...form, isDefault, enabled: isDefault || form.enabled })}
+                        />
+                        <div className={styles.methodsField}>
+                          <span className={styles.fieldLabel}>Métodos aceitos</span>
+                          <div className={styles.methodChoices}>
+                            {provider.methods.map((method) => (
+                              <label key={method}>
+                                <input
+                                  type="checkbox"
+                                  checked={form.methods.includes(method)}
+                                  onChange={() => toggleMethod(method)}
+                                />
+                                <span>{METHOD_LABELS[method]}</span>
+                              </label>
+                            ))}
+                          </div>
+                          {provider.id === "cielo" ? (
+                            <small>Pix e boleto não fazem parte do adaptador Cielo 3.0 usado nesta loja.</small>
+                          ) : null}
                         </div>
-                      ))}
-                    </div>
-                  </div>
+                        {form.methods.includes("pix") ? (
+                          <div className={styles.discountField}>
+                            <label htmlFor={`${provider.id}-pix`}>Desconto PIX (Dados da loja)</label>
+                            <div className={styles.percentInput}>
+                              <input
+                                id={`${provider.id}-pix`}
+                                type="number"
+                                min={0}
+                                max={100}
+                                step={1}
+                                inputMode="numeric"
+                                value={form.pixDiscountPercent}
+                                onChange={(event) => setForm({ ...form, pixDiscountPercent: Number(event.target.value) })}
+                              />
+                              <span>%</span>
+                            </div>
+                            <small>
+                              Mesmo valor de “Dados da loja → Desconto PIX”. Salvar aqui atualiza os dois lugares: é esse desconto que a
+                              vitrine anuncia e que o checkout cobra.
+                            </small>
+                          </div>
+                        ) : null}
+                      </fieldset>
 
-                  <div className="md:col-span-2 flex gap-3">
-                    <button type="button" className="btn-primary px-6 py-2" disabled={busy === p.id} onClick={() => save(p.id)}>
-                      {busy === p.id ? "Salvando…" : "Salvar gateway"}
-                    </button>
-                    <button type="button" className="font-mono text-xs underline text-[#666]" onClick={() => setEdit(null)}>Cancelar</button>
-                  </div>
-                </div>
-              ) : null}
-            </section>
-          );
-        })}
-      </div>
+                      <fieldset className={styles.formSection}>
+                        <legend>Proteção da cobrança</legend>
+                        {form.methods.includes("cartao") ? (
+                          <>
+                            <OptionSwitch
+                              id={`${provider.id}-capture`}
+                              checked={form.captureAfterReview}
+                              title="Capturar após revisão"
+                              description="Mantém cartões autorizados até a análise antifraude ser concluída."
+                              onChange={(captureAfterReview) => setForm({ ...form, captureAfterReview })}
+                            />
+                            <OptionSwitch
+                              id={`${provider.id}-3ds`}
+                              checked={form.require3ds}
+                              title="Exigir 3DS quando suportado"
+                              description="Solicita autenticação adicional do titular nas cobranças com cartão."
+                              onChange={(require3ds) => setForm({ ...form, require3ds })}
+                            />
+                          </>
+                        ) : (
+                          <p className={styles.securityEmpty}>Selecione Cartão para configurar captura posterior e autenticação 3DS.</p>
+                        )}
+                        <div className={styles.webhookField}>
+                          <span className={styles.fieldLabel}>URL para notificações do provedor</span>
+                          <code>{webhookUrl}</code>
+                          <button type="button" onClick={() => void copyWebhook(provider)}>
+                            {copied === provider.id ? <Check size={15} aria-hidden /> : <Clipboard size={15} aria-hidden />}
+                            {copied === provider.id ? "URL copiada" : "Copiar URL do webhook"}
+                          </button>
+                        </div>
+                      </fieldset>
+                    </div>
+
+                    <fieldset className={styles.credentialsSection}>
+                      <legend><KeyRound size={17} aria-hidden /> Credenciais de acesso</legend>
+                      <div className={styles.credentialsNotice}>
+                        <ShieldCheck size={18} aria-hidden />
+                        <p>
+                          {gateway?.hasCredentials
+                            ? "Deixe todos os campos secretos vazios para manter as credenciais atuais. Para alterar qualquer uma, preencha novamente o conjunto completo."
+                            : "Preencha o conjunto completo. Os valores são enviados uma única vez, cifrados e nunca retornam para esta tela."}
+                        </p>
+                      </div>
+                      <div className={styles.credentialsGrid}>
+                        {provider.fields.map((field) => (
+                          <CredentialInput
+                            key={field.key}
+                            providerId={provider.id}
+                            field={field}
+                            value={credentials[field.key] ?? ""}
+                            hasSavedCredentials={gateway?.hasCredentials ?? false}
+                            revealed={Boolean(revealed[`${provider.id}-${field.key}`])}
+                            onReveal={() => setRevealed((current) => ({
+                              ...current,
+                              [`${provider.id}-${field.key}`]: !current[`${provider.id}-${field.key}`],
+                            }))}
+                            onChange={(value) => setCredentials((current) => ({ ...current, [field.key]: value }))}
+                          />
+                        ))}
+                      </div>
+                    </fieldset>
+
+                    {formError ? (
+                      <div className={`${styles.notice} ${styles.noticeError}`} role="alert">
+                        <AlertCircle size={19} aria-hidden /><p>{formError}</p>
+                      </div>
+                    ) : null}
+
+                    <div className={styles.formActions}>
+                      <p>As alterações entram em vigor somente após a confirmação do servidor.</p>
+                      <div>
+                        <button type="button" className={styles.cancelButton} onClick={closeEdit} disabled={busy === provider.id}>
+                          Cancelar
+                        </button>
+                        <button type="submit" className={styles.primaryButton} disabled={busy !== null}>
+                          {busy === provider.id ? <Loader2 size={17} className={styles.spin} aria-hidden /> : <Check size={17} aria-hidden />}
+                          {busy === provider.id ? "Salvando configuração" : "Salvar configuração"}
+                        </button>
+                      </div>
+                    </div>
+                  </form>
+                ) : null}
+              </section>
+            );
+          })}
+        </div>
+      ) : null}
     </main>
   );
 }

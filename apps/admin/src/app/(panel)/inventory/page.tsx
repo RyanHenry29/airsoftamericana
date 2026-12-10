@@ -464,11 +464,11 @@ function InventoryInner() {
               </table>
             </div>
             {pageCount > 1 ? (
-              <div className="mt-4 flex items-center gap-4">
+              <div className="mt-4 flex flex-wrap items-center gap-4">
                 <button type="button" className="btn-secondary px-5 py-2" disabled={currentPage <= 1} onClick={() => setPage(currentPage - 1)}>
                   Anterior
                 </button>
-                <span className="font-mono text-xs text-[#666]">Página {currentPage} de {pageCount}</span>
+                <span className="min-w-0 font-mono text-xs text-[#666]">Página {currentPage} de {pageCount}</span>
                 <button type="button" className="btn-secondary px-5 py-2" disabled={currentPage >= pageCount} onClick={() => setPage(currentPage + 1)}>
                   Próxima
                 </button>
