@@ -37,7 +37,7 @@ import {
   subtreeOf,
 } from "./src/services/taxonomy.js";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
-import { signJwt, verifyJwt } from "./src/middleware/auth.js";
+import { signJwt, verifyJwt, registerAuth } from "./src/middleware/auth.js";
 import { hashPassword, verifyPasswordDetailed } from "./src/lib/crypto.js";
 import { cartItemSchema, checkoutSchema, loginSchema, orderStatusLabel, registerSchema, shipmentEventLabel } from "@airsoft/shared";
 import { validateCoupon } from "./src/services/coupons.js";
@@ -290,6 +290,12 @@ async function getFastifyApp() {
       // Runtime serverless: pooler em transaction mode (DATABASE_URL_RUNTIME).
       const db = await getDb(runtimeDatabaseUrl(process.env));
       (app as any).db = db;
+
+      // Auth global do painel no onRequest — ANTES do preHandler CSRF.
+      // Sem isto, a guarda CSRF (preHandler) roda antes do authMiddleware de
+      // rota e sessão expirada/revogada aparece como 403 "Token CSRF ausente"
+      // em vez de 401 de sessão (a tela de MFA ficava em loop morto).
+      registerAuth(app);
       
       // Security headers for Fastify (local dev)
       app.addHook("onSend", async (_req, reply) => {

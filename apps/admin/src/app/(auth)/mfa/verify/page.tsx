@@ -10,7 +10,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { adminJson, clearCsrfToken, messageOf } from "../../../../lib/api";
+import { ApiError, adminJson, clearCsrfToken, messageOf } from "../../../../lib/api";
 
 type MfaStatus = {
   mfaEnabled: boolean;
@@ -44,6 +44,12 @@ export default function MfaVerifyPage() {
         }
         setPasskeys(status.passkeyCount);
       } catch (e) {
+        // Sessão caducada (ociosidade de 30 min): o formulário não tem como
+        // verificar código nenhum — volta ao login em vez de deixar tela morta.
+        if (e instanceof ApiError && e.status === 401 && e.code === "unauthorized") {
+          router.replace("/login?expired=1");
+          return;
+        }
         if (alive) setError(messageOf(e, "Falha ao consultar a sessão."));
       } finally {
         if (alive) setLoading(false);
@@ -76,6 +82,12 @@ export default function MfaVerifyPage() {
       clearCsrfToken();
       router.replace("/dashboard");
     } catch (e) {
+      // Código errado é 401 mfa_invalid (fica na tela); sessão morta é 401
+      // unauthorized (volta ao login — verificar de novo não resolve).
+      if (e instanceof ApiError && e.status === 401 && e.code === "unauthorized") {
+        router.replace("/login?expired=1");
+        return;
+      }
       setError(messageOf(e, "Código inválido."));
     } finally {
       setBusy(false);

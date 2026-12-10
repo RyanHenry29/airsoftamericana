@@ -11,7 +11,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import QRCode from "qrcode";
-import { adminJson, clearCsrfToken, messageOf } from "../../../../lib/api";
+import { ApiError, adminJson, clearCsrfToken, messageOf } from "../../../../lib/api";
 
 type MfaStatus = {
   mfaEnabled: boolean;
@@ -67,6 +67,11 @@ export default function MfaSetupPage() {
         setQr(image);
         setSecret(secretFrom(url));
       } catch (e) {
+        // Sessão caducada: sem sessão válida o setup não roda — volta ao login.
+        if (e instanceof ApiError && e.status === 401 && e.code === "unauthorized") {
+          router.replace("/login?expired=1");
+          return;
+        }
         if (alive) setError(messageOf(e, "Falha ao iniciar a configuração do MFA."));
       } finally {
         if (alive) setLoading(false);
@@ -99,6 +104,10 @@ export default function MfaSetupPage() {
         router.replace("/dashboard");
       }
     } catch (e) {
+      if (e instanceof ApiError && e.status === 401 && e.code === "unauthorized") {
+        router.replace("/login?expired=1");
+        return;
+      }
       setError(messageOf(e, "Código inválido."));
     } finally {
       setBusy(false);
