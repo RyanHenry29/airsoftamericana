@@ -1,16 +1,19 @@
 // language: TSX, file: apps/store/src/app/components/HeroCarousel.tsx, target: Next.js App Router
-// Carrossel do hero em tela cheia. No desktop o palco tem EXATAMENTE a
-// proporção da arte ativa: a altura é calculada (largura / proporção, com
-// teto), então não sobra faixa lateral — a arte preenche o palco de ponta a
-// ponta. Só quando a janela é mais baixa que a proporção permite o palco usa
-// cover e corta a sobra mínima, em vez de exibir barras.
-// No celular o hero é composto: arte inteira sobre o desfoque dela mesma
-// (sem corte), com título e CTA legíveis embaixo. Com arte 4:5 cadastrada,
-// a arte ocupa o palco inteira e o texto extra sai de cena.
+// Carrossel do hero em tela cheia. O palco é UM SÓ para todos os slides:
+// segue a proporção do primeiro banner (travada na faixa sã) e nunca passa
+// de min(72svh, 720px) — a altura não pula na troca e a loja não some da
+// primeira tela. Cada slide escolhe como preencher o palco: inteira
+// (contain sobre o fundo desfoque da própria arte) ou preencher (cover
+// cortando pelo ponto focal cadastrado).
+// No celular o hero é composto: arte em cover 4:5 com título e CTA sobre a
+// base. Com arte 4:5 cadastrada, a arte ocupa o palco inteira e o texto
+// extra sai de cena.
 "use client";
 
 import Link from "next/link";
+import { getImageProps } from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { clampStageRatio, heroStageHeight } from "../lib/hero-stage";
 
 export type HeroSlide = {
   id: string;
@@ -21,25 +24,24 @@ export type HeroSlide = {
   title?: string;
   subtitle?: string;
   ctaLabel?: string;
+  /** contain = arte inteira sobre fundo desfoque; cover = preencher cortando pelo foco. */
+  fit?: string;
+  focalX?: number;
+  focalY?: number;
+  /** Tamanho real da arte enviada; sem ele, a proporção é medida no load. */
+  width?: number;
+  height?: number;
 };
 
 const AUTOPLAY_MS = 6000;
 
-// Limites de sanidade para artes fora do comum (muito vertical ou muito
-// panorâmica). Dentro da faixa a proporção medida manda.
-const MIN_RATIO = 0.75;
-const MAX_RATIO = 3;
-
-// Teto do palco no desktop: 740px ou 80% da janela, o que for menor.
-const DEFAULT_RATIO = 2.625;
+// Proporção e teto do palco moram em lib/hero-stage (testáveis sem DOM):
+// faixa sã 1.6–3.2 a partir do primeiro banner, altura ≤ min(72svh, 720px).
 
 export function HeroCarousel({ slides, heading }: { slides: HeroSlide[]; heading?: string }) {
   const [index, setIndex] = useState(0);
   const [ratios, setRatios] = useState<Record<string, number>>({});
-  const [stage, setStage] = useState<{ height: number | null; cover: boolean }>({
-    height: null,
-    cover: false,
-  });
+  const [stageHeight, setStageHeight] = useState<number | null>(null);
   const sectionRef = useRef<HTMLElement | null>(null);
   const touchX = useRef<number | null>(null);
   const count = slides.length;
@@ -70,31 +72,24 @@ export function HeroCarousel({ slides, heading }: { slides: HeroSlide[]; heading
     return () => window.removeEventListener("resize", onResize);
   }, [measure]);
 
-  const activeId = slides[index]?.id ?? "";
-  const measured = ratios[activeId];
-  const viewportRatio = measured ? Math.min(MAX_RATIO, Math.max(MIN_RATIO, measured)) : undefined;
+  // Palco fixo: proporção do PRIMEIRO banner (conhecida da API ou medida no
+  // load), nunca a do slide ativo — a altura não pula quando o carrossel troca.
+  const firstSlide = slides[0];
+  const firstKnownRatio =
+    firstSlide?.width && firstSlide?.height ? firstSlide.width / firstSlide.height : undefined;
+  const stageRatio = clampStageRatio(firstKnownRatio ?? (firstSlide ? ratios[firstSlide.id] : undefined));
 
-  // Desktop: altura = largura / proporção da arte ativa. Sem teto: o palco é
-  // exatamente a arte, então nunca sobra faixa lateral em nenhuma largura.
-  // O cover só entra quando a proporção medida é extrema e foi presa no
-  // clamp — aí um corte mínimo vale mais que duas barras.
   useEffect(() => {
     const el = sectionRef.current;
     if (!el) return;
     const calc = () => {
-      const width = el.clientWidth;
-      if (!width) return;
-      const raw = viewportRatio ?? DEFAULT_RATIO;
-      const ratio = Math.min(MAX_RATIO, Math.max(MIN_RATIO, raw));
-      setStage({
-        height: Math.round(width / ratio),
-        cover: Math.abs(raw - ratio) > 0.01,
-      });
+      if (!el.clientWidth) return;
+      setStageHeight(heroStageHeight(el.clientWidth, stageRatio, window.innerHeight));
     };
     calc();
     window.addEventListener("resize", calc);
     return () => window.removeEventListener("resize", calc);
-  }, [viewportRatio]);
+  }, [stageRatio]);
 
   // Troca automática contínua: sem pausa no hover/foco (pedido do lojista);
   // só respeita quem pediu menos movimento ao sistema.
@@ -108,11 +103,8 @@ export function HeroCarousel({ slides, heading }: { slides: HeroSlide[]; heading
   }, [count]);
 
   const sectionStyle = useMemo(
-    () =>
-      stage.height
-        ? ({ "--hero-stage-h": `${stage.height}px` } as CSSProperties)
-        : undefined,
-    [stage.height],
+    () => (stageHeight ? ({ "--hero-stage-h": `${stageHeight}px` } as CSSProperties) : undefined),
+    [stageHeight],
   );
 
   // Legendas do hero: o H1 é sempre a descrição da loja (leitor de tela); no
@@ -156,26 +148,39 @@ export function HeroCarousel({ slides, heading }: { slides: HeroSlide[]; heading
           {activeSlide?.ctaLabel || "Ver catálogo"}
         </Link>
       </div>
-      <div className="hero-carousel__viewport" data-fit={stage.cover ? "cover" : "exact"}>
+      <div className="hero-carousel__viewport" data-fit={activeSlide?.fit === "cover" ? "cover" : "exact"}>
         <div className="hero-carousel__track" style={{ transform: `translateX(-${index * 100}%)` }}>
           {slides.map((slide, i) => {
             const active = i === index;
-            const slideRatio = ratios[slide.id];
-            const closed = slideRatio
-              ? Math.min(MAX_RATIO, Math.max(MIN_RATIO, slideRatio))
-              : undefined;
-            // <picture>: celular usa a arte própria (4:5) quando cadastrada;
-            // sem ela, cai para a imagem principal (que aparece inteira).
+            const fitCover = slide.fit === "cover";
+            // <picture> otimizada: celular usa a arte própria (4:5) quando
+            // cadastrada; sem ela, a principal. Primeiro slide com priority,
+            // demais lazy. O fundo desfoque usa miniatura w=64 do otimizador.
+            const dW = slide.width ?? 1920;
+            const dH = slide.height ?? 1080;
+            const d = getImageProps({
+              src: slide.image,
+              width: dW,
+              height: dH,
+              sizes: "100vw",
+              quality: 85,
+              priority: i === 0,
+              alt: slide.alt,
+            });
+            const m = slide.mobileImage
+              ? getImageProps({ src: slide.mobileImage, width: dW, height: dH, sizes: "100vw", quality: 85, alt: slide.alt })
+              : null;
             const img = (
               <picture className="hero-carousel__picture">
-                {slide.mobileImage ? <source media="(max-width: 767px)" srcSet={slide.mobileImage} /> : null}
+                {m ? <source media="(max-width: 767px)" srcSet={m.props.srcSet} /> : null}
                 <img
-                  src={slide.image}
+                  {...d.props}
                   alt={active ? slide.alt : ""}
                   className="hero-carousel__img"
-                  loading="eager"
+                  loading={i === 0 ? "eager" : "lazy"}
                   fetchPriority={i === 0 ? "high" : undefined}
                   decoding="async"
+                  style={fitCover ? { objectPosition: `${slide.focalX ?? 50}% ${slide.focalY ?? 50}%` } : undefined}
                   ref={(el) => {
                     // Imagem vinda do cache pode não disparar onLoad depois da
                     // hidratação: mede no commit se ela já está completa.
@@ -189,14 +194,16 @@ export function HeroCarousel({ slides, heading }: { slides: HeroSlide[]; heading
               <span
                 className="hero-carousel__bg"
                 aria-hidden="true"
-                style={{ backgroundImage: `url("${slide.image.replace(/"/g, "")}")` }}
+                style={{
+                  backgroundImage: `url("/_next/image?url=${encodeURIComponent(slide.image)}&w=64&q=40")`,
+                }}
               />
             );
             const media = (
               <div
                 className="hero-carousel__media"
+                data-fit={fitCover ? "cover" : "contain"}
                 data-mobile-art={slide.mobileImage ? "true" : undefined}
-                style={{ "--hero-slide-ratio": String(closed ?? DEFAULT_RATIO) } as CSSProperties}
               >
                 {art}
                 {slide.href ? (

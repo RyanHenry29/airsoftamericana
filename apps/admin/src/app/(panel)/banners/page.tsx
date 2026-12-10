@@ -23,6 +23,11 @@ type Banner = {
   endsAt?: string | null;
   active?: boolean;
   position?: number;
+  fit?: string;
+  focalX?: number | null;
+  focalY?: number | null;
+  imageWidth?: number | null;
+  imageHeight?: number | null;
   createdAt?: string;
 };
 
@@ -38,6 +43,7 @@ export default function BannersPage() {
     title: "", subtitle: "", eyebrow: "", ctaLabel: "",
     imageDesktop: "", imageMobile: "", imageUploadId: "", imageMobileUploadId: "", imageAlt: "",
     link: "", kind: "hero", active: true, position: 0,
+    fit: "contain", focalX: 50, focalY: 50, imageWidth: null, imageHeight: null,
   });
   useGateRedirect(failure);
 
@@ -63,6 +69,38 @@ export default function BannersPage() {
     promo: "Promoção",
     institutional: "Institucional",
   }), []);
+
+  // Banner novo sem posição explícita entra no fim da fila (maior posição + 1),
+  // nunca repete o 0 de um banner existente.
+  const nextBannerPosition = items.reduce((max, b) => Math.max(max, (b.position ?? 0) + 1), 0);
+
+  const previewSrc = form.imageUploadId ? `/api/banners/image/${form.imageUploadId}` : form.imageDesktop?.trim() || "";
+  const bannerRatio = form.imageWidth && form.imageHeight ? form.imageWidth / form.imageHeight : null;
+  const bannerSizeWarning: string | null = (() => {
+    if (!bannerRatio || !form.imageWidth) return null;
+    const parts: string[] = [];
+    if (form.imageWidth < 1600) {
+      parts.push(`Resolução baixa (${form.imageWidth}px de largura) — pode ficar borrada em tela grande; o ideal é 1920px.`);
+    }
+    if (bannerRatio < 2.2) {
+      parts.push(
+        `Proporção ${bannerRatio.toFixed(2)}:1 — o ideal é 8:3 (1920×720). ${
+          form.fit === "cover"
+            ? "No modo Preencher, as bordas podem ser cortadas pelo foco."
+            : "Esta arte será exibida inteira, com fundo desfocado nas laterais."
+        }`,
+      );
+    }
+    return parts.length ? parts.join(" ") : null;
+  })();
+
+  const setFocalFromEvent = (e: React.MouseEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const x = Math.round(((e.clientX - rect.left) / rect.width) * 100);
+    const y = Math.round(((e.clientY - rect.top) / rect.height) * 100);
+    setForm((f) => ({ ...f, focalX: Math.max(0, Math.min(100, x)), focalY: Math.max(0, Math.min(100, y)) }));
+  };
 
   async function create(e: React.FormEvent) {
     e.preventDefault(); if (busy) return;
@@ -92,11 +130,16 @@ export default function BannersPage() {
           link: form.link?.trim() || null,
           kind: form.kind ?? "hero",
           active: form.active ?? true,
-          position: Number(form.position ?? 0),
+          position: form.position && form.position > 0 ? Number(form.position) : nextBannerPosition,
+          fit: form.fit === "cover" ? "cover" : "contain",
+          focalX: form.focalX ?? 50,
+          focalY: form.focalY ?? 50,
+          imageWidth: form.imageWidth ?? null,
+          imageHeight: form.imageHeight ?? null,
         }),
       });
       setForm({ title: "", subtitle: "", eyebrow: "", ctaLabel: "",
-        imageDesktop: "", imageMobile: "", imageUploadId: "", imageMobileUploadId: "", imageAlt: "", link: "", kind: "hero", active: true, position: 0 });
+        imageDesktop: "", imageMobile: "", imageUploadId: "", imageMobileUploadId: "", imageAlt: "", link: "", kind: "hero", active: true, fit: "contain", focalX: 50, focalY: 50, imageWidth: null, imageHeight: null, position: (form.position && form.position > 0 ? Number(form.position) : nextBannerPosition) + 1 });
       setEditing(null);
       setNotice("Banner criado.");
       load();
@@ -130,6 +173,11 @@ export default function BannersPage() {
           ...(form.kind !== undefined ? { kind: form.kind } : {}),
           ...(form.active !== undefined ? { active: form.active } : {}),
           ...(form.position !== undefined ? { position: Number(form.position ?? 0) } : {}),
+          ...(form.fit !== undefined ? { fit: form.fit } : {}),
+          ...(form.focalX !== undefined ? { focalX: form.focalX } : {}),
+          ...(form.focalY !== undefined ? { focalY: form.focalY } : {}),
+          ...(form.imageWidth !== undefined ? { imageWidth: form.imageWidth } : {}),
+          ...(form.imageHeight !== undefined ? { imageHeight: form.imageHeight } : {}),
         }),
       });
       setEditing(null);
@@ -206,12 +254,17 @@ export default function BannersPage() {
         <div className="md:col-span-12 field">
           <label>Imagem do banner (obrigatória no banner principal)</label>
           <ImagePicker
-            onUpload={(uploadId: string, _mime: string, _sizeBytes: number) => setForm({ ...form, imageUploadId: uploadId })}
+            onUpload={(uploadId: string, _mime: string, _sizeBytes: number, dims?: { width: number; height: number }) =>
+              setForm((f) => ({ ...f, imageUploadId: uploadId, ...(dims ? { imageWidth: dims.width, imageHeight: dims.height } : {}) }))
+            }
             label="Carregar imagem do banner"
             currentUploadId={form.imageUploadId ?? null}
             onRemove={() => setForm({ ...form, imageUploadId: "" })}
           />
-          <p className="font-mono text-[0.75rem] text-[#666] mt-1">Qualquer proporção: o palco da loja se ajusta ao formato da imagem e nada é cortado. Convertida para WebP · máx. 1 MB final. O texto da campanha vai dentro da imagem.</p>
+          <p className="font-mono text-[0.75rem] text-[#666] mt-1">Ideal: 1920×720 (8:3), texto e logo nos 1200px centrais. Outra proporção entra inteira com fundo desfocado, sem corte. Convertida para WebP · máx. 1 MB final.</p>
+          {bannerSizeWarning ? (
+            <p className="font-mono text-[0.75rem] text-[#fbbf24] mt-1" role="alert">{bannerSizeWarning}</p>
+          ) : null}
         </div>
         <div className="field md:col-span-12">
           <label htmlFor="bn-alt">Texto alternativo da imagem (obrigatório)</label>
@@ -234,6 +287,77 @@ export default function BannersPage() {
             onRemove={() => setForm((f) => ({ ...f, imageMobileUploadId: "" }))}
           />
         </details>
+        <div className="field md:col-span-12">
+          <fieldset>
+            <legend className="font-mono text-[0.75rem] uppercase tracking-widest text-[#666] mb-2">Como a imagem preenche o palco</legend>
+            <div className="flex flex-wrap gap-4">
+              <label className="text-sm text-[#a8ada8] flex items-center gap-2 cursor-pointer">
+                <input type="radio" name="bn-fit" checked={(form.fit ?? "contain") === "contain"} onChange={() => setForm({ ...form, fit: "contain" })} />
+                Mostrar inteira (recomendado para artes com texto)
+              </label>
+              <label className="text-sm text-[#a8ada8] flex items-center gap-2 cursor-pointer">
+                <input type="radio" name="bn-fit" checked={form.fit === "cover"} onChange={() => setForm({ ...form, fit: "cover" })} />
+                Preencher (pode cortar as bordas)
+              </label>
+            </div>
+            <p className="font-mono text-[0.75rem] text-[#666] mt-1">No palco da loja (altura presa em até 720px), inteira nunca corta; preencher corta pelo ponto focal abaixo.</p>
+          </fieldset>
+        </div>
+        {previewSrc ? (
+          <div className="md:col-span-12">
+            <span className="font-mono text-[0.75rem] uppercase tracking-widest text-[#666]">Prévia</span>
+            <div className="flex flex-wrap gap-4 items-start mt-2">
+              <div className="flex-1 min-w-[260px]">
+                <div
+                  className="relative w-full aspect-[8/3] bg-black border border-[#111] overflow-hidden"
+                  style={{ cursor: form.fit === "cover" ? "crosshair" : undefined }}
+                  onClick={form.fit === "cover" ? setFocalFromEvent : undefined}
+                  title={form.fit === "cover" ? "Clique para marcar o ponto focal" : undefined}
+                >
+                  {(form.fit ?? "contain") === "contain" ? (
+                    <div
+                      aria-hidden="true"
+                      className="absolute inset-0"
+                      style={{ backgroundImage: `url("${previewSrc}")`, backgroundSize: "cover", backgroundPosition: "center", filter: "blur(24px) brightness(0.55)", transform: "scale(1.15)" }}
+                    />
+                  ) : null}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={previewSrc}
+                    alt="Prévia desktop do banner"
+                    className="absolute inset-0 w-full h-full"
+                    style={{
+                      objectFit: form.fit === "cover" ? "cover" : "contain",
+                      objectPosition: form.fit === "cover" ? `${form.focalX ?? 50}% ${form.focalY ?? 50}%` : undefined,
+                    }}
+                  />
+                  {form.fit === "cover" ? (
+                    <span
+                      aria-hidden="true"
+                      className="absolute w-3 h-3 -ml-1.5 -mt-1.5 rounded-full border-2 border-white pointer-events-none"
+                      style={{ left: `${form.focalX ?? 50}%`, top: `${form.focalY ?? 50}%` }}
+                    />
+                  ) : null}
+                </div>
+                <p className="font-mono text-[0.75rem] text-[#666] mt-1">
+                  Desktop{form.fit === "cover" ? " — clique na imagem para marcar o ponto que nunca pode sumir no corte" : ""}
+                </p>
+              </div>
+              <div className="w-[140px] shrink-0">
+                <div className="relative w-full aspect-[4/5] bg-black border border-[#111] overflow-hidden">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={form.imageMobileUploadId ? `/api/banners/image/${form.imageMobileUploadId}` : previewSrc}
+                    alt="Prévia celular do banner"
+                    className="absolute inset-0 w-full h-full object-cover"
+                    style={{ objectPosition: form.imageMobileUploadId ? "50% 50%" : "68% 50%" }}
+                  />
+                </div>
+                <p className="font-mono text-[0.75rem] text-[#666] mt-1">Celular</p>
+              </div>
+            </div>
+          </div>
+        ) : null}
         <div className="field md:col-span-6">
           <label htmlFor="bn-link">Ao clicar no banner, ir para (opcional)</label>
           <input id="bn-link" className="input w-full" value={form.link ?? ""} placeholder="/catalogo" onChange={e => setForm({ ...form, link: e.target.value })} />
@@ -270,7 +394,9 @@ export default function BannersPage() {
                       {isEditing ? (
                         <div style={{ minWidth: 220 }}>
                           <ImagePicker
-                            onUpload={(uploadId: string) => setForm((f) => ({ ...f, imageUploadId: uploadId }))}
+                            onUpload={(uploadId: string, _mime: string, _sizeBytes: number, dims?: { width: number; height: number }) =>
+                              setForm((f) => ({ ...f, imageUploadId: uploadId, ...(dims ? { imageWidth: dims.width, imageHeight: dims.height } : {}) }))
+                            }
                             label="Trocar imagem"
                             currentUploadId={form.imageUploadId ?? null}
                             onRemove={() => setForm((f) => ({ ...f, imageUploadId: "" }))}

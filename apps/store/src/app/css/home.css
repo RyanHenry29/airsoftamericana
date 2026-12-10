@@ -44,12 +44,14 @@
 .hero-carousel__viewport {
   position: relative;
   width: 100%;
-  /* Altura exata vinda do componente (= largura / proporção da arte ativa).
-     Sem teto: a arte preenche o palco em qualquer resolução, sem barras.
+  /* Altura exata vinda do componente (= largura / proporção da arte ativa),
+     presa no teto da dobra: arte mais alta que a janela (16:9) não empurra a
+     home para baixo — entra em contain sobre o fundo desfoque.
      O aspect-ratio cobre só o primeiro quadro, antes da medição. */
   height: var(--hero-stage-h, auto);
-  aspect-ratio: 2.625 / 1;
+  aspect-ratio: 8 / 3;
   min-height: 220px;
+  max-height: min(72svh, 720px);
   overflow: hidden;
   background: #000;
 }
@@ -84,6 +86,12 @@
   object-position: center;
 }
 .hero-carousel__viewport[data-fit="cover"] .hero-carousel__img { object-fit: cover; }
+/* Modo preencher por slide: corta pelo ponto focal inline (object-position);
+   no celular a regra do bloco mobile abaixo vence pelo enquadramento 4:5. */
+.hero-carousel__media[data-fit="cover"] .hero-carousel__img { object-fit: cover; }
+@media (prefers-reduced-motion: reduce) {
+  .hero-carousel__track { transition: none; }
+}
 /* CTA do cabeçalho existe só no celular; no desktop ele nem entra na
    navegação por teclado. */
 .hero-carousel__head .hero-carousel__cta { display: none; }
@@ -103,10 +111,10 @@
   .hero-carousel__img,
   .hero-carousel__viewport[data-fit="cover"] .hero-carousel__img {
     object-fit: cover;
-    object-position: 68% 50%;
+    object-position: 68% 50% !important;
   }
   /* Com arte 4:5 própria, o enquadramento é o da arte: centro. */
-  .hero-carousel__media[data-mobile-art] .hero-carousel__img { object-position: 50% 50%; }
+  .hero-carousel__media[data-mobile-art] .hero-carousel__img { object-position: 50% 50% !important; }
   .hero-carousel__head {
     position: absolute;
     left: 0;

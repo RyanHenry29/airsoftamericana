@@ -127,6 +127,12 @@ export type StoreBanner = {
   kind: string;
   active: boolean;
   position: number;
+  /** contain = arte inteira (padrão), cover = preencher cortando pelo foco. */
+  fit?: string;
+  focalX?: number | null;
+  focalY?: number | null;
+  imageWidth?: number | null;
+  imageHeight?: number | null;
 };
 
 export type CommercialSettings = {
@@ -251,7 +257,9 @@ export async function storeGet<T>(path: string, fallback: T): Promise<T> {
       const timeout = attempt === 0 ? Math.min(6500, budget) : Math.min(3000, budget);
       const res = await fetchWithTimeout(
         url,
-        { next: { revalidate: STORE_REVALIDATE_SECONDS } },
+        // Tag `store-home`: a API purga o cache inteiro a cada save no painel
+        // (POST /api/revalidate), sem esperar os 60s do TTL.
+        { next: { revalidate: STORE_REVALIDATE_SECONDS, tags: ["store-home"] } },
         timeout,
       );
       if (res.ok) {

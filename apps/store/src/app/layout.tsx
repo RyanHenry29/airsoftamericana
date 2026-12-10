@@ -17,6 +17,7 @@ import { COOKIE_CONSENT_KEY, COOKIE_DISMISSED_CLASS } from "./lib/cookie-consent
 import { CookieConsent } from "./components/CookieConsent";
 import { WhatsAppFloat } from "./components/WhatsAppFloat";
 import { ThemeSync } from "./components/ThemeSync";
+import { AutoRefresh } from "./components/AutoRefresh";
 import { API_URL, formatBRL, storeGet } from "./lib/store";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://airsoftamericana.vercel.app";
@@ -179,6 +180,7 @@ export default async function RootLayout({
         />
         <AutoLayout />
         <ThemeSync />
+        <AutoRefresh />
         {children}
         <WhatsAppFloat number={waNumber} />
         <CookieConsent />

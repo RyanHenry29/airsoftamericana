@@ -30,7 +30,7 @@ const MAX_POST_PAGES = 20;
 async function fetchJson<T>(path: string): Promise<T | null> {
   try {
     const res = await fetch(`${API_SERVER}${path}`, {
-      next: { revalidate: REVALIDATE_SECONDS },
+      next: { revalidate: REVALIDATE_SECONDS, tags: ["store-home"] },
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     });
     if (!res.ok) return null;

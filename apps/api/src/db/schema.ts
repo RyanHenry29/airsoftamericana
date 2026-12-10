@@ -885,6 +885,13 @@ export const banners = pgTable(
     endsAt: timestamp("ends_at", { withTimezone: true }),
     active: boolean("active").notNull().default(true),
     position: integer("position").notNull().default(0),
+    /** Exibição no palco do hero: 'contain' = arte inteira (padrão), 'cover' = preenche cortando pelo foco. */
+    fit: varchar("fit", { length: 16 }).notNull().default("contain"),
+    focalX: integer("focal_x").notNull().default(50),
+    focalY: integer("focal_y").notNull().default(50),
+    /** Tamanho real da arte de desktop enviada (upload), para o palco nascer sem medir a imagem. */
+    imageWidth: integer("image_width"),
+    imageHeight: integer("image_height"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().default(sql`now()`),
   },
   (t) => [

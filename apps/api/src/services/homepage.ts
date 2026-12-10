@@ -33,7 +33,9 @@ export async function buildHome(db: Db) {
     .select(bannerSelectCols(compat))
     .from(schema.banners)
     .where(eq(schema.banners.active, true))
-    .orderBy(asc(schema.banners.position));
+    // Empate de posição (dois banners em 0) desempata pela criação: ordem
+    // estável entre requisições, do mais antigo ao mais novo.
+    .orderBy(asc(schema.banners.position), asc(schema.banners.createdAt));
 
   const banners = bannerRows
     .filter((b) => {
@@ -41,13 +43,28 @@ export async function buildHome(db: Db) {
       if (b.endsAt && b.endsAt < now) return false;
       return true;
     })
-    .map((b) => ({
-      ...b,
-      title: decodeHtmlEntities(b.title),
-      subtitle: b.subtitle ? decodeHtmlEntities(b.subtitle) : b.subtitle,
-      eyebrow: b.eyebrow ? decodeHtmlEntities(b.eyebrow) : b.eyebrow,
-      ctaLabel: b.ctaLabel ? decodeHtmlEntities(b.ctaLabel) : b.ctaLabel,
-    }));
+    .map((b) => {
+      const raw = b as unknown as Record<string, unknown>;
+      const focalOf = (v: unknown): number => {
+        const n = Math.round(Number(v));
+        return Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : 50;
+      };
+      const dimOf = (v: unknown): number | null =>
+        typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.round(v) : null;
+      return {
+        ...b,
+        title: decodeHtmlEntities(b.title),
+        subtitle: b.subtitle ? decodeHtmlEntities(b.subtitle) : b.subtitle,
+        eyebrow: b.eyebrow ? decodeHtmlEntities(b.eyebrow) : b.eyebrow,
+        ctaLabel: b.ctaLabel ? decodeHtmlEntities(b.ctaLabel) : b.ctaLabel,
+        // Palco do hero: banner antigo (pré-038 ou sem re-salvar) nasce
+        // 'contain' em 50/50 e sem tamanho — a loja mede em runtime.
+        ...(compat.fit
+          ? { fit: raw.fit === "cover" ? "cover" : "contain", focalX: focalOf(raw.focalX), focalY: focalOf(raw.focalY) }
+          : {}),
+        ...(compat.imageSize ? { imageWidth: dimOf(raw.imageWidth), imageHeight: dimOf(raw.imageHeight) } : {}),
+      };
+    });
 
   const sections = await db
     .select()

@@ -14,8 +14,8 @@ const NATURAL_MAX_DIMENSION = 2400; // sem crop: maior lado da arte original
 const WEBP_QUALITY = 0.82;
 
 type ImagePickerProps = {
-  /** Callback quando upload conclui com sucesso. Recebe uploadId, mime, sizeBytes. */
-  onUpload: (uploadId: string, mime: string, sizeBytes: number) => void;
+  /** Callback quando upload conclui com sucesso. Recebe uploadId, mime, sizeBytes e o tamanho final da arte. */
+  onUpload: (uploadId: string, mime: string, sizeBytes: number, dims?: { width: number; height: number }) => void;
   /** Texto do botão enquanto não há imagem. */
   label?: string;
   /** Mostra preview da imagem já enviada (via uploadId). */
@@ -125,6 +125,8 @@ export function ImagePicker({ onUpload, label = "Escolher imagem", currentUpload
       uploadId?: string;
       mime?: string;
       sizeBytes?: number;
+      width?: number | null;
+      height?: number | null;
       error?: { code?: string; message?: string };
     };
     if (!res.ok || !json.uploadId) {
@@ -135,6 +137,9 @@ export function ImagePicker({ onUpload, label = "Escolher imagem", currentUpload
       uploadId: json.uploadId,
       mime: json.mime ?? "image/webp",
       sizeBytes: json.sizeBytes ?? base64.length,
+      // Dimensões finais: a da API (lidas do arquivo) ou, na falta, as do canvas.
+      width: json.width ?? canvasRef.current?.width,
+      height: json.height ?? canvasRef.current?.height,
     };
   }, [uploadPath]);
 
@@ -154,7 +159,12 @@ export function ImagePicker({ onUpload, label = "Escolher imagem", currentUpload
       setLocalPreview(canvasRef.current?.toDataURL("image/webp", WEBP_QUALITY) ?? null);
       const base64 = canvasToBase64();
       const result = await upload(base64);
-      onUpload(result.uploadId, result.mime ?? "image/webp", result.sizeBytes ?? base64.length);
+      onUpload(
+        result.uploadId,
+        result.mime ?? "image/webp",
+        result.sizeBytes ?? base64.length,
+        result.width && result.height ? { width: result.width, height: result.height } : undefined,
+      );
     } catch (e) {
       setError(messageOf(e, "Falha ao processar imagem"));
     } finally {

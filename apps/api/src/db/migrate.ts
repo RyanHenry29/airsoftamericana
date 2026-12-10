@@ -1383,6 +1383,18 @@ export const MIGRATION_STEPS: MigrationStep[] = [
       `ALTER TABLE "audit_logs" ALTER COLUMN "entity" TYPE varchar(60);`,
     ],
   },
+  {
+    name: "038_banner_exibicao",
+    description:
+      "Palco controlado do hero: modo de exibição por banner (fit contain/cover com ponto focal) e tamanho real da arte enviada (image_width/image_height). Aditivo: banners existentes ganham 'contain' em 50/50 e tamanho nulo (a loja mede em runtime, como antes) até serem re-salvos.",
+    statements: [
+      `ALTER TABLE "banners" ADD COLUMN IF NOT EXISTS "fit" varchar(16) NOT NULL DEFAULT 'contain';`,
+      `ALTER TABLE "banners" ADD COLUMN IF NOT EXISTS "focal_x" integer NOT NULL DEFAULT 50;`,
+      `ALTER TABLE "banners" ADD COLUMN IF NOT EXISTS "focal_y" integer NOT NULL DEFAULT 50;`,
+      `ALTER TABLE "banners" ADD COLUMN IF NOT EXISTS "image_width" integer;`,
+      `ALTER TABLE "banners" ADD COLUMN IF NOT EXISTS "image_height" integer;`,
+    ],
+  },
 ];
 
 /**

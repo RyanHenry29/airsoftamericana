@@ -153,6 +153,11 @@ export default async function HomePage() {
       title: b.title || undefined,
       subtitle: b.subtitle || undefined,
       ctaLabel: b.ctaLabel || undefined,
+      fit: b.fit === "cover" ? "cover" : "contain",
+      focalX: b.focalX ?? 50,
+      focalY: b.focalY ?? 50,
+      width: b.imageWidth ?? undefined,
+      height: b.imageHeight ?? undefined,
     }))
     .filter((s) => Boolean(s.image));
   const textBanner = heroSlides.length === 0 ? heroBanners[0] ?? null : null;

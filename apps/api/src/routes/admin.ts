@@ -11,6 +11,8 @@ import { listActiveSessions, revokeAllUserSessions, revokeSession } from "../ser
 import { createInvite, listInvites, revokeInvite } from "../services/invites.js";
 import { outboxNotify, roleChangedBody, bulkPriceBody } from "../services/outbox.js";
 import { getCommercialSettings } from "../services/settings.js";
+import { notifyStoreRevalidate } from "../services/revalidate-store.js";
+import { parseImageSize } from "../lib/image-dims.js";
 import { listAudit } from "../lib/audit.js";
 import { validateAndPreview, confirmAndApply } from "../services/catalog-import.js";
 import { encryptCredentials, decryptCredentials, clearCredentialFailure } from "../services/payments/types.js";
@@ -49,6 +51,12 @@ type BannerInput = {
   endsAt?: string | null;
   active?: boolean;
   position?: number;
+  /** Exibição no palco: 'contain' = arte inteira (padrão), 'cover' = preencher cortando pelo foco. */
+  fit?: string;
+  focalX?: number;
+  focalY?: number;
+  imageWidth?: number | null;
+  imageHeight?: number | null;
 };
 
 /** Link de banner: só caminho interno ou URL https — nada de javascript:/data:. */
@@ -67,6 +75,25 @@ function bannerAltError(hasImage: boolean, alt: string | null | undefined): stri
     return "Texto alternativo é obrigatório: descreva a imagem do banner (mín. 3 caracteres).";
   }
   return null;
+}
+
+/** Exibição do banner no palco: modo, foco (0–100) e tamanho real da arte, saneados. */
+function normalizeBannerDisplay(body: Partial<BannerInput>) {
+  const focal = (v: unknown, dflt: number): number => {
+    const n = Math.round(Number(v));
+    return Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : dflt;
+  };
+  const dim = (v: unknown): number | null => {
+    const n = Math.round(Number(v));
+    return Number.isFinite(n) && n > 0 && n <= 5000 ? n : null;
+  };
+  return {
+    fit: body.fit === "cover" ? "cover" : "contain",
+    focalX: focal(body.focalX, 50),
+    focalY: focal(body.focalY, 50),
+    imageWidth: dim(body.imageWidth),
+    imageHeight: dim(body.imageHeight),
+  };
 }
 
 type SectionInput = {
@@ -385,6 +412,7 @@ export function registerAdminRoutes(app: FastifyInstance, db: Db): void {
       reply.send({ error: { code: "alt_required", message: altError } });
       return;
     }
+    const display = normalizeBannerDisplay(body);
     const newBannerId = randomUUID();
     // INSERT em SQL explícito: o Drizzle lista TODAS as colunas da tabela no
     // INSERT (usando `default` nas ausentes), o que quebra em banco cuja
@@ -396,6 +424,8 @@ export function registerAdminRoutes(app: FastifyInstance, db: Db): void {
       "image_desktop", "image_mobile", "image_upload_id",
       ...(compat.imageMobileUploadId ? ["image_mobile_upload_id"] : []),
       ...(compat.imageAlt ? ["image_alt"] : []),
+      ...(compat.fit ? ["fit", "focal_x", "focal_y"] : []),
+      ...(compat.imageSize ? ["image_width", "image_height"] : []),
       "link", "kind", "starts_at", "ends_at", "active", "position",
     ];
     const insertParams: unknown[] = [
@@ -409,6 +439,8 @@ export function registerAdminRoutes(app: FastifyInstance, db: Db): void {
       body.imageUploadId ?? null,
       ...(compat.imageMobileUploadId ? [body.imageMobileUploadId ?? null] : []),
       ...(compat.imageAlt ? [body.imageAlt?.trim() ? body.imageAlt.trim() : null] : []),
+      ...(compat.fit ? [display.fit, display.focalX, display.focalY] : []),
+      ...(compat.imageSize ? [display.imageWidth, display.imageHeight] : []),
       body.link ?? null,
       kind,
       body.startsAt ? new Date(body.startsAt) : null,
@@ -422,6 +454,8 @@ export function registerAdminRoutes(app: FastifyInstance, db: Db): void {
     );
     const [row] = await db.select(bannerSelectCols(compat)).from(schema.banners).where(eq(schema.banners.id, newBannerId)).limit(1);
     await audit(request, "banner.created", "banners", row?.id);
+    // Vitrine sem esperar o TTL do ISR: a loja purga o cache já neste save.
+    await notifyStoreRevalidate(["/"]);
     reply.status(201);
     reply.send({ banner: row });
   });
@@ -430,6 +464,7 @@ export function registerAdminRoutes(app: FastifyInstance, db: Db): void {
     const { id } = request.params as { id: string };
     const body = request.body as Partial<BannerInput>;
     const compat = await bannerCompat(db);
+    const display = normalizeBannerDisplay(body);
     const [current] = await db.select(bannerSelectCols(compat)).from(schema.banners).where(eq(schema.banners.id, id)).limit(1);
     if (!current) {
       reply.status(404);
@@ -474,6 +509,11 @@ export function registerAdminRoutes(app: FastifyInstance, db: Db): void {
         ...(body.endsAt !== undefined ? { endsAt: body.endsAt ? new Date(body.endsAt) : null } : {}),
         ...(body.active !== undefined ? { active: body.active } : {}),
         ...(body.position !== undefined ? { position: body.position } : {}),
+        ...(compat.fit && body.fit !== undefined ? { fit: display.fit } : {}),
+        ...(compat.fit && body.focalX !== undefined ? { focalX: display.focalX } : {}),
+        ...(compat.fit && body.focalY !== undefined ? { focalY: display.focalY } : {}),
+        ...(compat.imageSize && body.imageWidth !== undefined ? { imageWidth: display.imageWidth } : {}),
+        ...(compat.imageSize && body.imageHeight !== undefined ? { imageHeight: display.imageHeight } : {}),
       })
       .where(eq(schema.banners.id, id));
     const row = (await db.select(bannerSelectCols(compat)).from(schema.banners).where(eq(schema.banners.id, id)).limit(1))[0];
@@ -483,6 +523,7 @@ export function registerAdminRoutes(app: FastifyInstance, db: Db): void {
       return;
     }
     await audit(request, "banner.updated", "banners", id);
+    await notifyStoreRevalidate(["/"]);
     reply.send({ banner: row });
   });
 
@@ -490,6 +531,7 @@ export function registerAdminRoutes(app: FastifyInstance, db: Db): void {
     const { id } = request.params as { id: string };
     await db.delete(schema.banners).where(eq(schema.banners.id, id));
     await audit(request, "banner.deleted", "banners", id);
+    await notifyStoreRevalidate(["/"]);
     reply.send({ ok: true });
   });
 
@@ -531,6 +573,9 @@ export function registerAdminRoutes(app: FastifyInstance, db: Db): void {
       reply.send({ error: { code: "image_type", message: "Formato não suportado: envie JPEG, PNG ou WebP." } });
       return;
     }
+    // Tamanho real da arte pelo cabeçalho do arquivo — o formulário guarda
+    // no banner para o palco nascer sem medir a imagem em runtime.
+    const dims = parseImageSize(buf);
     const [row] = await db
       .insert(schema.bannerImages)
       .values({
@@ -541,7 +586,7 @@ export function registerAdminRoutes(app: FastifyInstance, db: Db): void {
       .returning();
     await audit(request, "banner_image.uploaded", "banner_images", row?.id);
     reply.status(201);
-    reply.send({ uploadId: row?.id, mime: row?.mime, sizeBytes: row?.sizeBytes });
+    reply.send({ uploadId: row?.id, mime: row?.mime, sizeBytes: row?.sizeBytes, width: dims?.width ?? null, height: dims?.height ?? null });
   });
 
   // Upload de foto de produto (mesmo armazenamento de banner_images):
@@ -674,6 +719,7 @@ export function registerAdminRoutes(app: FastifyInstance, db: Db): void {
       })
       .returning();
     await audit(request, "homepage_section.created", "homepage_sections", row?.id);
+    await notifyStoreRevalidate(["/"]);
     reply.status(201);
     reply.send({ section: row });
   });
@@ -699,6 +745,7 @@ export function registerAdminRoutes(app: FastifyInstance, db: Db): void {
       return;
     }
     await audit(request, "homepage_section.updated", "homepage_sections", id);
+    await notifyStoreRevalidate(["/"]);
     reply.send({ section: row });
   });
 
@@ -712,6 +759,7 @@ export function registerAdminRoutes(app: FastifyInstance, db: Db): void {
         .where(eq(schema.homepageSections.id, id));
     }
     await audit(request, "homepage_section.reordered", "homepage_sections");
+    await notifyStoreRevalidate(["/"]);
     reply.send({ ok: true, count: ids.length });
   });
 
@@ -719,6 +767,7 @@ export function registerAdminRoutes(app: FastifyInstance, db: Db): void {
     const { id } = request.params as { id: string };
     await db.delete(schema.homepageSections).where(eq(schema.homepageSections.id, id));
     await audit(request, "homepage_section.deleted", "homepage_sections", id);
+    await notifyStoreRevalidate(["/"]);
     reply.send({ ok: true });
   });
 
@@ -1543,6 +1592,7 @@ await db.delete(schema.categories).where(eq(schema.categories.id, id));
       }
     }
     await audit(request, "settings.updated", "system_settings", key);
+    await notifyStoreRevalidate(["/"]);
     reply.send({ setting: row });
   });
 

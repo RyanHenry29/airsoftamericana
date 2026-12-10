@@ -72,6 +72,9 @@ describe("banners — imagem do hero é obrigatória e persiste", () => {
     expect(up.statusCode, up.body).toBe(201);
     const uploadId = up.json().uploadId;
     expect(uploadId).toBeTruthy();
+    // O upload devolve o tamanho real lido do cabeçalho do arquivo.
+    expect(up.json().width).toBe(1);
+    expect(up.json().height).toBe(1);
 
     const created = await app.inject({
       method: "POST", url: "/api/admin/banners",
@@ -93,6 +96,44 @@ describe("banners — imagem do hero é obrigatória e persiste", () => {
 
     const missing = await app.inject({ method: "GET", url: `/api/banners/image/00000000-0000-0000-0000-000000000000` });
     expect(missing.statusCode).toBe(404);
+    await app.close();
+  });
+
+  it("modo de exibição, foco e tamanho persistem (com clamp) no criar e no PATCH", async () => {
+    const app = await buildAppAdmin();
+    const sa = await makeAuthed("superadmin");
+    const up = await app.inject({
+      method: "POST", url: "/api/admin/banners/upload",
+      cookies: { aa_session: sa.token }, headers: { "x-csrf-token": sa.csrf },
+      payload: { image: PNG_1X1 },
+    });
+    const created = await app.inject({
+      method: "POST", url: "/api/admin/banners",
+      cookies: { aa_session: sa.token }, headers: { "x-csrf-token": sa.csrf },
+      payload: {
+        title: `Hero palco ${RUN}`, kind: "hero", imageUploadId: up.json().uploadId,
+        imageAlt: "Banner de teste do palco", active: true, position: 93,
+        fit: "cover", focalX: 140, focalY: -5, imageWidth: 1920, imageHeight: 720,
+      },
+    });
+    expect(created.statusCode, created.body).toBe(201);
+    expect(created.json().banner.fit).toBe("cover");
+    expect(created.json().banner.focalX).toBe(100);
+    expect(created.json().banner.focalY).toBe(0);
+    expect(created.json().banner.imageWidth).toBe(1920);
+    expect(created.json().banner.imageHeight).toBe(720);
+
+    const id = created.json().banner.id;
+    const patched = await app.inject({
+      method: "PATCH", url: `/api/admin/banners/${id}`,
+      cookies: { aa_session: sa.token }, headers: { "x-csrf-token": sa.csrf },
+      payload: { fit: "contain", focalX: 20, focalY: 80 },
+    });
+    expect(patched.statusCode, patched.body).toBe(200);
+    const [row] = await db.select().from(schema.banners).where(eq(schema.banners.id, id));
+    expect(row.fit).toBe("contain");
+    expect(row.focalX).toBe(20);
+    expect(row.focalY).toBe(80);
     await app.close();
   });
 
