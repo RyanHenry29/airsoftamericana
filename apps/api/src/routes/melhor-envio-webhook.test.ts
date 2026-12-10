@@ -151,6 +151,17 @@ describe("POST /api/webhooks/melhor-envio", () => {
     expect(unsignedReal.statusCode, unsignedReal.body).toBe(401);
   });
 
+  it("ping assinado fora do formato de evento real responde 200 sem gravar nada", async () => {
+    const res = await postWebhook(JSON.stringify({ event: "ping" }));
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json().test).toBe(true);
+    const events = await db
+      .select()
+      .from(schema.shippingWebhookEvents)
+      .where(eq(schema.shippingWebhookEvents.eventId, eventIdOf(JSON.stringify({ event: "ping" }))));
+    expect(events).toHaveLength(0);
+  });
+
   it("order.posted aplica código de rastreio, status e evento na timeline", async () => {
     const meId = `ME-POST-${RUN}`;
     const { order, shipment } = await seedEnviadoOrderWithLabel(meId);

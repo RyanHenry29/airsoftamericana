@@ -104,6 +104,22 @@ export async function registerWebhookRoutes(app: FastifyInstance, db: Db) {
     try {
       parsed = parseMelhorEnvioWebhook(rawBody);
     } catch (e) {
+      // Assinatura válida mas fora do formato de evento real: é o ping de
+      // teste do painel (JSON válido, evento desconhecido/sem data.id) →
+      // 200 sem efeito. Evento real malformado e JSON quebrado seguem 400
+      // (o provedor retenta por 15min×5 — correção nossa no intervalo).
+      let isTestShape = false;
+      try {
+        const peek = JSON.parse(rawBody) as { event?: unknown };
+        const ev = String(peek?.event ?? "").trim().toLowerCase();
+        isTestShape = !(MELHOR_ENVIO_EVENTS as readonly string[]).includes(ev);
+      } catch {
+        isTestShape = false;
+      }
+      if (isTestShape) {
+        request.log.info("melhor-envio webhook: payload de teste aceito (sem efeito)");
+        return reply.send({ received: true, test: true });
+      }
       request.log.warn({ err: e }, "melhor-envio webhook: payload inválido");
       reply.status(400);
       return reply.send({ error: { code: "invalid_payload", message: "Payload inválido" } });
