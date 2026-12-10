@@ -76,7 +76,13 @@ export async function resolveShippingOptions(
     mapped.sort((a, b) => a.priceCents - b.priceCents);
     const local = fallback.find((o) => o.service === "Entrega local");
     return local ? [...mapped, local] : mapped;
-  } catch {
+  } catch (e) {
+    // Fallback silencioso demais esconde provedor fora do ar: loga o motivo
+    // (sem segredo) para o diagnóstico aparecer nos logs da função.
+    console.warn(
+      "[shipping-quote] cotação real falhou, usando tabela interna:",
+      e instanceof Error ? e.message : String(e),
+    );
     return fallback;
   }
 }
