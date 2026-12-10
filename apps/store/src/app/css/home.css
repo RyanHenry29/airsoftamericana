@@ -97,26 +97,6 @@
 /* CTA do cabeçalho existe só no celular; no desktop ele nem entra na
    navegação por teclado. */
 .hero-carousel__head .hero-carousel__cta { display: none; }
-/* Pausar/reproduzir o carrossel: controle visível, fora da trilha que se move. */
-.hero-carousel__pause {
-  position: absolute;
-  right: 16px;
-  bottom: 16px;
-  z-index: 3;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 999px;
-  border: 1px solid rgb(255 255 255 / 0.35);
-  background: rgb(0 0 0 / 0.55);
-  color: #fff;
-  cursor: pointer;
-  backdrop-filter: blur(6px);
-}
-.hero-carousel__pause:hover { background: rgb(0 0 0 / 0.75); }
-.hero-carousel__pause:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 @media (max-width: 767px) {
   /* Celular: peça vertical. A arte entra em cover 4:5 enquadrada no
      operador; a campanha do banner fica sobreposta na base, sobre um

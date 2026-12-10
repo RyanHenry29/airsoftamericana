@@ -12,7 +12,6 @@
 
 import Link from "next/link";
 import { getImageProps } from "next/image";
-import { Pause, Play } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { clampMobileStageRatio, clampStageRatio, heroStageHeight } from "../lib/hero-stage";
 
@@ -40,9 +39,7 @@ const AUTOPLAY_MS = 6000;
 
 export function HeroCarousel({ slides, heading }: { slides: HeroSlide[]; heading?: string }) {
   const [index, setIndex] = useState(0);
-  // Pausa explícita do operador (botão) + pausa enquanto hover/foco está no
-  // carrossel: movimento automático >5s exige como parar (WCAG 2.2.2).
-  const [paused, setPaused] = useState(false);
+  // Segura a troca enquanto hover/foco está no carrossel (sem controle visível).
   const [hold, setHold] = useState(false);
   const [ratios, setRatios] = useState<Record<string, number>>({});
   const [stageHeight, setStageHeight] = useState<number | null>(null);
@@ -102,17 +99,16 @@ export function HeroCarousel({ slides, heading }: { slides: HeroSlide[]; heading
     return () => window.removeEventListener("resize", calc);
   }, [stageRatio]);
 
-  // Troca automática contínua, segurável: botão de pausa, hover e foco no
-  // carrossel param o relógio; quem pediu menos movimento ao sistema nunca
-  // vê a troca automática.
+  // Troca automática contínua, segurável no hover/foco; quem pediu menos
+  // movimento ao sistema nunca vê a troca automática.
   useEffect(() => {
-    if (count <= 1 || paused || hold) return;
+    if (count <= 1 || hold) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const t = window.setInterval(() => {
       setIndex((i) => (i + 1) % count);
     }, AUTOPLAY_MS);
     return () => window.clearInterval(t);
-  }, [count, paused, hold]);
+  }, [count, hold]);
 
   const sectionStyle = useMemo(
     () =>
@@ -249,18 +245,6 @@ export function HeroCarousel({ slides, heading }: { slides: HeroSlide[]; heading
           })}
         </div>
       </div>
-
-      {count > 1 ? (
-        <button
-          type="button"
-          className="hero-carousel__pause"
-          onClick={() => setPaused((p) => !p)}
-          aria-pressed={paused}
-          aria-label={paused ? "Reproduzir carrossel" : "Pausar carrossel"}
-        >
-          {paused ? <Play size={16} aria-hidden="true" /> : <Pause size={16} aria-hidden="true" />}
-        </button>
-      ) : null}
 
       <p className="sr-only" role="status">
         Banner {index + 1} de {count}: {slides[index]?.alt}
