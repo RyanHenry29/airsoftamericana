@@ -5,11 +5,12 @@
  * Correios (PAC/SEDEX) cotados pela conta do lojista naquela plataforma —
  * e a tabela interna de `shipping.ts` como fallback honesto.
  *
- * A interface é a mesma de `calculateShipping` (ShippingOption[]), então
- * checkout e `/api/shipping/quote` não mudam de contrato: sem token, a
- * vitrine segue cotando pela tabela; com token, cada cotação pergunta ao
- * provedor na hora. A regra de frete grátis continua com uma fonte só
- * (settings) e zera as opções pagas quando o subtotal a atinge.
+ * O resultado carrega a FONTE da cotação (`melhor-envio` ou o motivo do
+ * fallback): quem opera vê na resposta/log por que está na tabela, em vez
+ * de um fallback silencioso. Sem token, a vitrine segue cotando pela
+ * tabela; com token, cada cotação pergunta ao provedor na hora. A regra
+ * de frete grátis continua com uma fonte só (settings) e zera as opções
+ * pagas quando o subtotal a atinge.
  *
  * Caminho direto dos Correios (API oficial com contrato/token próprios)
  * entra atrás desta mesma interface quando houver contrato — sem mudar
@@ -29,23 +30,38 @@ export interface ResolveShippingDeps {
   env?: NodeJS.ProcessEnv;
 }
 
+export type ShippingQuoteSource =
+  | "melhor-envio"
+  | "fallback-token"
+  | "fallback-origin"
+  | "fallback-empty"
+  | "fallback-error";
+
+export interface ShippingQuoteResult {
+  options: ShippingOption[];
+  source: ShippingQuoteSource;
+  /** Motivo legível do fallback (sem segredo) — só quando source != melhor-envio. */
+  detail?: string;
+}
+
 export async function resolveShippingOptions(
   db: Db,
   input: ShippingInput,
   deps: ResolveShippingDeps = {},
-): Promise<ShippingOption[]> {
+): Promise<ShippingQuoteResult> {
   const fallback = calculateShipping(input);
   const runtime = melhorEnvioFromProcessEnv(deps.env ?? process.env);
   if (!runtime) {
     console.warn("[shipping-quote] sem token do Melhor Envio no ambiente — tabela interna");
-    return fallback;
+    return { options: fallback, source: "fallback-token" };
   }
 
   const settings = await getCommercialSettings(db).catch(() => null);
   const fromZip = (settings?.address?.zip ?? "").replace(/\D/g, "");
   if (fromZip.length !== 8) {
-    console.warn(`[shipping-quote] CEP de origem inválido (len=${fromZip.length}) — tabela interna`);
-    return fallback;
+    const detail = `[shipping-quote] CEP de origem inválido (len=${fromZip.length}) — tabela interna`;
+    console.warn(detail);
+    return { options: fallback, source: "fallback-origin", detail };
   }
 
   try {
@@ -77,18 +93,16 @@ export async function resolveShippingOptions(
         priceCents: isFree ? 0 : o.priceCents,
         free: isFree,
       }));
-    if (mapped.length === 0) return fallback;
+    if (mapped.length === 0) {
+      return { options: fallback, source: "fallback-empty", detail: "provedor não retornou opção válida" };
+    }
 
     mapped.sort((a, b) => a.priceCents - b.priceCents);
     const local = fallback.find((o) => o.service === "Entrega local");
-    return local ? [...mapped, local] : mapped;
+    return { options: local ? [...mapped, local] : mapped, source: "melhor-envio" };
   } catch (e) {
-    // Fallback silencioso demais esconde provedor fora do ar: loga o motivo
-    // (sem segredo) para o diagnóstico aparecer nos logs da função.
-    console.warn(
-      "[shipping-quote] cotação real falhou, usando tabela interna:",
-      e instanceof Error ? e.message : String(e),
-    );
-    return fallback;
+    const message = e instanceof Error ? e.message : String(e);
+    console.warn("[shipping-quote] cotação real falhou, usando tabela interna:", message);
+    return { options: fallback, source: "fallback-error", detail: message.slice(0, 200) };
   }
 }

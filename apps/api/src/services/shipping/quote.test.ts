@@ -52,8 +52,9 @@ beforeAll(async () => {
 describe("resolveShippingOptions", () => {
   it("sem token do Melhor Envio, usa a tabela interna (PAC/SEDEX/local) sem chamar a rede", async () => {
     const fetchImpl = meFetch([]);
-    const options = await resolveShippingOptions(db, INPUT, { fetchImpl, env: {} });
-    expect(options.map((o) => o.service)).toEqual(["PAC", "SEDEX", "Entrega local"]);
+    const quote = await resolveShippingOptions(db, INPUT, { fetchImpl, env: {} });
+    expect(quote.source).toBe("fallback-token");
+    expect(quote.options.map((o) => o.service)).toEqual(["PAC", "SEDEX", "Entrega local"]);
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
@@ -63,10 +64,12 @@ describe("resolveShippingOptions", () => {
       { id: 2, name: "SEDEX", company: "Correios", price: 54.9, delivery_time: 3 },
       { id: 3, name: "Ignorar", company: { name: "Correios" }, price: "10.00", error: "CEP não atendido" },
     ]);
-    const options = await resolveShippingOptions(db, INPUT, {
+    const quote = await resolveShippingOptions(db, INPUT, {
       fetchImpl,
       env: { MELHOR_ENVIO_TOKEN: "tok", MELHOR_ENVIO_ENV: "sandbox" },
     });
+    expect(quote.source).toBe("melhor-envio");
+    const options = quote.options;
     const pac = options.find((o) => o.service === "PAC");
     const sedex = options.find((o) => o.service === "SEDEX");
     expect(pac).toMatchObject({ carrier: "Correios", priceCents: 2990, days: 8, free: false });
@@ -85,7 +88,7 @@ describe("resolveShippingOptions", () => {
     const fetchImpl = meFetch([
       { id: 1, name: "PAC", company: { name: "Correios" }, price: "32,90", custom_delivery_time: 8 },
     ]);
-    const options = await resolveShippingOptions(
+    const { options } = await resolveShippingOptions(
       db,
       { ...INPUT, subtotalCents: 90000 },
       { fetchImpl, env: { MELHOR_ENVIO_TOKEN: "tok", MELHOR_ENVIO_ENV: "sandbox" } },
@@ -97,10 +100,12 @@ describe("resolveShippingOptions", () => {
     const fetchImpl = vi.fn(async () => {
       throw new Error("ECONNRESET");
     }) as unknown as FetchLike;
-    const options = await resolveShippingOptions(db, INPUT, {
+    const quote = await resolveShippingOptions(db, INPUT, {
       fetchImpl,
       env: { MELHOR_ENVIO_TOKEN: "tok", MELHOR_ENVIO_ENV: "sandbox" },
     });
-    expect(options.map((o) => o.service)).toEqual(["PAC", "SEDEX", "Entrega local"]);
+    expect(quote.source).toBe("fallback-error");
+    expect(quote.detail).toContain("ECONNRESET");
+    expect(quote.options.map((o) => o.service)).toEqual(["PAC", "SEDEX", "Entrega local"]);
   });
 });

@@ -254,7 +254,7 @@ export async function handleCheckout(
 
   // Frete grátis: o limite vem do settings (banco), nunca do ambiente.
   const freeShippingFromCents = await getFreeShippingFromCents(db);
-  const shippingOptions = await resolveShippingOptions(db, {
+  const { options: shippingOptions } = await resolveShippingOptions(db, {
     zip: input.address.zip,
     subtotalCents,
     totalWeightGrams,

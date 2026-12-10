@@ -366,9 +366,12 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
     }
     // Regra de frete grátis: uma fonte só — settings.free_shipping_from_cents.
     const freeShippingFromCents = await getFreeShippingFromCents(db);
+    const quote = await resolveShippingOptions(db, { zip, subtotalCents, totalWeightGrams: weight, freeShippingFromCents });
     reply.send({
-      options: await resolveShippingOptions(db, { zip, subtotalCents, totalWeightGrams: weight, freeShippingFromCents }),
+      options: quote.options,
       freeShippingFromCents,
+      source: quote.source,
+      ...(quote.detail ? { detail: quote.detail } : {}),
     });
   });
 
