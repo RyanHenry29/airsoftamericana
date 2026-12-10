@@ -47,6 +47,35 @@ const marks: Mark[] = [
     ),
   },
   {
+    key: "diners",
+    label: "Diners Club",
+    stack: true,
+    fg: "#0069A8",
+    art: (
+      <>
+        <circle cx="20" cy="10" r="8" fill="none" stroke="#0069A8" strokeWidth="2.6" />
+        <rect x="17.4" y="4.4" width="3" height="11.2" fill="#0069A8" />
+      </>
+    ),
+    word: (
+      <span className="footer__pay__diners" aria-hidden="true">
+        Diners
+      </span>
+    ),
+  },
+  {
+    key: "discover",
+    label: "Discover",
+    stack: true,
+    fg: "#F48120",
+    art: <circle cx="20" cy="10" r="8.4" fill="#F48120" />,
+    word: (
+      <span className="footer__pay__discover" aria-hidden="true">
+        Discover
+      </span>
+    ),
+  },
+  {
     key: "elo",
     label: "Elo",
     bg: "#000000",
@@ -62,6 +91,23 @@ const marks: Mark[] = [
     word: (
       <span className="footer__pay__elo" aria-hidden="true">
         elo
+      </span>
+    ),
+  },
+  {
+    key: "aura",
+    label: "Aura",
+    stack: true,
+    fg: "#143089",
+    art: (
+      <>
+        <path d="M6 14.5a14 14 0 0 1 28 0Z" fill="#FFCC00" />
+        <rect x="2" y="14.5" width="36" height="3.2" fill="#E30613" />
+      </>
+    ),
+    word: (
+      <span className="footer__pay__aura" aria-hidden="true">
+        Aura
       </span>
     ),
   },

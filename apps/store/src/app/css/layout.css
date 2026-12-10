@@ -771,6 +771,9 @@ address.footer__line { font-style: normal; }
 .footer__pay__hyper { font-family: Arial, Helvetica, sans-serif; font-size: 0.6rem; font-weight: 800; line-height: 0.95; text-align: center; }
 .footer__pay__boleto { font-family: Arial, Helvetica, sans-serif; font-size: 0.5rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
 .footer__pay__pix { font-family: Arial, Helvetica, sans-serif; font-size: 0.62rem; font-weight: 800; }
+.footer__pay__diners { font-family: Arial, Helvetica, sans-serif; font-size: 0.55rem; font-weight: 700; letter-spacing: 0.04em; }
+.footer__pay__discover { font-family: Arial, Helvetica, sans-serif; font-size: 0.52rem; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; }
+.footer__pay__aura { font-family: Arial, Helvetica, sans-serif; font-size: 0.62rem; font-weight: 800; }
 
 @media (max-width: 900px) {
   .footer__grid { grid-template-columns: 1fr 1fr; gap: 1.5rem; }
@@ -1809,6 +1812,13 @@ address.footer__line { font-style: normal; }
   color: var(--muted-foreground);
   margin: 0;
 }
+.cart__freebar { display: flex; flex-direction: column; gap: 0.4rem; }
+.cart__freebar-text { margin: 0; font-size: 0.85rem; color: var(--foreground); }
+.cart__freebar-track { height: 6px; border-radius: 2px; background: var(--border); overflow: hidden; }
+.cart__freebar-fill { height: 100%; background: var(--primary); transition: width 0.3s ease; }
+.cart__shipopts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; }
+.cart__shipopt { display: flex; justify-content: space-between; gap: 1rem; font-size: 0.85rem; color: var(--muted-foreground); }
+.cart__shipopt strong { color: var(--foreground); }
 .cart__checkout-btn {
   width: 100%;
   justify-content: center;
