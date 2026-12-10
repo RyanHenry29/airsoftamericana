@@ -27,26 +27,27 @@ function meFetch(payload: unknown, ok = true): FetchLike {
 beforeAll(async () => {
   db = await getDb();
   await migrate(db);
+  // UPSERT (não DoNothing): o DB de teste é compartilhado/persistente entre
+  // arquivos — outra suíte pode ter gravado "commercial" com outro CEP e o
+  // insert ignorado faria a cotação usar a origem errada.
+  const commercial = {
+    pix_discount_percent: 7,
+    installments: 3,
+    installment_interest_free: true,
+    min_installment_cents: 9000,
+    free_shipping_from_cents: 79900,
+    shipping_carriers: ["Correios - PAC"],
+    whatsapp: "5519999999999",
+    email: "loja@t.local",
+    address: { street: "Rua da Loja", district: "Centro", city: "Americana", state: "SP", zip: "13477-225" },
+    service_hours: "",
+    social: { instagram: "", whatsapp: "" },
+    announcement: "",
+  } as any;
   await db
     .insert(schema.systemSettings)
-    .values({
-      key: "commercial",
-      value: {
-        pix_discount_percent: 7,
-        installments: 3,
-        installment_interest_free: true,
-        min_installment_cents: 9000,
-        free_shipping_from_cents: 79900,
-        shipping_carriers: ["Correios - PAC"],
-        whatsapp: "5519999999999",
-        email: "loja@t.local",
-        address: { street: "Rua da Loja", district: "Centro", city: "Americana", state: "SP", zip: "13477-225" },
-        service_hours: "",
-        social: { instagram: "", whatsapp: "" },
-        announcement: "",
-      } as any,
-    })
-    .onConflictDoNothing();
+    .values({ key: "commercial", value: commercial })
+    .onConflictDoUpdate({ target: schema.systemSettings.key, set: { value: commercial } });
 });
 
 describe("resolveShippingOptions", () => {
@@ -54,7 +55,7 @@ describe("resolveShippingOptions", () => {
     const fetchImpl = meFetch([]);
     const quote = await resolveShippingOptions(db, INPUT, { fetchImpl, env: {} });
     expect(quote.source).toBe("fallback-token");
-    expect(quote.options.map((o) => o.service)).toEqual(["PAC", "SEDEX", "Entrega local"]);
+    expect(quote.options.map((o) => o.service)).toEqual(["PAC", "SEDEX", "Entrega local", "Retirar na loja"]);
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
@@ -75,7 +76,8 @@ describe("resolveShippingOptions", () => {
     expect(pac).toMatchObject({ carrier: "Correios", priceCents: 2990, days: 8, free: false });
     expect(sedex).toMatchObject({ carrier: "Correios", priceCents: 5490, days: 3 });
     expect(options.some((o) => o.service === "Ignorar")).toBe(false);
-    expect(options.at(-1)?.service).toBe("Entrega local");
+    expect(options.some((o) => o.service === "Entrega local")).toBe(true);
+    expect(options.at(-1)?.service).toBe("Retirar na loja");
 
     // Origem é o CEP da loja nas configurações (fonte única), destino o do cliente.
     const [, init] = (fetchImpl as unknown as { mock: { calls: Array<[string, RequestInit]> } }).mock.calls[0]!;
@@ -106,6 +108,6 @@ describe("resolveShippingOptions", () => {
     });
     expect(quote.source).toBe("fallback-error");
     expect(quote.detail).toContain("ECONNRESET");
-    expect(quote.options.map((o) => o.service)).toEqual(["PAC", "SEDEX", "Entrega local"]);
+    expect(quote.options.map((o) => o.service)).toEqual(["PAC", "SEDEX", "Entrega local", "Retirar na loja"]);
   });
 });
