@@ -10,6 +10,7 @@ import { csrfTokenFor, csrfGuard } from "../lib/csrf.js";
 import { listActiveSessions, revokeAllUserSessions, revokeSession } from "../services/sessions.js";
 import { createInvite, listInvites, revokeInvite } from "../services/invites.js";
 import { outboxNotify, roleChangedBody, bulkPriceBody } from "../services/outbox.js";
+import { getCommercialSettings } from "../services/settings.js";
 import { listAudit } from "../lib/audit.js";
 import { validateAndPreview, confirmAndApply } from "../services/catalog-import.js";
 import { encryptCredentials, decryptCredentials, clearCredentialFailure } from "../services/payments/types.js";
@@ -116,6 +117,47 @@ function brandFieldError(field: "name" | "slug", value: unknown): string | null 
 function actorOf(request: FastifyRequest): string | null {
   const user = (request as AdminRequest).user;
   return user?.sub ?? null;
+}
+
+/**
+ * Desconto PIX em percentage inteira (0–100).
+ *
+ * Fonte única: `system_settings.commercial.pix_discount_percent` (o que a
+ * vitrine anuncia). O campo por provedor em `gateway_configs` é ESPELHO
+ * disso — as duas telas do painel escrevem na mesma fonte.
+ */
+function normalizePixPercent(value: unknown): number {
+  const n = Math.round(Number(value));
+  if (!Number.isFinite(n)) return 0;
+  return Math.max(0, Math.min(100, n));
+}
+
+/** Espelho: dados da loja → provedores (todas as linhas de gateway_configs). */
+async function syncPixDiscountToGateways(db: Db, percent: number): Promise<void> {
+  await db
+    .update(schema.gatewayConfigs)
+    .set({ pixDiscountPercent: percent, updatedAt: new Date() });
+}
+
+/**
+ * Espelho: provedor → dados da loja.
+ *
+ * Grava em `system_settings.commercial` preservando as demais condições
+ * comerciais (frete, parcelamento, contato) — só o desconto PIX muda.
+ */
+async function syncPixDiscountToSettings(db: Db, percent: number): Promise<void> {
+  const rows = await db.select().from(schema.systemSettings);
+  const current = rows.find((r) => r.key === "commercial");
+  const value = (current?.value ?? {}) as Record<string, unknown>;
+  const next = { ...value, pix_discount_percent: percent };
+  if (current) {
+    await db
+      .update(schema.systemSettings)
+      .set({ value: next as never, updatedAt: new Date() })
+      .where(eq(schema.systemSettings.key, "commercial"));
+    return;
+  }
+  await db.insert(schema.systemSettings).values({ key: "commercial", value: next as never });
 }
 
 /**
@@ -1491,6 +1533,15 @@ await db.delete(schema.categories).where(eq(schema.categories.id, id));
       .values({ key, value: body.value as Record<string, unknown> })
       .onConflictDoUpdate({ target: schema.systemSettings.key, set: { value: body.value as Record<string, unknown>, updatedAt: new Date() } })
       .returning();
+    // Fonte única do desconto PIX: o painel de provedores é ESPELHO. Gravar
+    // aqui espelha o valor em todos os provedores para as duas telas do
+    // painel nunca discordarem do valor que o checkout cobra.
+    if (key === "commercial") {
+      const value = body.value as Record<string, unknown> | null;
+      if (value && typeof value === "object" && value.pix_discount_percent !== undefined) {
+        await syncPixDiscountToGateways(db, normalizePixPercent(value.pix_discount_percent));
+      }
+    }
     await audit(request, "settings.updated", "system_settings", key);
     reply.send({ setting: row });
   });
@@ -1498,6 +1549,11 @@ await db.delete(schema.categories).where(eq(schema.categories.id, id));
   // ---------------------------------------------------------------- Gateways de pagamento
   app.get("/api/admin/gateways", { preHandler: [A, adminGuard("settings", "read")] }, async (_request, reply) => {
     const rows = await db.select().from(schema.gatewayConfigs).orderBy(asc(schema.gatewayConfigs.provider));
+    // Fonte única do desconto PIX: a tela de Recebimentos mostra o valor
+    // anunciado em "Dados da loja", nunca um número divergente guardado
+    // por provedor.
+    const commercial = await getCommercialSettings(db);
+    const pixDiscountPercent = normalizePixPercent(commercial.pix_discount_percent);
     reply.send({
       items: rows.map((r) => ({
         id: r.id,
@@ -1507,7 +1563,7 @@ await db.delete(schema.categories).where(eq(schema.categories.id, id));
         methods: r.methods,
         captureAfterReview: r.captureAfterReview,
         require3ds: r.require3ds,
-        pixDiscountPercent: r.pixDiscountPercent,
+        pixDiscountPercent,
         hasCredentials: Boolean(r.credentialsEncrypted),
         updatedAt: r.updatedAt,
       })),
@@ -1530,7 +1586,7 @@ await db.delete(schema.categories).where(eq(schema.categories.id, id));
     if (body.methods !== undefined && Array.isArray(body.methods)) patch.methods = body.methods;
     if (body.captureAfterReview !== undefined) patch.captureAfterReview = Boolean(body.captureAfterReview);
     if (body.require3ds !== undefined) patch.require3ds = Boolean(body.require3ds);
-    if (body.pixDiscountPercent !== undefined) patch.pixDiscountPercent = Math.max(0, Math.min(100, Math.round(Number(body.pixDiscountPercent) || 0)));
+    if (body.pixDiscountPercent !== undefined) patch.pixDiscountPercent = normalizePixPercent(body.pixDiscountPercent);
 
     if (body.credentials && typeof body.credentials === "object" && !Array.isArray(body.credentials)) {
       const creds = body.credentials as Record<string, string>;
@@ -1566,6 +1622,13 @@ await db.delete(schema.categories).where(eq(schema.categories.id, id));
             updatedByUserId: actorOf(request),
           } as never)
           .returning();
+
+    // Fonte única do desconto PIX: alterar aqui grava em "Dados da loja"
+    // (system_settings.commercial) e o valor passa a valer no checkout e na
+    // vitrine. As duas telas do painel mostram sempre o mesmo número.
+    if (body.pixDiscountPercent !== undefined) {
+      await syncPixDiscountToSettings(db, normalizePixPercent(body.pixDiscountPercent));
+    }
 
     await audit(request, "gateway.updated", "gateway_configs", row?.id ?? provider);
     try {

@@ -8,7 +8,7 @@ import { reserveStock } from "./inventory.js";
 import { assessRisk, saveAssessment } from "./fraud.js";
 import { validateCoupon, incrementCouponUsage } from "./coupons.js";
 import { calculateShipping, getCheapestOption, type ShippingOption } from "./shipping.js";
-import { getFreeShippingFromCents } from "./settings.js";
+import { getCommercialSettings, getFreeShippingFromCents } from "./settings.js";
 import { resolveActiveAdapter, loadGatewayConfig, isSandboxProvider, type QueryPaymentResult } from "./payments/types.js";
 import { initAdapters } from "./payments/index.js";
 import { applyPendingEventsForPayment } from "./payments/webhook-events.js";
@@ -231,8 +231,13 @@ export async function handleCheckout(
 
   let amountCents = subtotalCents - discountCents + shippingCents;
   if (input.paymentMethod === "pix") {
-    const cfg = await loadGatewayConfig(db, adapter.provider);
-    const pct = cfg?.pixDiscountPercent ?? 0;
+    // FONTE ÚNICA do desconto PIX: "Dados da loja → Desconto PIX"
+    // (system_settings.commercial.pix_discount_percent). O valor guardado por
+    // provedor em gateway_configs.pixDiscountPercent é apenas ESPELHO do que
+    // a vitrine anuncia — se divergirem, vale o anunciado, senão a loja
+    // promete um desconto que o checkout não cobra.
+    const commercial = await getCommercialSettings(db);
+    const pct = Math.max(0, Math.min(100, Math.round(Number(commercial.pix_discount_percent) || 0)));
     if (pct > 0) {
       const pixDiscount = Math.floor((subtotalCents * pct) / 100);
       amountCents = subtotalCents - discountCents - pixDiscount + shippingCents;

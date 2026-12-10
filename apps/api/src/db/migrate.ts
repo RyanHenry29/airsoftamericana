@@ -1371,6 +1371,18 @@ export const MIGRATION_STEPS: MigrationStep[] = [
       `UPDATE "categories" SET "name" = 'Manutenção' WHERE "slug" = 'manutencao' AND "name" = 'Manutencao';`,
     ],
   },
+  {
+    name: "037_audit_logs_texto",
+    description:
+      "Alinha audit_logs com o schema do Drizzle e com produção: entity_id vira varchar(64) (o rastro de 'Dados da loja', provedor, regra de fraude e watchlist não tem UUID) e before_json/after_json viram text (o runtime grava JSON serializado). Sem isto, qualquer banco criado por migrations quebrava com 500 ao salvar uma configuração — 'invalid input syntax for type uuid'.",
+    statements: [
+      `ALTER TABLE "audit_logs" ALTER COLUMN "entity_id" TYPE varchar(64) USING "entity_id"::text;`,
+      `ALTER TABLE "audit_logs" ALTER COLUMN "before_json" TYPE text USING "before_json"::text;`,
+      `ALTER TABLE "audit_logs" ALTER COLUMN "after_json" TYPE text USING "after_json"::text;`,
+      `ALTER TABLE "audit_logs" ALTER COLUMN "action" TYPE varchar(80);`,
+      `ALTER TABLE "audit_logs" ALTER COLUMN "entity" TYPE varchar(60);`,
+    ],
+  },
 ];
 
 /**

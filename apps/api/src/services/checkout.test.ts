@@ -33,6 +33,7 @@ async function clearTables() {
   await db.execute(`DELETE FROM "carts"`).catch(() => {});
   await db.execute(`DELETE FROM "coupons"`).catch(() => {});
   await db.execute(`DELETE FROM "gateway_configs"`).catch(() => {});
+  await db.execute(`DELETE FROM "system_settings"`).catch(() => {});
   await db.execute(`DELETE FROM "fraud_rules"`).catch(() => {});
   await db.execute(`DELETE FROM "daily_metrics"`).catch(() => {});
   await db.execute(`DELETE FROM "inventory"`).catch(() => {});
@@ -56,6 +57,30 @@ async function seedSandboxGateway() {
     methods: ["pix", "cartao", "boleto"],
     pixDiscountPercent: 5,
   }).onConflictDoNothing();
+}
+
+/**
+ * Fonte única das regras comerciais: "Dados da loja → Desconto PIX"
+ * (system_settings.commercial.pix_discount_percent).
+ */
+async function seedCommercial(pixDiscountPercent: number) {
+  await db.insert(schema.systemSettings).values({
+    key: "commercial",
+    value: {
+      pix_discount_percent: pixDiscountPercent,
+      installments: 1,
+      installment_interest_free: true,
+      min_installment_cents: 0,
+      free_shipping_from_cents: 0,
+      shipping_carriers: [],
+      whatsapp: "5511999999999",
+      email: "loja@t.local",
+      address: { street: "Rua da Loja", district: "Centro", city: "Americana", state: "SP", zip: "13466-060" },
+      service_hours: "",
+      social: { instagram: "", whatsapp: "" },
+      announcement: "",
+    } as any,
+  });
 }
 
 beforeAll(async () => {
@@ -318,17 +343,19 @@ describe("checkout service", () => {
     ).rejects.toMatchObject({ code: "insufficient_stock", status: 409 });
   });
 
-  it("aplica desconto PIX de 5% via gateway config", async () => {
+  it("aplica o desconto PIX anunciado em Dados da loja (fonte única)", async () => {
     const customerId = await getCustomerId();
     const variant = await getPublishedVariantId();
 
+    // A loja anuncia 5% em "Dados da loja"; o provedor está com 0% (divergente).
+    await seedCommercial(5);
     await db.insert(schema.gatewayConfigs).values({
       id: crypto.randomUUID(),
       provider: "sandbox",
       enabled: true,
       isDefault: true,
       methods: ["pix", "cartao", "boleto"],
-      pixDiscountPercent: 5,
+      pixDiscountPercent: 0,
     });
 
     const result = await handleCheckout(
@@ -357,6 +384,48 @@ describe("checkout service", () => {
       .from(schema.payments)
       .where(eq(schema.payments.orderId, result.orderId));
     expect(payRow[0]!.amountCents).toBe(expectedTotal);
+  });
+
+  it("valor divergente do provedor NÃO sobrescreve o desconto anunciado (0%)", async () => {
+    const customerId = await getCustomerId();
+    const variant = await getPublishedVariantId();
+
+    // A loja anuncia 0%; o provedor ficou com 5% — o checkout cobra o anunciado.
+    await seedCommercial(0);
+    await db.insert(schema.gatewayConfigs).values({
+      id: crypto.randomUUID(),
+      provider: "sandbox",
+      enabled: true,
+      isDefault: true,
+      methods: ["pix", "cartao", "boleto"],
+      pixDiscountPercent: 5,
+    });
+
+    const result = await handleCheckout(
+      db,
+      {
+        items: [{ variantId: variant.id, quantity: 1 }],
+        address: addr("100"),
+        paymentMethod: "pix",
+        acceptedTerms: true,
+        ageConfirmed: true,
+      } as any,
+      { customerId, ip: "127.0.0.1", correlationId: "test-003b" },
+    );
+
+    const unitPrice = variant.priceCents;
+    const shippingOptions = calculateShipping({
+      zip: "13000000",
+      subtotalCents: unitPrice,
+      totalWeightGrams: variant.weightGrams,
+      freeShippingFromCents: 0,
+    });
+    const shippingCents = shippingOptions[0]?.priceCents ?? 0;
+    const payRow = await db
+      .select()
+      .from(schema.payments)
+      .where(eq(schema.payments.orderId, result.orderId));
+    expect(payRow[0]!.amountCents).toBe(unitPrice + shippingCents);
   });
 
   it("antifraude alto bloqueia pagamento com status recusado", async () => {
