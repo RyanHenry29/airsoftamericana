@@ -168,7 +168,8 @@ body {
 .field > .select,
 .field > textarea { width: 100%; }
 
-.table-responsive { overflow-x: auto; }
+.table-responsive { overflow-x: auto; max-width: 100%; }
+.admin-table-wrap { max-width: 100%; min-width: 0; }
 table { width: 100%; border-collapse: collapse; }
 th, td { padding: 0.75rem; text-align: left; border-bottom: 1px solid var(--border); }
 thead th { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.14em; color: #666666; font-weight: 900; }
@@ -837,3 +838,19 @@ h1, h2, h3 { text-transform: uppercase; letter-spacing: 0.02em; font-weight: 900
 :root[data-theme="light"] .dash-chart__axis { color: #6b7563; }
 :root[data-theme="light"] .bg-\[\#0a0a0a\] { background-color: #ffffff; }
 :root[data-theme="light"] .bg-black { background-color: #ffffff; }
+
+/* ————— Admin no celular (setor SMITH) —————
+   A sidebar topo-colapsa: marca + hambúrguer na primeira linha, navegação
+   em lista rolável abaixo. Sem isso, o rodapé da sidebar e o botão Ajuda
+   empurram o conteúdo e tabelas largas viram rolagem da página inteira. */
+@media (max-width: 820px) {
+  .admin-side { position: relative; height: auto; }
+  .admin-side-foot { display: none; }
+  .admin-nav { overflow: visible; }
+  .admin-main { padding: 1rem; }
+  .admin-table-wrap,
+  .table-responsive { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .field label,
+  .field .hint { color: var(--muted-foreground); }
+}
+:root[data-theme="light"] .field .hint { color: var(--muted-foreground); }
