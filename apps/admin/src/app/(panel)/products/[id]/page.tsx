@@ -97,7 +97,7 @@ export default function EditProductPage() {
   }
   async function addUploadedImage(uploadId: string) {
     setSaving(true); setErr("");
-    try { await adminJson(`/api/admin/products/${id}/images`, { method: "POST", body: JSON.stringify({ url: `/api/banners/image/${uploadId}`, alt: p?.name || "" }) }); await load(); setMsg("Foto enviada."); }
+    try { await adminJson(`/api/admin/products/${id}/images`, { method: "POST", body: JSON.stringify({ url: uploadId.startsWith("http") ? uploadId : `/api/banners/image/${uploadId}`, alt: p?.name || "" }) }); await load(); setMsg("Foto enviada."); }
     catch (e) { setFailure(e); setErr(messageOf(e, "Falha ao adicionar a foto enviada.")); } finally { setSaving(false); }
   }
   async function removeImage(imageId: string) {
@@ -207,6 +207,7 @@ export default function EditProductPage() {
           <ImagePicker
             ratio={1}
             uploadPath="/api/admin/products/images/upload"
+            storagePath="/api/admin/products/images/storage-upload"
             hint="JPEG, PNG ou WebP · foto quadrada · WebP 82%"
             label="Enviar foto do produto"
             onUpload={(uploadId: string) => void addUploadedImage(uploadId)}

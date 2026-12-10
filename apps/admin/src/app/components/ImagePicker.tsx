@@ -28,9 +28,15 @@ type ImagePickerProps = {
   hint?: string;
   /** Endpoint de upload. Padrão: banners (guard banners:create). */
   uploadPath?: string;
+  /**
+   * Endpoint de storage (Supabase via Connect) tentado ANTES do uploadPath:
+   * em sucesso, onUpload recebe a URL pública completa; em qualquer falha,
+   * cai para o fluxo legado (banner_images) sem mostrar erro ao operador.
+   */
+  storagePath?: string;
 };
 
-export function ImagePicker({ onUpload, label = "Escolher imagem", currentUploadId, onRemove, ratio, hint, uploadPath }: ImagePickerProps) {
+export function ImagePicker({ onUpload, label = "Escolher imagem", currentUploadId, onRemove, ratio, hint, uploadPath, storagePath }: ImagePickerProps) {
   const targetRatio: number | null = ratio ?? null;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -114,8 +120,29 @@ export function ImagePicker({ onUpload, label = "Escolher imagem", currentUpload
     return dataUrl.slice(dataUrl.indexOf(",") + 1); // remove "data:image/webp;base64,"
   }, []);
 
-  // Upload para a API
+  // Upload para a API: storage (Connect) primeiro, legado como fallback.
   const upload = useCallback(async (base64: string) => {
+    if (storagePath) {
+      try {
+        const resS = await adminFetch(storagePath, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ image: base64 }),
+        });
+        const jsonS = (await resS.json().catch(() => ({}))) as { url?: string; mime?: string; sizeBytes?: number };
+        if (resS.ok && jsonS.url) {
+          return {
+            uploadId: jsonS.url,
+            mime: jsonS.mime ?? "image/webp",
+            sizeBytes: jsonS.sizeBytes ?? base64.length,
+            width: canvasRef.current?.width,
+            height: canvasRef.current?.height,
+          };
+        }
+      } catch {
+        // Storage indisponível: segue para o fluxo legado abaixo.
+      }
+    }
     const res = await adminFetch(uploadPath ?? "/api/admin/banners/upload", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -141,7 +168,7 @@ export function ImagePicker({ onUpload, label = "Escolher imagem", currentUpload
       width: json.width ?? canvasRef.current?.width,
       height: json.height ?? canvasRef.current?.height,
     };
-  }, [uploadPath]);
+  }, [uploadPath, storagePath]);
 
   const handleFileSelect = useCallback(async (file: File) => {
     if (!file.type.startsWith("image/")) {
