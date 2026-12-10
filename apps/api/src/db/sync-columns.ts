@@ -100,7 +100,12 @@ export async function diffSchema(db: Db): Promise<TableDiff> {
     if (!config.columns.length) continue;
 
     const tableName = config.name;
-    const tableColumns = existing.get(tableName) ?? new Set<string>();
+    const existingCols = existing.get(tableName);
+    // Tabela ainda não criada: NÃO é drift de coluna — quem cria a tabela é
+    // o step CREATE TABLE da migration. Tentar ALTER nela derrubava o boot
+    // em banco novo (e travaria a aplicação cirúrgica de steps novos).
+    if (!existingCols) continue;
+    const tableColumns = existingCols;
 
     for (const column of config.columns) {
       if (tableColumns.has(column.name)) continue;

@@ -1436,6 +1436,57 @@ export const MIGRATION_STEPS: MigrationStep[] = [
       ON "carts" ("updated_at") WHERE "customer_id" IS NOT NULL;`,
     ],
   },
+  {
+    name: "043_product_reviews",
+    description:
+      "Avaliações de compradores (PDP-04): nascem pendentes de moderação, uma por cliente/produto, sempre ligadas a um pedido entregue. Só aprovado aparece na loja.",
+    statements: [
+      `
+      CREATE TABLE IF NOT EXISTS "product_reviews" (
+        "id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        "product_id" uuid NOT NULL REFERENCES "products"("id") ON DELETE CASCADE,
+        "customer_id" uuid NOT NULL REFERENCES "customers"("id") ON DELETE CASCADE,
+        "order_id" uuid NOT NULL REFERENCES "orders"("id") ON DELETE CASCADE,
+        "rating" integer NOT NULL,
+        "title" varchar(120),
+        "body" text NOT NULL,
+        "status" varchar(20) NOT NULL DEFAULT 'pendente',
+        "created_at" timestamptz NOT NULL DEFAULT now(),
+        "moderated_at" timestamptz,
+        "moderated_by" uuid REFERENCES "users"("id") ON DELETE SET NULL
+      );`,
+      `
+      CREATE UNIQUE INDEX IF NOT EXISTS "product_reviews_customer_product_idx"
+      ON "product_reviews" ("customer_id", "product_id");`,
+      `
+      CREATE INDEX IF NOT EXISTS "product_reviews_product_status_idx"
+      ON "product_reviews" ("product_id", "status");`,
+    ],
+  },
+  {
+    name: "044_product_questions",
+    description:
+      "Perguntas e respostas na página do produto (PDP-08): nascem pendentes de moderação; só aprovada aparece na loja, com a resposta da equipe quando houver.",
+    statements: [
+      `
+      CREATE TABLE IF NOT EXISTS "product_questions" (
+        "id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        "product_id" uuid NOT NULL REFERENCES "products"("id") ON DELETE CASCADE,
+        "customer_id" uuid NOT NULL REFERENCES "customers"("id") ON DELETE CASCADE,
+        "question" text NOT NULL,
+        "answer" text,
+        "answered_by" uuid REFERENCES "users"("id") ON DELETE SET NULL,
+        "answered_at" timestamptz,
+        "status" varchar(20) NOT NULL DEFAULT 'pendente',
+        "created_at" timestamptz NOT NULL DEFAULT now(),
+        "moderated_at" timestamptz,
+        "moderated_by" uuid REFERENCES "users"("id") ON DELETE SET NULL
+      );`,
+      `
+      CREATE INDEX IF NOT EXISTS "product_questions_product_status_idx"
+      ON "product_questions" ("product_id", "status");`,
+    ],
+  },
 ];
 
 /**

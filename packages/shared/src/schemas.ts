@@ -112,6 +112,18 @@ export const checkoutSchema = z.object({
     .optional(),
 });
 
+/** Avaliação de produto por comprador (PDP-04) — nasce pendente de moderação. */
+export const reviewSchema = z.object({
+  rating: z.number().int().min(1).max(5),
+  title: z.string().trim().max(120).optional(),
+  body: z.string().trim().min(3).max(1000),
+});
+
+/** Pergunta de cliente na PDP (PDP-08) — nasce pendente de moderação. */
+export const questionSchema = z.object({
+  question: z.string().trim().min(3).max(500),
+});
+
 // ------------------------------------------------------------- Estoque (admin)
 export const stockMovementSchema = z.object({
   variantId: z.string().min(1),
@@ -234,6 +246,8 @@ export type RegisterInput = z.infer<typeof registerSchema>;
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
 export type SavedAddressInput = z.infer<typeof savedAddressSchema>;
 export type CheckoutInput = z.infer<typeof checkoutSchema>;
+export type ReviewInput = z.infer<typeof reviewSchema>;
+export type QuestionInput = z.infer<typeof questionSchema>;
 export type AddressInput = z.infer<typeof addressSchema>;
 export type ProductInput = z.infer<typeof productSchema>;
 export type GatewayConfigInput = z.infer<typeof gatewayConfigSchema>;

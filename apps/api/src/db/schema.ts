@@ -964,6 +964,47 @@ export const relatedProducts = pgTable(
   (t) => [uniqueIndex("related_products_pair_idx").on(t.productId, t.relatedProductId)],
 );
 
+/** Avaliações de compradores (PDP-04): nascem pendentes; só aprovado é público. */
+export const productReviews = pgTable(
+  "product_reviews",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    productId: uuid("product_id").notNull().references(() => products.id, { onDelete: "cascade" }),
+    customerId: uuid("customer_id").notNull().references(() => customers.id, { onDelete: "cascade" }),
+    orderId: uuid("order_id").notNull().references(() => orders.id, { onDelete: "cascade" }),
+    rating: integer("rating").notNull(),
+    title: varchar("title", { length: 120 }),
+    body: text("body").notNull(),
+    status: varchar("status", { length: 20 }).notNull().default("pendente"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().default(sql`now()`),
+    moderatedAt: timestamp("moderated_at", { withTimezone: true }),
+    moderatedBy: uuid("moderated_by").references(() => users.id, { onDelete: "set null" }),
+  },
+  (t) => [
+    uniqueIndex("product_reviews_customer_product_idx").on(t.customerId, t.productId),
+    index("product_reviews_product_status_idx").on(t.productId, t.status),
+  ],
+);
+
+/** Perguntas de clientes (PDP-08): nascem pendentes; só aprovada é pública. Resposta da loja é interna+visível. */
+export const productQuestions = pgTable(
+  "product_questions",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    productId: uuid("product_id").notNull().references(() => products.id, { onDelete: "cascade" }),
+    customerId: uuid("customer_id").notNull().references(() => customers.id, { onDelete: "cascade" }),
+    question: text("question").notNull(),
+    answer: text("answer"),
+    answeredBy: uuid("answered_by").references(() => users.id, { onDelete: "set null" }),
+    answeredAt: timestamp("answered_at", { withTimezone: true }),
+    status: varchar("status", { length: 20 }).notNull().default("pendente"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().default(sql`now()`),
+    moderatedAt: timestamp("moderated_at", { withTimezone: true }),
+    moderatedBy: uuid("moderated_by").references(() => users.id, { onDelete: "set null" }),
+  },
+  (t) => [index("product_questions_product_status_idx").on(t.productId, t.status)],
+);
+
 export const compatibleProducts = pgTable(
   "compatible_products",
   {

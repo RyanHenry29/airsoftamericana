@@ -27,10 +27,12 @@ import {
 } from "../services/password-reset.js";
 import { handleCheckout } from "../services/checkout.js";
 import { transitionOrder, transitionOrderInTx, getOrderDetailForCustomer } from "../services/orders.js";
+import { createReview, listApprovedReviews, getReviewAggregate } from "../services/reviews.js";
+import { createQuestion, listApprovedQuestions } from "../services/questions.js";
 import { validateCoupon } from "../services/coupons.js";
 import { resolveShippingOptions } from "../services/shipping/quote.js";
 import { getFreeShippingFromCents } from "../services/settings.js";
-import { canTransition, maskCpf, maskPhone, decodeHtmlEntities, getProductReadiness, type OrderStatus } from "@airsoft/shared";
+import { canTransition, maskCpf, maskPhone, decodeHtmlEntities, getProductReadiness, reviewSchema, questionSchema, type OrderStatus } from "@airsoft/shared";
 import { registerAdapter, type NormalizedWebhookEvent } from "../services/payments/types.js";
 import { getAdapter } from "../services/payments/types.js";
 import { adjustStock, adjustStockInTx } from "../services/inventory.js";
@@ -432,6 +434,114 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
           code: (err as { code?: string }).code ?? "internal_error",
           message: err instanceof Error ? err.message : "Erro interno",
           details: (err as { details?: unknown }).details,
+        },
+      });
+    }
+  });
+
+  // ---------------------------------------------------------- Avaliações (PDP-04)
+  app.get("/api/store/products/:slug/reviews", async (request, reply) => {
+    const { slug } = request.params as { slug: string };
+    const [prod] = await db.select({ id: schema.products.id }).from(schema.products).where(eq(schema.products.slug, slug)).limit(1);
+    if (!prod) {
+      reply.status(404);
+      reply.send({ error: { code: "not_found", message: "Produto não encontrado" } });
+      return;
+    }
+    const [reviews, aggregate] = await Promise.all([listApprovedReviews(db, prod.id), getReviewAggregate(db, prod.id)]);
+    reply.send({ reviews, average: aggregate.average, count: aggregate.count });
+  });
+
+  app.post("/api/store/products/:slug/reviews", async (request, reply) => {
+    const customer = await requireCustomer(request as never);
+    if (!customer) {
+      reply.status(401);
+      reply.send({ error: { code: "unauthorized", message: "Entre para avaliar" } });
+      return;
+    }
+    const parsed = reviewSchema.safeParse(request.body);
+    if (!parsed.success) {
+      reply.status(400);
+      reply.send({ error: { code: "invalid_input", message: "Dados inválidos", details: parsed.error.flatten() } });
+      return;
+    }
+    const { slug } = request.params as { slug: string };
+    const [prod] = await db.select({ id: schema.products.id }).from(schema.products).where(eq(schema.products.slug, slug)).limit(1);
+    if (!prod) {
+      reply.status(404);
+      reply.send({ error: { code: "not_found", message: "Produto não encontrado" } });
+      return;
+    }
+    try {
+      const review = await createReview(db, {
+        productId: prod.id,
+        customerId: customer.id,
+        rating: parsed.data.rating,
+        title: parsed.data.title,
+        body: parsed.data.body,
+      });
+      reply.status(201);
+      reply.send({ review: { id: review.id, status: review.status } });
+    } catch (err) {
+      const status = (err as { status?: number }).status ?? 500;
+      reply.status(status);
+      reply.send({
+        error: {
+          code: (err as { code?: string }).code ?? "internal_error",
+          message: err instanceof Error ? err.message : "Erro interno",
+        },
+      });
+    }
+  });
+
+  // ---------------------------------------------------------- Perguntas (PDP-08)
+  app.get("/api/store/products/:slug/questions", async (request, reply) => {
+    const { slug } = request.params as { slug: string };
+    const [prod] = await db.select({ id: schema.products.id }).from(schema.products).where(eq(schema.products.slug, slug)).limit(1);
+    if (!prod) {
+      reply.status(404);
+      reply.send({ error: { code: "not_found", message: "Produto não encontrado" } });
+      return;
+    }
+    const questions = await listApprovedQuestions(db, prod.id);
+    reply.send({ questions, count: questions.length });
+  });
+
+  app.post("/api/store/products/:slug/questions", async (request, reply) => {
+    const customer = await requireCustomer(request as never);
+    if (!customer) {
+      reply.status(401);
+      reply.send({ error: { code: "unauthorized", message: "Entre para perguntar" } });
+      return;
+    }
+    const parsed = questionSchema.safeParse(request.body);
+    if (!parsed.success) {
+      reply.status(400);
+      reply.send({ error: { code: "invalid_input", message: "Dados inválidos", details: parsed.error.flatten() } });
+      return;
+    }
+    const { slug } = request.params as { slug: string };
+    const [prod] = await db.select({ id: schema.products.id }).from(schema.products).where(eq(schema.products.slug, slug)).limit(1);
+    if (!prod) {
+      reply.status(404);
+      reply.send({ error: { code: "not_found", message: "Produto não encontrado" } });
+      return;
+    }
+    try {
+      const question = await createQuestion(db, {
+        productId: prod.id,
+        customerId: customer.id,
+        question: parsed.data.question,
+      });
+      reply.status(201);
+      reply.send({ question: { id: question.id, status: question.status } });
+    } catch (err) {
+      const status = (err as { status?: number }).status ?? 500;
+      reply.status(status);
+      reply.send({
+        error: {
+          code: (err as { code?: string }).code ?? "internal_error",
+          message: err instanceof Error ? err.message : "Erro interno",
         },
       });
     }
