@@ -89,6 +89,9 @@ function OrdersInner() {
   const [error, setError] = useState("");
   const [actionError, setActionError] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkResult, setBulkResult] = useState("");
   useGateRedirect(failure);
 
   useEffect(() => {
@@ -134,6 +137,71 @@ function OrdersInner() {
     } finally {
       setBusyId(null);
     }
+  }
+
+  function toggleSelected(id: string) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function toggleSelectVisible() {
+    setSelected((prev) => {
+      const allVisible = visible.length > 0 && visible.every((o) => prev.has(o.id));
+      const next = new Set(prev);
+      if (allVisible) {
+        for (const o of visible) next.delete(o.id);
+      } else {
+        for (const o of visible) next.add(o.id);
+      }
+      return next;
+    });
+  }
+
+  // Ação em lote: aplica a MESMA transição individual (mesmo endpoint, mesma
+  // validação no servidor) em sequência, só nos pedidos elegíveis da seleção.
+  // Falha de um item não interrompe os demais — o resumo fica visível.
+  async function bulkTransition(to: string, eligibility: (status: string) => boolean, label: string) {
+    if (bulkBusy) return;
+    const targets = items.filter((o) => selected.has(o.id) && eligibility(o.status));
+    if (targets.length === 0) {
+      setBulkResult(`Nenhum pedido selecionado está apto para "${label}".`);
+      return;
+    }
+    if (to === "cancelado" && !window.confirm(`Cancelar ${targets.length} pedido(s)? O estoque reservado é liberado.`)) return;
+    setBulkBusy(true);
+    setActionError("");
+    let ok = 0;
+    const failures: string[] = [];
+    for (const order of targets) {
+      setBusyId(order.id);
+      try {
+        await adminJson(`/api/admin/orders/${order.id}/transition`, {
+          method: "POST",
+          body: JSON.stringify({ status: to }),
+        });
+        ok += 1;
+        setItems((prev) => prev.map((o) => (o.id === order.id ? { ...o, status: to } : o)));
+        setSelected((prev) => {
+          const next = new Set(prev);
+          next.delete(order.id);
+          return next;
+        });
+      } catch (e) {
+        setFailure(e);
+        failures.push(`#${order.number}: ${messageOf(e, "falha")}`);
+      }
+    }
+    setBusyId(null);
+    setBulkBusy(false);
+    setBulkResult(
+      failures.length === 0
+        ? `${label}: ${ok} pedido(s) atualizado(s).`
+        : `${label}: ${ok} ok, ${failures.length} falharam — ${failures.join(" · ")}`,
+    );
   }
 
   async function ship(order: Order) {
@@ -206,6 +274,27 @@ function OrdersInner() {
       {actionError ? (
         <p className="admin-notice admin-notice--err" role="alert">{actionError}</p>
       ) : null}
+      {selected.size > 0 ? (
+        <p className="admin-notice" role="status">
+          <strong>{selected.size} selecionado(s)</strong>{" "}
+          <button type="button" disabled={bulkBusy} onClick={() => void bulkTransition("pagamento_aprovado", (s) => APPROVABLE.has(s), "Aprovar pagamento")} className={actionBtn}>
+            Aprovar pagamento
+          </button>{" "}
+          <button type="button" disabled={bulkBusy} onClick={() => void bulkTransition("separacao", (s) => s === "pagamento_aprovado", "Iniciar separação")} className={actionBtn}>
+            Iniciar separação
+          </button>{" "}
+          <button type="button" disabled={bulkBusy} onClick={() => void bulkTransition("cancelado", (s) => CANCELLABLE.has(s), "Cancelar")} className={dangerBtn}>
+            Cancelar selecionados
+          </button>{" "}
+          <button type="button" disabled={bulkBusy} onClick={() => { setSelected(new Set()); setBulkResult(""); }} className={actionBtn}>
+            Limpar seleção
+          </button>
+          {bulkBusy ? <span> Aplicando…</span> : null}
+        </p>
+      ) : null}
+      {bulkResult ? (
+        <p className="admin-notice" role="status">{bulkResult}</p>
+      ) : null}
 
       {visible.length === 0 ? (
         <div className="admin-empty">
@@ -227,6 +316,14 @@ function OrdersInner() {
           <table className="admin-table">
             <thead>
               <tr>
+                <th>
+                  <input
+                    type="checkbox"
+                    aria-label="Selecionar pedidos visíveis"
+                    checked={visible.length > 0 && visible.every((o) => selected.has(o.id))}
+                    onChange={toggleSelectVisible}
+                  />
+                </th>
                 <th>Pedido</th>
                 <th>Cliente</th>
                 <th>Valor</th>
@@ -238,6 +335,15 @@ function OrdersInner() {
             <tbody>
               {visible.map((o) => (
                 <tr key={o.id} className="group">
+                  <td>
+                    <input
+                      type="checkbox"
+                      aria-label={`Selecionar pedido ${o.number}`}
+                      checked={selected.has(o.id)}
+                      disabled={bulkBusy}
+                      onChange={() => toggleSelected(o.id)}
+                    />
+                  </td>
                   <td>
                     <Link href={`/orders/${o.id}`} className="font-mono text-sm font-bold text-white underline-offset-4 hover:underline">
                       #{o.number}
