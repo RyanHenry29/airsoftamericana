@@ -333,6 +333,7 @@ export const products = pgTable(
   (t) => [
     uniqueIndex("products_slug_idx").on(t.slug),
     index("products_category_idx").on(t.categoryId),
+    index("products_brand_idx").on(t.brandId),
     index("products_published_idx").on(t.published),
   ],
 );
@@ -347,6 +348,10 @@ export const productVariants = pgTable(
     priceCents: integer("price_cents").notNull(),
     promoPriceCents: integer("promo_price_cents"),
     weightGrams: integer("weight_grams").notNull().default(0),
+    /** Dimensões da embalagem (cm) para cálculo de frete volumétrico; nulo = não informado. */
+    lengthCm: integer("length_cm"),
+    widthCm: integer("width_cm"),
+    heightCm: integer("height_cm"),
     active: boolean("active").notNull().default(true),
   },
   (t) => [uniqueIndex("product_variants_sku_idx").on(t.sku), index("product_variants_product_idx").on(t.productId)],

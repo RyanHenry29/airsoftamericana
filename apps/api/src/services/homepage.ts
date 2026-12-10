@@ -222,7 +222,13 @@ export async function searchSuggestions(db: Db, term: string) {
       ageRestricted: schema.products.ageRestricted,
     })
     .from(schema.products)
-    .where(and(eq(schema.products.published, true), sql`${folded(schema.products.name)} like ${pattern}`))
+    .where(and(
+      eq(schema.products.published, true),
+      // CAT-02: sugestão só de produto pronto (com foto e peso nas ativas).
+      sql`exists (select 1 from ${schema.productImages} pi where pi.product_id = ${schema.products.id})`,
+      sql`not exists (select 1 from ${schema.productVariants} pv_w where pv_w.product_id = ${schema.products.id} and pv_w.active = true and pv_w.weight_grams <= 0)`,
+      sql`${folded(schema.products.name)} like ${pattern}`,
+    ))
     .limit(6);
 
   const productImages = products.length

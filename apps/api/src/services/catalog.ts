@@ -2,7 +2,7 @@
 import { and, asc, count, desc, eq, ilike, inArray, or, sql, type SQL, type SQLWrapper } from "drizzle-orm";
 import type { Db } from "../db/index.js";
 import { schema } from "../db/index.js";
-import { decodeHtmlEntities } from "@airsoft/shared";
+import { decodeHtmlEntities, getProductReadiness } from "@airsoft/shared";
 
 // ——— Busca textual ————————————————————————————————————————————————
 // O banco aplica translate(lower(col)) com este mapa e casa com o termo dobrado
@@ -203,7 +203,20 @@ async function bestSellerIds(db: Db, limit: number): Promise<string[]> {
  * contagem por marca e faixas de preço vêm do resultado filtrado, não do total.
  */
 export async function listProducts(db: Db, input: CatalogQuery) {
-  const conditions: SQL[] = [eq(schema.products.published, true)];
+  const conditions: SQL[] = [
+    eq(schema.products.published, true),
+    // CAT-02: publicado sem variante ativa não é vendável (sem preço/SKU) —
+    // fora da vitrine pública; o painel continua sinalizando a prontidão.
+    sql`exists (select 1 from ${schema.productVariants} pv where pv.product_id = ${schema.products.id} and pv.active = true)`,
+    // CAT-02 (pronto para venda): mesma régua da prontidão no admin — foto,
+    // descrição, categoria e toda variante ativa com SKU, preço e peso.
+    // Incompleto não aparece na vitrine pública (lista, total e facetas).
+    sql`exists (select 1 from ${schema.productImages} pi where pi.product_id = ${schema.products.id})`,
+    sql`(${schema.products.description} <> '' or ${schema.products.shortDescription} <> '')`,
+    sql`${schema.products.categoryId} is not null`,
+    sql`exists (select 1 from ${schema.productVariants} pv_ready where pv_ready.product_id = ${schema.products.id} and pv_ready.active = true and pv_ready.sku <> '' and coalesce(pv_ready.promo_price_cents, pv_ready.price_cents) > 0)`,
+    sql`not exists (select 1 from ${schema.productVariants} pv_weight where pv_weight.product_id = ${schema.products.id} and pv_weight.active = true and pv_weight.weight_grams <= 0)`,
+  ];
 
   if (input.ids && input.ids.length > 0) {
     conditions.push(inArray(schema.products.id, input.ids));
@@ -411,8 +424,8 @@ export async function listProducts(db: Db, input: CatalogQuery) {
     (() => {
       const ids = [...new Set(rows.map((p) => p.categoryId).filter((x): x is string => !!x))];
       return ids.length
-        ? db.select({ id: schema.categories.id, name: schema.categories.name, slug: schema.categories.slug }).from(schema.categories).where(inArray(schema.categories.id, ids))
-        : Promise.resolve([] as Array<{ id: string; name: string; slug: string }>);
+        ? db.select({ id: schema.categories.id, name: schema.categories.name, slug: schema.categories.slug, ageRestricted: schema.categories.ageRestricted }).from(schema.categories).where(inArray(schema.categories.id, ids))
+        : Promise.resolve([] as Array<{ id: string; name: string; slug: string; ageRestricted: boolean }>);
     })(),
   ]);
 
@@ -463,6 +476,8 @@ export async function listProducts(db: Db, input: CatalogQuery) {
       );
     return {
       ...product,
+      // CAT-12: 18+ efetivo = flag do produto OU da categoria (mesma regra do checkout).
+      ageRestricted: product.ageRestricted || !!category?.ageRestricted,
       name: decodeHtmlEntities(product.name),
       variants: viewVariants,
       images,
@@ -592,6 +607,8 @@ export async function getProductBySlug(db: Db, slug: string) {
     .limit(1);
   const raw = rows[0];
   if (!raw) return null;
+  // CAT-02: rascunho ou incompleto não tem página pública (404 como inexistente).
+  if (!raw.published) return null;
   const product = stripInternalProduct(raw as Record<string, unknown>);
 
   const variants = await db
@@ -611,6 +628,20 @@ export async function getProductBySlug(db: Db, slug: string) {
     .from(schema.productImages)
     .where(eq(schema.productImages.productId, raw.id))
     .orderBy(asc(schema.productImages.position));
+
+  // CAT-02: mesma régua da lista pública e do painel — incompleto não abre PDP.
+  const sellableForReadiness = variants.filter((v) => v.active);
+  const readinessSource = sellableForReadiness.length > 0 ? sellableForReadiness : variants;
+  const readiness = getProductReadiness({
+    hasSku: readinessSource.some((v) => Boolean(v.sku?.trim())),
+    hasPrice: readinessSource.some((v) => (v.promoPriceCents ?? v.priceCents ?? 0) > 0),
+    hasImage: images.length > 0,
+    hasDescription: Boolean(raw.description?.trim() || raw.shortDescription?.trim()),
+    hasShippingData: readinessSource.length > 0 && readinessSource.every((v) => (v.weightGrams ?? 0) > 0),
+    hasCategory: Boolean(raw.categoryId),
+    ageRuleValid: raw.ageRestricted != null,
+  });
+  if (!readiness.ready) return null;
 
   const specs = await db
     .select()
@@ -685,6 +716,7 @@ export async function getProductBySlug(db: Db, slug: string) {
       variants: viewVariants,
       images,
       specs,
+      ageRestricted: raw.ageRestricted || !!category?.ageRestricted,
       brandName: brand?.name ? decodeHtmlEntities(brand.name) : null,
       brandSlug: brand?.slug ?? null,
       categoryName: category?.name ? decodeHtmlEntities(category.name) : null,

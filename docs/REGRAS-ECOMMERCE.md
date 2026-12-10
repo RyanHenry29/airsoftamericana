@@ -79,7 +79,8 @@ Baseado na leitura automática das páginas públicas das duas lojas em 10/12/20
 • EST-06 · P1 Todo ajuste manual exige motivo e fica no histórico do produto.
 • EST-07 · P1 Importação CSV com modos "só estoque" e "só preço", prévia antes/depois e desfazer por lote.
 • EST-08 · P2 Contagem de inventário e relatório de estoque parado.
-• Atenção: a home pública mostra quase tudo como "Esgotado". Antes de abrir ao público, conferir se o estoque foi importado corretamente.
+
+Atenção: a home pública mostra quase tudo como "Esgotado". Antes de abrir ao público, conferir se o estoque foi importado corretamente.
 
 ## 6. Navegação e busca (NAV)
 
@@ -287,3 +288,7 @@ Fase D · Crescer: avaliações, carrinho abandonado, SEO avançado, relatórios
 8. Emissão de nota fiscal: sistema e responsável.
 9. Horário oficial de atendimento.
 10. Domínio principal (airsoftamericana.com.br) pronto para apontar para a Vercel.
+
+## Decisões registradas pelo lojista
+
+• 10/12/2026 — **Sandbox mantido só para homologação/testes** (decisão revertida no mesmo dia pelo lojista, que se confundiu com o nome): existem dois “sandbox” — o gateway simulado de pagamento (payload falso, só testes automatizados, bloqueado em produção) e os ambientes de homologação do Melhor Envio/Cielo (contas reais de teste dos provedores). A loja vai operar com gateway real e a conta bancária do lojista para receber os valores (provedor a credenciar, §24.1). Até lá, o checkout bloqueia honestamente sem gateway habilitado, sem criar pedido.

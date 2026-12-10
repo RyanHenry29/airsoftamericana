@@ -1395,6 +1395,26 @@ export const MIGRATION_STEPS: MigrationStep[] = [
       `ALTER TABLE "banners" ADD COLUMN IF NOT EXISTS "image_height" integer;`,
     ],
   },
+  {
+    name: "039_products_brand_idx",
+    description:
+      "Índice em products.brand_id: o filtro de marca do catálogo e o GROUP BY de contagem por marca de /api/store/brands varriam a tabela inteira para localizar os produtos (regra query-missing-indexes do supabase-postgres-best-practices). Aditivo e idempotente.",
+    statements: [
+      `
+      CREATE INDEX IF NOT EXISTS "products_brand_idx"
+      ON "products" ("brand_id");`,
+    ],
+  },
+  {
+    name: "040_variant_dimensions",
+    description:
+      "Dimensões da embalagem por variante (cm) para CAT-01: o legado guardava peso/dimensões por produto e a importação só trouxe peso — as colunas nascem nulas e são preenchidas pelo backfill a partir das fichas do site antigo. Aditivo e idempotente.",
+    statements: [
+      `ALTER TABLE "product_variants" ADD COLUMN IF NOT EXISTS "length_cm" integer;`,
+      `ALTER TABLE "product_variants" ADD COLUMN IF NOT EXISTS "width_cm" integer;`,
+      `ALTER TABLE "product_variants" ADD COLUMN IF NOT EXISTS "height_cm" integer;`,
+    ],
+  },
 ];
 
 /**

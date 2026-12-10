@@ -90,6 +90,9 @@ export async function countProductsByCategory(
         inArray(schema.products.categoryId, categoryIds),
         // Contagem exibida ao cliente: só publicado, nunca soma rascunho.
         eq(schema.products.published, true),
+        // CAT-02: contagem da vitrine só de produto pronto (foto + peso nas ativas).
+        sql`exists (select 1 from ${schema.productImages} pi where pi.product_id = ${schema.products.id})`,
+        sql`not exists (select 1 from ${schema.productVariants} pv_w where pv_w.product_id = ${schema.products.id} and pv_w.active = true and pv_w.weight_grams <= 0)`,
       ),
     )
     .groupBy(schema.products.categoryId);
