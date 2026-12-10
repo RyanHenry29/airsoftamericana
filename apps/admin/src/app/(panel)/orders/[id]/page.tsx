@@ -5,6 +5,14 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { adminJson, messageOf } from "../../../../lib/api";
 import { useGateRedirect } from "../../../../lib/useGate";
+import {
+  canBuyMeLabel,
+  isMeShipment,
+  quoteOptionDeadline,
+  quoteOptionTitle,
+  type MeQuoteOption,
+  type MeQuoteResult,
+} from "./melhor-envio";
 
 type OrderItem = {
   id: string;
@@ -40,6 +48,10 @@ type Shipment = {
   shippedAt: string | null;
   deliveredAt: string | null;
   createdAt: string;
+  /** "melhor_envio" quando a etiqueta veio do provedor; "manual" no fluxo manual. */
+  provider?: string | null;
+  trackingUrl?: string | null;
+  externalStatus?: string | null;
 } | null;
 
 type Payment = {
@@ -131,6 +143,15 @@ const SHIPMENT_EVENT_LABEL: Record<string, string> = {
   returned: "Devolvido ao remetente",
   cancelado: "Etiqueta cancelada",
   canceled: "Etiqueta cancelada",
+  criada: "Etiqueta criada",
+  pendente_pagamento: "Etiqueta devolvida ao carrinho",
+  paga: "Etiqueta paga",
+  gerada: "Etiqueta gerada",
+  recebida_no_ponto: "Recebida no ponto de distribuição",
+  postada: "Objeto postado",
+  nao_entregue: "Não entregue",
+  pausada: "Entrega interrompida — ação necessária",
+  suspensa: "Encomenda suspensa",
 };
 
 function shipmentEventLabel(status: string) {
@@ -217,6 +238,9 @@ export default function OrderDetailPage() {
   const [busy, setBusy] = useState(false);
   const [checked, setChecked] = useState<Set<string>>(new Set());
   const [shipForm, setShipForm] = useState({ carrier: "", trackingCode: "", estimatedDays: "" });
+  const [meBusy, setMeBusy] = useState<"quote" | "sync" | null>(null);
+  const [meBuyingId, setMeBuyingId] = useState<number | null>(null);
+  const [meQuote, setMeQuote] = useState<MeQuoteResult | null>(null);
   const [copied, setCopied] = useState(false);
   useGateRedirect(failure);
 
@@ -317,6 +341,77 @@ export default function OrderDetailPage() {
       setActionError(messageOf(err, "Falha ao registrar a expedição."));
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function quoteMeLabel() {
+    if (!data || meBusy || meBuyingId !== null) return;
+    setMeBusy("quote");
+    setMeQuote(null);
+    setActionError("");
+    setNotice("");
+    try {
+      const res = await adminJson<MeQuoteResult>(`/api/admin/orders/${data.order.id}/melhor-envio/quote`, {
+        method: "POST",
+        body: JSON.stringify({}),
+      });
+      setMeQuote(res);
+      if (res.options.length === 0) {
+        setActionError("Nenhum serviço retornou preço para este pedido. Confira o CEP de destino e tente de novo.");
+      }
+    } catch (e) {
+      setFailure(e);
+      setActionError(messageOf(e, "Falha ao cotar a etiqueta."));
+    } finally {
+      setMeBusy(null);
+    }
+  }
+
+  async function buyMeLabel(option: MeQuoteOption) {
+    if (!data || meBusy || meBuyingId !== null) return;
+    if (
+      !window.confirm(
+        `Comprar a etiqueta ${quoteOptionTitle(option)} por ${brl(option.priceCents)}? O valor é debitado da carteira Melhor Envio.`,
+      )
+    ) {
+      return;
+    }
+    setMeBuyingId(option.id);
+    setActionError("");
+    setNotice("");
+    try {
+      await adminJson(`/api/admin/orders/${data.order.id}/melhor-envio/buy`, {
+        method: "POST",
+        body: JSON.stringify({ serviceId: option.id }),
+      });
+      setNotice(`Etiqueta gerada: ${quoteOptionTitle(option)} (${brl(option.priceCents)}).`);
+      setMeQuote(null);
+      await load();
+    } catch (e) {
+      setFailure(e);
+      setActionError(messageOf(e, "Falha ao comprar a etiqueta."));
+    } finally {
+      setMeBuyingId(null);
+    }
+  }
+
+  async function syncMeLabel() {
+    if (!data || meBusy || meBuyingId !== null) return;
+    setMeBusy("sync");
+    setActionError("");
+    setNotice("");
+    try {
+      const res = await adminJson<{ synced: boolean; changed: boolean }>(
+        `/api/admin/orders/${data.order.id}/melhor-envio/sync`,
+        { method: "POST", body: JSON.stringify({}) },
+      );
+      setNotice(res.changed ? "Rastreio sincronizado: houve atualização." : "Rastreio sincronizado: sem mudança.");
+      await load();
+    } catch (e) {
+      setFailure(e);
+      setActionError(messageOf(e, "Falha ao sincronizar o rastreio."));
+    } finally {
+      setMeBusy(null);
     }
   }
 
@@ -559,6 +654,92 @@ export default function OrderDetailPage() {
         </section>
       ) : null}
 
+      {canBuyMeLabel(order.status, !!shipment) || isMeShipment(shipment?.provider) ? (
+        <section className="mb-12" aria-labelledby="etiqueta-me">
+          <h2 id="etiqueta-me" className="admin-section-head__kicker" style={{ display: "block", marginBottom: "0.5rem" }}>
+            Etiqueta Melhor Envio
+          </h2>
+          <div className="admin-card">
+            <p className="font-mono text-xs text-[#666]">
+              A cotação usa o endereço do pedido e os dados da loja. A compra recota no servidor e debita a carteira
+              Melhor Envio. Sem credencial configurada, a API responde erro explícito — nada é simulado.
+            </p>
+
+            {isMeShipment(shipment?.provider) ? (
+              <div className="mt-4 flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  className="btn-secondary px-4 py-2"
+                  disabled={meBusy !== null || meBuyingId !== null}
+                  onClick={() => void syncMeLabel()}
+                >
+                  {meBusy === "sync" ? "Sincronizando…" : "Sincronizar rastreio"}
+                </button>
+                <span className="font-mono text-xs text-[#666]">
+                  {shipment?.externalStatus
+                    ? `Status no provedor: ${shipmentEventLabel(shipment.externalStatus)}`
+                    : "Etiqueta já gerada para este pedido."}
+                </span>
+              </div>
+            ) : (
+              <div className="mt-4">
+                <button
+                  type="button"
+                  className="btn-primary px-5 py-2"
+                  disabled={meBusy !== null || meBuyingId !== null}
+                  onClick={() => void quoteMeLabel()}
+                >
+                  {meBusy === "quote" ? "Cotando…" : "Cotar etiqueta"}
+                </button>
+
+                {meQuote ? (
+                  <div className="mt-4">
+                    {meQuote.options.length > 0 ? (
+                      <div className="admin-table-wrap">
+                        <table className="admin-table">
+                          <thead>
+                            <tr>
+                              <th>Serviço</th>
+                              <th>Prazo</th>
+                              <th>Preço</th>
+                              <th>Ação</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {meQuote.options.map((option) => (
+                              <tr key={option.id}>
+                                <td className="font-mono text-sm text-white">{quoteOptionTitle(option)}</td>
+                                <td className="font-mono text-sm text-[#666]">{quoteOptionDeadline(option)}</td>
+                                <td className="font-mono text-sm text-white">{brl(option.priceCents)}</td>
+                                <td>
+                                  <button
+                                    type="button"
+                                    className="btn-primary px-4 py-2"
+                                    disabled={meBusy !== null || meBuyingId !== null}
+                                    onClick={() => void buyMeLabel(option)}
+                                  >
+                                    {meBuyingId === option.id ? "Comprando…" : "Comprar etiqueta"}
+                                  </button>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    ) : null}
+                    {meQuote.rejected.length > 0 ? (
+                      <p className="font-mono text-xs text-[#666] mt-3">
+                        Indisponíveis: {meQuote.rejected.map((r) => `${r.name} (${r.error})`).join(" · ")}
+                      </p>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+            )}
+          </div>
+        </section>
+      ) : null}
+
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         <section className="lg:col-span-2" aria-labelledby="itens">
           <div className="flex items-center justify-between gap-3" style={{ marginBottom: "0.5rem" }}>
@@ -701,6 +882,16 @@ export default function OrderDetailPage() {
               >
                 {copied ? "Copiado" : "Copiar código de rastreio"}
               </button>
+            ) : null}
+            {shipment?.trackingUrl ? (
+              <a
+                href={shipment.trackingUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="btn-secondary px-4 py-2 mt-3 inline-block"
+              >
+                Abrir rastreio no provedor
+              </a>
             ) : null}
           </div>
 
