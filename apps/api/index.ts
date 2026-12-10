@@ -43,7 +43,8 @@ import { cartItemSchema, checkoutSchema, loginSchema, orderStatusLabel, register
 import { validateCoupon } from "./src/services/coupons.js";
 import { handleCheckout } from "./src/services/checkout.js";
 import { getOrderDetailForCustomer } from "./src/services/orders.js";
-import { calculateShipping, trackingUrlFor } from "./src/services/shipping.js";
+import { trackingUrlFor } from "./src/services/shipping.js";
+import { resolveShippingOptions } from "./src/services/shipping/quote.js";
 import { routes as registerRoutes } from "./src/routes/index.js";
 import { registerMfaRoutes } from "./src/routes/mfa.js";
 import { registerWebhookRoutes } from "./src/routes/webhooks.js";
@@ -814,9 +815,11 @@ async function route(
     // `days` é o campo canônico (loja e checkout); `estimatedDays` segue
     // como alias para consumidores antigos.
     const freeFrom = (await getCommercialSettings(db)).free_shipping_from_cents;
-    const options = calculateShipping({ zip, subtotalCents, totalWeightGrams: weight, freeShippingFromCents: freeFrom });
+    // Mesma engine do checkout: cotação real (Melhor Envio/Correios) quando
+    // configurada, tabela interna como fallback — fonte devolvida na resposta.
+    const quote = await resolveShippingOptions(db, { zip, subtotalCents, totalWeightGrams: weight, freeShippingFromCents: freeFrom });
     return json(res, 200, {
-      options: options.map((o) => ({
+      options: quote.options.map((o) => ({
         carrier: o.carrier,
         service: o.service,
         priceCents: o.priceCents,
@@ -825,6 +828,8 @@ async function route(
         free: o.free,
       })),
       freeShippingFromCents: freeFrom,
+      source: quote.source,
+      ...(quote.detail ? { detail: quote.detail } : {}),
     });
   }
 
