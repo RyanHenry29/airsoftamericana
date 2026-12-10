@@ -35,22 +35,22 @@ export default async function FretePage() {
 
         {!settings ? (
           <div className="border border-[var(--border)] bg-[var(--card)] p-6">
-            <p className="text-sm text-white/60">
+            <p className="text-sm text-muted-foreground">
               Não foi possível carregar as condições de frete agora. Tente novamente em instantes ou consulte o cálculo de frete no carrinho/checkout.
             </p>
           </div>
         ) : (
           <div className="flex flex-col gap-8">
             <section>
-              <h2 className="font-display uppercase text-xl text-white mb-3">Cálculo e prazos</h2>
-              <p className="text-sm text-white/60 leading-relaxed">
+              <h2 className="font-display uppercase text-xl text-foreground mb-3">Cálculo e prazos</h2>
+              <p className="text-sm text-muted-foreground leading-relaxed">
                 O valor e o prazo de entrega são calculados no carrinho e no checkout a partir do CEP e dos itens do pedido. Os valores exibidos no navegador são apenas estimativas; o total final é confirmado no servidor.
               </p>
             </section>
 
             <section>
-              <h2 className="font-display uppercase text-xl text-white mb-3">Frete grátis</h2>
-              <p className="text-sm text-white/60 leading-relaxed">
+              <h2 className="font-display uppercase text-xl text-foreground mb-3">Frete grátis</h2>
+              <p className="text-sm text-muted-foreground leading-relaxed">
                 {free > 0
                   ? `Pedidos com valor elegível podem ter frete grátis acima de ${formatBRL(free)}, conforme as regras e modalidades disponíveis no checkout.`
                   : "As condições de frete grátis, quando disponíveis, são exibidas no carrinho e no checkout conforme a modalidade e o destino."}
@@ -59,8 +59,8 @@ export default async function FretePage() {
 
             {carriers ? (
               <section>
-                <h2 className="font-display uppercase text-xl text-white mb-3">Modalidades</h2>
-                <ul className="flex flex-col gap-2 text-sm text-white/60 leading-relaxed list-none">
+                <h2 className="font-display uppercase text-xl text-foreground mb-3">Modalidades</h2>
+                <ul className="flex flex-col gap-2 text-sm text-muted-foreground leading-relaxed list-none">
                   {carriers.map((c) => (
                     <li key={c}>{c}</li>
                   ))}
@@ -69,8 +69,8 @@ export default async function FretePage() {
             ) : null}
 
             <section>
-              <h2 className="font-display uppercase text-xl text-white mb-3">Rastreamento</h2>
-              <p className="text-sm text-white/60 leading-relaxed">
+              <h2 className="font-display uppercase text-xl text-foreground mb-3">Rastreamento</h2>
+              <p className="text-sm text-muted-foreground leading-relaxed">
                 Após o envio, o código de rastreio fica disponível no acompanhamento do pedido. Você também pode consultar pela página de rastreamento.
               </p>
             </section>

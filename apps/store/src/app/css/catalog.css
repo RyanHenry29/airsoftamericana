@@ -23,6 +23,31 @@
 .crumbs svg { color: var(--dim); }
 .crumbs span { color: var(--foreground); }
 
+/* O markup da busca usa .breadcrumbs (dentro do container), não .crumbs.
+   Sem estas regras a trilha saía como links nus, sem hierarquia. */
+.breadcrumbs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0 0 1rem;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--dim);
+}
+.breadcrumbs a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  color: var(--dim);
+  text-decoration: none;
+}
+.breadcrumbs a:hover { color: var(--primary); }
+.breadcrumbs svg { flex: none; color: #6f766f; }
+.breadcrumbs span { color: var(--foreground); font-weight: 500; }
+
 /* ————— Coluna principal do catálogo ————— */
 .catalog {
   width: 100%;

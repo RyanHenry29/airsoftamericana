@@ -99,13 +99,13 @@
   color: #c8cbc8;
 }
 .pdp__flag.is-ok { border-color: rgb(139 207 22 / 0.5); color: var(--primary); }
-.pdp__flag.is-out { border-color: rgb(220 38 38 / 0.5); color: #dc2626; }
+.pdp__flag.is-out { border-color: rgb(239 68 68 / 0.5); color: #ef4444; }
 .pdp__buy { margin-top: 1rem; }
 .pdp__nostock {
   margin: 1rem 0 0;
   font-family: var(--font-mono);
   font-size: 0.78rem;
-  color: #dc2626;
+  color: #ef4444;
 }
 
 /* ————— Perks ————— */
@@ -158,6 +158,13 @@
   pointer-events: none;
 }
 .gallery__stage:hover .gallery__zoomhint { opacity: 0; }
+/* Sem mouse não existe "passe o mouse": o toque alterna o zoom, então o aviso
+   troca de texto conforme o ponteiro. */
+.gallery__zoomhint--touch { display: none; }
+@media (hover: none) {
+  .gallery__zoomhint--mouse { display: none; }
+  .gallery__zoomhint--touch { display: block; }
+}
 .gallery--empty {
   aspect-ratio: 1 / 1;
   display: grid;

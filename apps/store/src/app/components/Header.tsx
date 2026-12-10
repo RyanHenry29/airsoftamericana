@@ -5,7 +5,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Menu, Search, ShoppingCart, User, X } from "lucide-react";
 import { API_URL, fetchWithTimeout, type StoreCategoryNode, type StoreSuggestion } from "../lib/store";
 import { DeptStrip } from "./DeptStrip";
@@ -13,7 +13,10 @@ import { ThemeToggle } from "./ThemeToggle";
 
 export function Header() {
   const router = useRouter();
+  const pathname = usePathname();
   const [scrolled, setScrolled] = useState(false);
+  const [compact, setCompact] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [topbarVisible, setTopbarVisible] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
   const [q, setQ] = useState("");
@@ -25,11 +28,32 @@ export function Header() {
   const boxRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 8);
+    const onScroll = () => {
+      setScrolled(window.scrollY > 8);
+      // Modo compacto: a linha de busca recolhe depois que o usuário desce.
+      // Sem isso o header fixo ocupa ~18% da tela do celular o tempo todo.
+      setCompact(window.scrollY > 160);
+    };
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
+
+  // A busca só vive em painel sobreposto no modo compacto; fora dele, o campo
+  // volta ao fluxo normal e o painel fecha sozinho.
+  useEffect(() => {
+    if (!compact) setSearchOpen(false);
+  }, [compact]);
+
+  useEffect(() => {
+    if (!searchOpen) return;
+    boxRef.current?.querySelector<HTMLInputElement>(".header-search__input")?.focus();
+  }, [searchOpen]);
+
+  // Navegou? O painel de busca compacto não segue para a próxima rota.
+  useEffect(() => {
+    setSearchOpen(false);
+  }, [pathname]);
 
   // Topbar: some ao rolar para fora do hero; volta só quando o hero reaparece.
   useEffect(() => {
@@ -147,14 +171,22 @@ export function Header() {
     const term = q.trim();
     if (!term) return;
     setSuggestions(null);
+    setSearchOpen(false);
     router.push(`/busca?q=${encodeURIComponent(term)}`);
   }
 
   return (
     <header
       data-site-header
-      className={`site-header ${scrolled ? "is-scrolled" : ""} ${topbarVisible ? "" : "is-topbar-hidden"}`}
+      className={`site-header ${scrolled ? "is-scrolled" : ""} ${topbarVisible ? "" : "is-topbar-hidden"}${compact ? " is-compact" : ""}`}
     >
+      {searchOpen && (
+        <div
+          className="site-search-backdrop"
+          aria-hidden="true"
+          onClick={() => setSearchOpen(false)}
+        />
+      )}
       {/* Topbar: promessa à esquerda, atalhos à direita (mesma leitura da referência). */}
       <div className="header-topbar" aria-hidden={!topbarVisible}>
         <div className="header-topbar__inner">
@@ -198,7 +230,14 @@ export function Header() {
           </span>
         </Link>
 
-        <div className="header-search" ref={boxRef}>
+        <div
+          className={`header-search${searchOpen ? " is-open" : ""}`}
+          id="site-search"
+          ref={boxRef}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") setSearchOpen(false);
+          }}
+        >
           <form onSubmit={submit} role="search">
             <Search size={18} className="header-search__icon" />
             <input
@@ -274,6 +313,17 @@ export function Header() {
             </div>
           )}
         </div>
+
+        <button
+          type="button"
+          className="header-search-toggle"
+          aria-label={searchOpen ? "Fechar busca" : "Abrir busca"}
+          aria-expanded={searchOpen}
+          aria-controls="site-search"
+          onClick={() => setSearchOpen((v) => !v)}
+        >
+          {searchOpen ? <X size={20} aria-hidden="true" /> : <Search size={20} aria-hidden="true" />}
+        </button>
 
         <nav className="header-actions" aria-label="Conta, tema e carrinho">
           <ThemeToggle />

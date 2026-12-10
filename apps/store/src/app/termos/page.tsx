@@ -90,8 +90,8 @@ export default async function TermosPage() {
         <div className="flex flex-col gap-10">
           {sections.map((s) => (
             <section key={s.h}>
-              <h2 className="font-display uppercase text-xl text-white mb-3">{s.h}</h2>
-              <ul className="flex flex-col gap-2 text-sm text-white/60 leading-relaxed list-none">
+              <h2 className="font-display uppercase text-xl text-foreground mb-3">{s.h}</h2>
+              <ul className="flex flex-col gap-2 text-sm text-muted-foreground leading-relaxed list-none">
                 {s.p.map((line, i) => (
                   <li key={i}>{line}</li>
                 ))}
@@ -99,7 +99,7 @@ export default async function TermosPage() {
             </section>
           ))}
         </div>
-        <p className="mt-14 text-sm text-white/50 border-t border-[var(--border)] pt-6">
+        <p className="mt-14 text-sm text-muted-foreground border-t border-[var(--border)] pt-6">
           Dúvidas sobre este documento: <Link href="/atendimento" className="sec-link !text-sm">fale com a gente</Link>.
         </p>
       </div>

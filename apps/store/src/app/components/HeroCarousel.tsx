@@ -18,6 +18,8 @@ export type HeroSlide = {
   mobileImage?: string;
   href?: string;
   alt: string;
+  title?: string;
+  subtitle?: string;
   ctaLabel?: string;
 };
 
@@ -113,13 +115,15 @@ export function HeroCarousel({ slides, heading }: { slides: HeroSlide[]; heading
     [stage.height],
   );
 
-  // Título da casa: "marca — descrição". A marca vira kicker; o resto vira o
-  // título legível no celular (no desktop a arte já carrega o texto).
+  // Legendas do hero: o H1 é sempre a descrição da loja (leitor de tela); no
+  // celular, a arte vira peça vertical e o texto da campanha entra por cima.
   const fullHeading = heading || slides[0]?.alt || "Destaques da loja";
   const [brandPart, ...restParts] = fullHeading.split(/\s+—\s+/);
   const hasSplit = restParts.length > 0;
-  const brandLine = hasSplit ? brandPart : "Airsoft Americana";
-  const titleLine = hasSplit ? restParts.join(" — ") : fullHeading;
+  const titleLine = hasSplit ? restParts.join(" — ") : fullHeading || brandPart;
+  const activeSlide = slides[index];
+  const campaignTitle = activeSlide?.title?.trim() || titleLine;
+  const campaignSubtitle = activeSlide?.subtitle?.trim() || "";
 
   if (count === 0) return null;
 
@@ -141,16 +145,15 @@ export function HeroCarousel({ slides, heading }: { slides: HeroSlide[]; heading
       }}
     >
       <div className="hero-carousel__head">
-        <h1 className="hero-carousel__title">
-          <span className="hero-carousel__title-kicker">{brandLine}</span>
-          <span className="hero-carousel__title-main">{titleLine}</span>
-        </h1>
+        <h1 className="hero-carousel__title">{fullHeading}</h1>
+        <p className="hero-carousel__campaign">{campaignTitle}</p>
+        {campaignSubtitle ? <p className="hero-carousel__sub">{campaignSubtitle}</p> : null}
         <Link
-          href={slides[index]?.href || "/catalogo"}
+          href={activeSlide?.href || "/catalogo"}
           className="btn-primary hero-carousel__cta"
           tabIndex={0}
         >
-          {slides[index]?.ctaLabel || "Ver catálogo"}
+          {activeSlide?.ctaLabel || "Ver catálogo"}
         </Link>
       </div>
       <div className="hero-carousel__viewport" data-fit={stage.cover ? "cover" : "exact"}>

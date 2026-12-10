@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   COOKIE_CONSENT_KEY,
   COOKIE_DISMISSED_CLASS,
@@ -26,6 +26,27 @@ export function CookieConsent() {
   // pintava aos 4,4 s e virava o LCP da página. O script inline do layout
   // esconde, antes da primeira pintura, quem já registrou a escolha.
   const [visible, setVisible] = useState(true);
+  const boxRef = useRef<HTMLDivElement | null>(null);
+
+  // A altura real do aviso varia com a largura e com o texto que quebra.
+  // Publicar `--cookie-h` deixa o botão do WhatsApp e o respiro do rodapé
+  // desviarem do valor medido, em vez de um chute fixo em px.
+  useEffect(() => {
+    const el = boxRef.current;
+    if (!el || !visible) {
+      document.documentElement.style.removeProperty("--cookie-h");
+      return;
+    }
+    const publish = () =>
+      document.documentElement.style.setProperty("--cookie-h", `${Math.ceil(el.getBoundingClientRect().height)}px`);
+    publish();
+    const ro = new ResizeObserver(publish);
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      document.documentElement.style.removeProperty("--cookie-h");
+    };
+  }, [visible]);
 
   useEffect(() => {
     if (storedChoice()) setVisible(false);
@@ -53,6 +74,7 @@ export function CookieConsent() {
   return (
     <div
       className="cookie-consent"
+      ref={boxRef}
       role="dialog"
       aria-live="polite"
       aria-label="Preferências de cookies e armazenamento local"

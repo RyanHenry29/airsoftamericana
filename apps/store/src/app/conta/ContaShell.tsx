@@ -7,7 +7,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
-import { AlertTriangle, Lock, RefreshCw } from "lucide-react";
+import { AlertTriangle, Lock, RefreshCw, User } from "lucide-react";
 import { API_URL } from "../lib/store";
 import { dateBr } from "./order-labels";
 import { initialsOf, menuFor, type ContaActiveKey, type Customer } from "./conta-menu";
@@ -133,7 +133,9 @@ export function ContaShell({
     return (
       <div className="conta-shell">
         <div className="conta-header">
-          <div className="conta-avatar">?</div>
+          <div className="conta-avatar conta-avatar--guest" aria-hidden="true">
+            <User size={22} strokeWidth={1.7} />
+          </div>
           <div className="conta-ident">
             <p className="conta-kicker">{kicker}</p>
             <h1 className="conta-name">Você ainda não entrou</h1>

@@ -1,0 +1,167 @@
+/* language: CSS, file: apps/store/src/app/css/theme-light.css
+ * Camada do TEMA CLARO. Carregado por último: só entra em cena quando
+ * <html data-theme="light"> está ativo e corrige os pontos em que a cor
+ * estava presa no valor do tema escuro.
+ *
+ * Regras da casa:
+ *  - superfície que muda de cor no tema claro usa token (--base/--card/--ink);
+ *  - superfície que permanece escura por identidade (rodapé, barra de
+ *    departamentos, faixas pretas) mantém o verde luminoso original;
+ *  - texto pequeno em verde sobre fundo claro usa --primary-strong (>= 4,5:1).
+ */
+
+/* ——— Superfícies escuras por identidade: verde luminoso de volta ——— */
+:root[data-theme="light"] .footer,
+:root[data-theme="light"] .dept-strip {
+  --primary: #8fb06a;
+  --primary-dark: #a3c47f;
+  --primary-foreground: #111315;
+}
+:root[data-theme="light"] .dept-strip__item--all:hover { color: #a3c47f; }
+
+/* ——— Hero/cards de produto: título estava branco sobre branco ——— */
+:root[data-theme="light"] .hero__sub { color: var(--muted-foreground); }
+:root[data-theme="light"] .pcard-brand { color: var(--muted-foreground); }
+:root[data-theme="light"] .pcard-title { color: var(--foreground); }
+:root[data-theme="light"] .pcard-title a:hover { color: var(--primary-strong); }
+:root[data-theme="light"] .pcard-pix { color: var(--primary-strong); }
+:root[data-theme="light"] .pcard-was,
+:root[data-theme="light"] .pcard-stock { color: var(--muted-foreground); }
+
+/* ——— Botão de busca do cabeçalho (texto verde sobre --surface) ——— */
+:root[data-theme="light"] .header-search__go { color: var(--primary-strong); }
+:root[data-theme="light"] .header-search__go:hover { color: var(--primary); }
+@media (max-width: 860px) {
+  :root[data-theme="light"] .header-search__go {
+    background: var(--primary-strong);
+    color: #ffffff;
+  }
+  :root[data-theme="light"] .header-search__go:hover { background: var(--primary); }
+}
+
+/* ——— Dropdown de sugestões: painel escuro -> claro ——— */
+:root[data-theme="light"] .suggest {
+  background: var(--card);
+  border-color: var(--border);
+  box-shadow: 0 12px 28px rgb(20 30 15 / 0.16);
+}
+:root[data-theme="light"] .suggest__row { color: var(--foreground); }
+:root[data-theme="light"] .suggest__row:hover { background: var(--surface); color: var(--primary-strong); }
+:root[data-theme="light"] .suggest__chip { color: var(--muted-foreground); }
+:root[data-theme="light"] .suggest__chip:hover { color: var(--primary-strong); border-color: var(--primary-strong); }
+:root[data-theme="light"] .suggest__thumb { background: var(--surface); }
+
+/* ——— Mega menu: chips e títulos com contraste no fundo claro ——— */
+:root[data-theme="light"] .mega-system-chip { background: var(--surface); }
+:root[data-theme="light"] .mega-system-chip__name { color: var(--foreground); }
+:root[data-theme="light"] .mega-system-chip__sub { color: var(--muted-foreground); }
+:root[data-theme="light"] .mega-group-title:hover { color: var(--primary-strong); }
+
+/* ——— PDP ——— */
+:root[data-theme="light"] .pdp__title,
+:root[data-theme="light"] .pdp__specs-title,
+:root[data-theme="light"] .spec-list__row dd,
+:root[data-theme="light"] .ship__carrier strong { color: var(--foreground); }
+:root[data-theme="light"] .pdp__lead { color: var(--muted-foreground); }
+/* Chip de condição: o layout.css pinta `background: #0a0c0a` (tile preto do
+   tema escuro). No claro ele vira tile neutro claro — sem isso o texto escuro
+   ficava preto-sobre-preto (2,6:1). */
+:root[data-theme="light"] .pdp__flag {
+  background: #eef0ea;
+  border-color: #c7cdbf;
+  color: #3d443a;
+}
+:root[data-theme="light"] .pdp__flag.is-ok {
+  color: var(--primary-strong);
+  border-color: rgb(143 176 106 / 0.6);
+}
+:root[data-theme="light"] .pdp__flag.is-out { color: #b91c1c; border-color: rgb(185 28 28 / 0.45); }
+:root[data-theme="light"] .pdp__nostock { color: #b91c1c; }
+:root[data-theme="light"] .pdp__pix { color: var(--primary-strong); }
+
+/* ——— Catálogo / busca ——— */
+:root[data-theme="light"] .filters__title,
+:root[data-theme="light"] .filters__clear,
+:root[data-theme="light"] .filters__item.is-active,
+:root[data-theme="light"] .filters__item.is-active span,
+:root[data-theme="light"] .qv__kicker { color: var(--primary-strong); }
+:root[data-theme="light"] .filters__item.is-active { background: var(--surface); }
+
+/* ——— Carrinho ——— */
+:root[data-theme="light"] .cart__item-price { color: var(--primary-strong); }
+:root[data-theme="light"] .cart__item-meta--warn { color: #7a4d00; }
+:root[data-theme="light"] .cart__error { color: #b91c1c; }
+
+/* ——— Checkout ——— */
+:root[data-theme="light"] .checkout-pay-name,
+:root[data-theme="light"] .checkout-section__title,
+:root[data-theme="light"] .checkout-label,
+:root[data-theme="light"] .checkout-summary__title,
+:root[data-theme="light"] .checkout-summary__value { color: var(--primary-strong); }
+:root[data-theme="light"] .checkout-pay-desc { color: var(--muted-foreground); }
+
+/* ——— Páginas estáticas / institucional / guias ——— */
+:root[data-theme="light"] .inst-hero__title,
+:root[data-theme="light"] .steps-list strong,
+:root[data-theme="light"] .policy-list strong,
+:root[data-theme="light"] .faq__row dt,
+:root[data-theme="light"] .ticket__done strong,
+:root[data-theme="light"] .track__status,
+:root[data-theme="light"] .track__shipment,
+:root[data-theme="light"] .track__event strong,
+:root[data-theme="light"] .track__step--current,
+:root[data-theme="light"] .brand-hero__title,
+:root[data-theme="light"] .notfound h1 { color: var(--foreground); }
+:root[data-theme="light"] .inst-facts li,
+:root[data-theme="light"] .steps-list li,
+:root[data-theme="light"] .compare-table thead th { background: var(--surface); }
+:root[data-theme="light"] .inst-facts strong,
+:root[data-theme="light"] .compare-table thead th { color: var(--foreground); }
+:root[data-theme="light"] .inst-facts a { color: var(--primary-strong); }
+:root[data-theme="light"] .sec-kicker,
+:root[data-theme="light"] .guia-link { color: var(--primary-strong); }
+:root[data-theme="light"] .ticket input,
+:root[data-theme="light"] .ticket textarea,
+:root[data-theme="light"] .track__form input { color: var(--foreground); background: var(--card); }
+:root[data-theme="light"] .notfound__num { color: #6f7a68; }
+
+/* Texto verde pequeno vindo de utilitário: usa o tom forte do tema claro. */
+:root[data-theme="light"] .text-primary { color: var(--primary-strong); }
+
+/* ——— Conta do cliente: painéis eram pretos com texto do tema claro ——— */
+:root[data-theme="light"] .conta-header { background: var(--secondary); }
+:root[data-theme="light"] .conta-sidebar { background: var(--secondary); }
+:root[data-theme="light"] .conta-menu-item { color: var(--foreground); }
+:root[data-theme="light"] .conta-menu-item:hover { background: var(--surface); }
+:root[data-theme="light"] .conta-menu-item--active { background: var(--surface); color: var(--primary-strong); }
+:root[data-theme="light"] .conta-menu-item--active .conta-menu-icon { color: var(--primary-strong); }
+:root[data-theme="light"] .conta-menu-item--action { color: var(--muted-foreground); }
+:root[data-theme="light"] .conta-menu-item--action:hover { color: #b91c1c; }
+:root[data-theme="light"] .conta-menu-item--skeleton .conta-menu-icon { background: var(--surface); }
+:root[data-theme="light"] .conta-card--skeleton { background: var(--secondary); }
+:root[data-theme="light"] .conta-order,
+:root[data-theme="light"] .conta-field,
+:root[data-theme="light"] .conta-msg,
+:root[data-theme="light"] .conta-addr { background: var(--card); }
+:root[data-theme="light"] .conta-addr__icon { background: var(--surface); }
+:root[data-theme="light"] .conta-input { background: var(--card); color: var(--foreground); }
+:root[data-theme="light"] .conta-input::placeholder { color: var(--muted-foreground); }
+:root[data-theme="light"] .conta-err { color: #b91c1c; }
+:root[data-theme="light"] .conta-msg--err { color: #b91c1c; }
+
+/* ——— Modais (pedido, compra rápida): painel escuro -> claro ——— */
+:root[data-theme="light"] .omodal__panel,
+:root[data-theme="light"] .qv__panel { background: var(--card); }
+:root[data-theme="light"] .omodal__foot,
+:root[data-theme="light"] .omodal__header,
+:root[data-theme="light"] .qv__head { background: var(--secondary); }
+:root[data-theme="light"] .omodal__totals,
+:root[data-theme="light"] .omodal__item { background: var(--secondary); }
+:root[data-theme="light"] .omodal__qty button { background: var(--surface); }
+:root[data-theme="light"] .omodal__qty button:hover:not(:disabled) { background: var(--border); }
+:root[data-theme="light"] .omodal__qty input,
+:root[data-theme="light"] .omodal__pix { background: var(--card); }
+:root[data-theme="light"] .qv__media { background: var(--surface); }
+:root[data-theme="light"] .omodal__failure,
+:root[data-theme="light"] .omodal__item-error { color: #b91c1c; }
+:root[data-theme="light"] .omodal__pay-status.is-bad { color: #b91c1c; }

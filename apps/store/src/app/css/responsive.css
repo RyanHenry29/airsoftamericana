@@ -253,6 +253,33 @@ h1, h2, h3, h4, p, a, li, span {
   }
   .header-main .header-search { order: 4; flex: 1 1 100%; }
 
+  /* Header compacto ao descer: marca + ações + atalho de busca, ~64 px.
+     A busca sai do fluxo e volta como painel sobreposto quando chamada. */
+  .header-main .header-search-toggle { order: 3; display: inline-grid; place-items: center; min-width: 44px; min-height: 44px; }
+  /* No compacto só o emblema fica: libera a largura para os quatro botões
+     caberem numa linha sem o hambúrguer cair para baixo. */
+  .site-header.is-compact .brand__text { display: none; }
+  .site-header.is-compact .header-search {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 100%;
+    z-index: 60;
+    padding: 0.75rem var(--gutter) 1rem;
+    background: var(--background);
+    border-bottom: 1px solid var(--line);
+    box-shadow: 0 18px 30px rgb(0 0 0 / 0.35);
+  }
+  .site-header.is-compact .header-search:not(.is-open) {
+    display: none;
+  }
+  .site-search-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 45;
+    background: rgb(0 0 0 / 0.45);
+  }
+
   /* Alvos de toque mínimos nos links de navegação mais apertados. */
   .header-action { min-width: 44px; min-height: 44px; justify-content: center; }
   .filters__item { min-height: 44px; }

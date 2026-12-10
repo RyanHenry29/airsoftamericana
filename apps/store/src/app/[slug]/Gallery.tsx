@@ -13,6 +13,11 @@ export function Gallery({ images, name }: { images: StoreImage[]; name: string }
   const list = images.length > 0 ? images : [];
   const current = list[active] ?? list[0]!;
 
+  // No celular não há hover: o toque precisa alternar o zoom sozinho. Antes o
+  // tap disparava mouseenter (zoom on) + click (zoom off) e nada acontecia.
+  const canHover = () =>
+    typeof window !== "undefined" && window.matchMedia("(hover: hover)").matches;
+
   function panTo(e: React.MouseEvent<HTMLDivElement>) {
     const r = e.currentTarget.getBoundingClientRect();
     const x = Math.min(100, Math.max(0, ((e.clientX - r.left) / r.width) * 100));
@@ -32,10 +37,12 @@ export function Gallery({ images, name }: { images: StoreImage[]; name: string }
     <div className="gallery">
       <div
         className="gallery__stage"
-        onMouseEnter={() => setZoom(true)}
-        onMouseLeave={() => setZoom(false)}
+        onMouseEnter={() => canHover() && setZoom(true)}
+        onMouseLeave={() => canHover() && setZoom(false)}
         onMouseMove={panTo}
-        onClick={() => setZoom((z) => !z)}
+        onClick={() => {
+          if (!canHover()) setZoom((z) => !z);
+        }}
       >
         <Image
           src={current.url}
@@ -47,7 +54,8 @@ export function Gallery({ images, name }: { images: StoreImage[]; name: string }
           style={{ transformOrigin: origin }}
           className={`gallery__img ${zoom ? "is-zoom" : ""}`}
         />
-        <span className="gallery__zoomhint" aria-hidden="true">Passe o mouse para ampliar</span>
+        <span className="gallery__zoomhint gallery__zoomhint--mouse" aria-hidden="true">Passe o mouse para ampliar</span>
+        <span className="gallery__zoomhint gallery__zoomhint--touch" aria-hidden="true">Toque para ampliar</span>
       </div>
 
       {list.length > 1 && (

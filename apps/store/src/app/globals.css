@@ -83,6 +83,14 @@
 }
 .wa-float:hover { background: #1eb856; transform: translateY(-2px); }
 .aa-cookie-dismissed .wa-float { bottom: max(1rem, env(safe-area-inset-bottom, 0px)); }
+/* Enquanto o aviso de cookies está aberto (fixo no rodapé), o rodapé ganha
+   respiro embaixo para a régua de pagamentos não ficar atrás dele, e o botão
+   do WhatsApp sobe para cima do aviso. A altura vem medida pelo componente
+   (`--cookie-h`), não de um chute fixo — o texto quebra diferente por largura. */
+html:not(.aa-cookie-dismissed) .footer { padding-bottom: calc(var(--cookie-h, 96px) + 1rem); }
+html:not(.aa-cookie-dismissed) .wa-float {
+  bottom: calc(var(--cookie-h, 96px) + 1rem + env(safe-area-inset-bottom, 0px));
+}
 :root[data-theme="light"] {
   --base: #ffffff;
   --secondary: #edf0e9;

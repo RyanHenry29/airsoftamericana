@@ -8,6 +8,7 @@ import "./css/catalog.css";
 import "./css/pdp.css";
 import "./css/pages.css";
 import "./css/responsive.css"; // por último: vence layout/home/catalog/pdp/pages
+import "./css/theme-light.css"; // camada do tema claro: por cima de todas
 import type { Metadata } from "next";
 import { Barlow_Condensed, IBM_Plex_Mono, Source_Sans_3 } from "next/font/google";
 import { cache } from "react";
@@ -15,6 +16,7 @@ import { AutoLayout } from "./components/AutoLayout";
 import { COOKIE_CONSENT_KEY, COOKIE_DISMISSED_CLASS } from "./lib/cookie-consent";
 import { CookieConsent } from "./components/CookieConsent";
 import { WhatsAppFloat } from "./components/WhatsAppFloat";
+import { ThemeSync } from "./components/ThemeSync";
 import { API_URL, formatBRL, storeGet } from "./lib/store";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://airsoftamericana.vercel.app";
@@ -176,6 +178,7 @@ export default async function RootLayout({
           dangerouslySetInnerHTML={{ __html: JSON.stringify(siteJsonLd) }}
         />
         <AutoLayout />
+        <ThemeSync />
         {children}
         <WhatsAppFloat number={waNumber} />
         <CookieConsent />

@@ -41,6 +41,28 @@ const nextConfig: NextConfig = {
         destination: "/catalogo?categoria=:slug",
         permanent: true,
       },
+      // URLs do WordPress antigo. O catálogo importado usa o mesmo slug de
+      // produto na raiz, então a URL velha só precisa perder o prefixo.
+      // /produto/<slug>/ (com barra) é o formato que o WP publicava.
+      {
+        source: "/produto/:slug/",
+        destination: "/:slug",
+        permanent: true,
+      },
+      {
+        source: "/produto/:slug",
+        destination: "/:slug",
+        permanent: true,
+      },
+      // Páginas institucionais do WP com nome próprio.
+      { source: "/politica-de-privacidade", destination: "/privacidade", permanent: true },
+      { source: "/politica-de-privacidade/", destination: "/privacidade", permanent: true },
+      { source: "/minha-conta", destination: "/conta", permanent: true },
+      { source: "/minha-conta/", destination: "/conta", permanent: true },
+      { source: "/contato", destination: "/atendimento", permanent: true },
+      { source: "/contato/", destination: "/atendimento", permanent: true },
+      { source: "/pagina-exemplo", destination: "/", permanent: true },
+      { source: "/pagina-exemplo/", destination: "/", permanent: true },
     ];
   },
   async rewrites() {

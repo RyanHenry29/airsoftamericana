@@ -6,18 +6,30 @@
 /* ————— Hero: carrossel de banners em tela cheia —————
    Desktop: o palco recebe altura = largura / proporção da arte ativa
    (calculada no componente, em --hero-stage-h). A arte preenche o palco de
-   ponta a ponta — sem faixa lateral, sem corte. Quando a janela é baixa
-   demais para a proporção, o palco fecha no teto e a arte entra em cover.
-   Celular: composição própria — arte inteira sobre o desfoque dela mesma,
-   título legível e CTA embaixo. Com arte 4:5 cadastrada, ela domina o palco. */
+   ponta a ponta — sem faixa lateral, sem corte.
+   Celular: peça vertical 4:5. A arte entra em cover enquadrada no operador e
+   a campanha do banner (título, sub e CTA) fica sobreposta na base. */
 .hero-carousel {
   position: relative;
   background: #000;
   border-bottom: 1px solid var(--line);
   overflow: hidden;
 }
-/* Cabeçalho do hero: no desktop fica só para leitor de tela (a arte já
-   carrega o texto). No celular ele aparece abaixo da arte. */
+/* H1 sempre só para leitor de tela: no desktop a arte traz o texto, no
+   celular quem aparece é a campanha do banner. */
+.hero-carousel__title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+/* Cabeçalho do hero: invisível no desktop; no celular vira a camada de
+   texto sobre a arte. */
 .hero-carousel__head {
   position: absolute;
   width: 1px;
@@ -76,94 +88,67 @@
    navegação por teclado. */
 .hero-carousel__head .hero-carousel__cta { display: none; }
 @media (max-width: 767px) {
-  .hero-carousel {
-    display: flex;
-    flex-direction: column;
-    background: var(--base);
-  }
+  /* Celular: peça vertical. A arte entra em cover 4:5 enquadrada no
+     operador; a campanha do banner fica sobreposta na base, sobre um
+     degradê de leitura. Sem tarja, sem desfoque, sem painel solto. */
+  .hero-carousel { display: block; background: #000; }
   .hero-carousel__viewport {
-    order: 1;
     height: auto;
-    aspect-ratio: auto;
-    max-height: none;
+    aspect-ratio: 4 / 5;
+    max-height: 78svh;
     min-height: 0;
   }
-  .hero-carousel__track { height: auto; align-items: stretch; }
-  .hero-carousel__slide { height: auto; }
-  /* Palco da arte panorâmica: mais alto que a faixa natural para o hero
-     dominar a primeira dobra. A arte entra inteira e dissolve no desfoque
-     dela mesma em cima e embaixo — sem borda dura, sem corte. */
-  .hero-carousel__media {
-    position: relative;
-    flex: 0 0 auto;
-    height: clamp(248px, 36svh, 340px);
-    overflow: hidden;
-    background: #000;
+  .hero-carousel__media { position: absolute; inset: 0; }
+  .hero-carousel__bg { display: none; }
+  .hero-carousel__img,
+  .hero-carousel__viewport[data-fit="cover"] .hero-carousel__img {
+    object-fit: cover;
+    object-position: 68% 50%;
   }
-  .hero-carousel__media:not([data-mobile-art]) .hero-carousel__bg {
-    filter: blur(30px) brightness(0.7) saturate(1.1);
-    transform: scale(1.3);
-  }
-  /* A <picture> tem exatamente a faixa da arte: a máscara dissolve as bordas
-     superior e inferior no desfoque, sem degrau visível. */
-  .hero-carousel__media:not([data-mobile-art]) .hero-carousel__picture {
-    inset: 50% 0 auto;
-    height: auto;
-    transform: translateY(-50%);
-    aspect-ratio: var(--hero-slide-ratio, 2.625);
-  }
-  .hero-carousel__media:not([data-mobile-art]) .hero-carousel__img {
-    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 20%, #000 80%, transparent 100%);
-    mask-image: linear-gradient(to bottom, transparent 0, #000 20%, #000 80%, transparent 100%);
-  }
-  /* Arte 4:5 de celular: preenche o palco por inteiro, como no site de
-     referência. O texto já está na arte, então o cabeçalho fica só para
-     leitor de tela. */
-  .hero-carousel__media[data-mobile-art] {
-    height: auto;
-    aspect-ratio: var(--hero-slide-ratio, 0.8);
-  }
-  .hero-carousel__media[data-mobile-art] .hero-carousel__img { object-fit: cover; }
-  .hero-carousel__media[data-mobile-art] .hero-carousel__bg { display: none; }
+  /* Com arte 4:5 própria, o enquadramento é o da arte: centro. */
+  .hero-carousel__media[data-mobile-art] .hero-carousel__img { object-position: 50% 50%; }
   .hero-carousel__head {
-    order: 2;
-    position: static;
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    top: auto;
     width: auto;
     height: auto;
     margin: 0;
-    padding: 1.1rem 1rem 1.25rem;
+    padding: 5.5rem 1rem 1.15rem;
     overflow: visible;
     clip: auto;
     white-space: normal;
     display: flex;
     flex-direction: column;
     gap: 0.4rem;
-    background: var(--base);
+    z-index: 2;
+    background: linear-gradient(to top, rgb(0 0 0 / 0.92) 0%, rgb(0 0 0 / 0.55) 45%, rgb(0 0 0 / 0) 100%);
   }
-  .hero-carousel__title { display: flex; flex-direction: column; gap: 0.35rem; margin: 0; }
-  .hero-carousel__title-kicker {
-    font-family: var(--font-mono);
-    font-size: 0.68rem;
-    font-weight: 600;
-    letter-spacing: 0.24em;
-    text-transform: uppercase;
-    color: var(--primary);
-  }
-  .hero-carousel__title-main {
+  .hero-carousel__campaign {
+    margin: 0;
     font-family: var(--font-display);
-    font-size: clamp(1.5rem, 7.2vw, 1.95rem);
+    font-size: clamp(1.85rem, 9vw, 2.45rem);
     font-weight: 800;
-    line-height: 0.95;
+    line-height: 0.9;
     text-transform: uppercase;
-    color: #f4f5f2;
+    color: #fff;
+    text-shadow: 0 2px 20px rgb(0 0 0 / 0.45);
+  }
+  .hero-carousel__sub {
+    margin: 0;
+    font-size: 0.8rem;
+    line-height: 1.35;
+    color: #cdd2ca;
   }
   .hero-carousel__head .hero-carousel__cta {
     display: inline-flex;
     width: 100%;
-    min-height: 52px;
-    margin-top: 0.75rem;
+    min-height: 54px;
+    margin-top: 0.7rem;
   }
-  /* Arte 4:5 já traz o texto: nada de repetir título e CTA embaixo. */
+  /* Arte 4:5 já traz o texto: nada de repetir campanha e CTA por cima. */
   .hero-carousel--art-only .hero-carousel__head { display: none; }
 }
 /* Sem setas nem indicadores: a troca é automática e contínua (arrasto no toque). */

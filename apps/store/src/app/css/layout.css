@@ -263,6 +263,16 @@
   padding: 0.45rem;
   cursor: pointer;
 }
+/* Atalho de busca do modo compacto: só existe no celular/tablet, quando a
+   linha de busca recolhe ao rolar. */
+.header-search-toggle {
+  display: none;
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--foreground);
+  padding: 0.45rem;
+  cursor: pointer;
+}
 .header-mobile {
   display: none;
   flex-direction: column;
@@ -683,6 +693,7 @@ address.footer__line { font-style: normal; }
   display: flex;
   align-items: center;
   gap: 0.5rem;
+  min-height: 24px;
   font-size: 0.82rem;
   color: #c8cbc8;
   text-decoration: none;
@@ -714,32 +725,52 @@ address.footer__line { font-style: normal; }
 }
 .footer__copy { color: #c8cbc8; font-weight: 700; flex: 1 1 100%; line-height: 1.7; letter-spacing: 0.08em; }
 .footer__age { color: #8a918a; }
-.footer__payments { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin-left: auto; }
+.footer__payments { display: flex; flex-wrap: wrap; gap: 0.45rem; align-items: center; margin-left: auto; }
 .footer__pay {
   position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 64px;
-  height: 36px;
-  border: 1px solid var(--line);
+  gap: 4px;
+  width: 76px;
+  height: 40px;
+  padding: 0 6px;
+  border: 1px solid #e3e5e1;
   border-radius: 3px;
   overflow: hidden;
   background: #ffffff;
   line-height: 1;
 }
-.footer__pay--stack { align-items: flex-end; padding-bottom: 4px; }
-.footer__pay__art { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.footer__pay--stack { flex-direction: column; gap: 3px; }
+.footer__pay__art { width: 34px; height: 17px; display: block; flex: none; }
+.footer__pay--stack .footer__pay__art { width: 30px; height: 14px; }
 .footer__pay__word {
-  position: relative;
   display: grid;
   place-items: center;
   font-family: Arial, Helvetica, sans-serif;
   font-weight: 800;
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   letter-spacing: 0.02em;
   text-align: center;
 }
+.footer__pay__visa { font-family: Arial, Helvetica, sans-serif; font-style: italic; font-weight: 800; font-size: 1.15rem; color: #1a1f71; }
+.footer__pay__amex {
+  display: inline-grid;
+  place-items: center;
+  width: 48px;
+  height: 24px;
+  border-radius: 2px;
+  background: #ffffff;
+  color: #2e77bc;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+.footer__pay__elo { font-family: Arial, Helvetica, sans-serif; font-size: 0.92rem; font-weight: 800; }
+.footer__pay__hyper { font-family: Arial, Helvetica, sans-serif; font-size: 0.6rem; font-weight: 800; line-height: 0.95; text-align: center; }
+.footer__pay__boleto { font-family: Arial, Helvetica, sans-serif; font-size: 0.5rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.footer__pay__pix { font-family: Arial, Helvetica, sans-serif; font-size: 0.62rem; font-weight: 800; }
 
 @media (max-width: 900px) {
   .footer__grid { grid-template-columns: 1fr 1fr; gap: 1.5rem; }
@@ -1175,7 +1206,7 @@ address.footer__line { font-style: normal; }
   background: #0a0c0a;
 }
 .pdp__flag.is-ok { border-color: var(--primary); color: var(--primary); }
-.pdp__flag.is-out { border-color: #dc2626; color: #dc2626; }
+.pdp__flag.is-out { border-color: #ef4444; color: #ef4444; }
 .pdp__specs {
   border-top: 1px solid var(--line);
   padding-top: 1.5rem;
@@ -1323,7 +1354,7 @@ address.footer__line { font-style: normal; }
   font-weight: 600;
   color: var(--muted-foreground);
 }
-.buy__stock.is-out { color: #dc2626; }
+.buy__stock.is-out { color: #ef4444; }
 .buy__actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
 .buy__btn {
   display: inline-flex;
@@ -1371,7 +1402,7 @@ address.footer__line { font-style: normal; }
 .pdp__nostock {
   font-family: var(--font-mono);
   font-size: 0.85rem;
-  color: #dc2626;
+  color: #ef4444;
   text-align: center;
   padding: 1.5rem;
 }
@@ -2222,6 +2253,9 @@ address.footer__line { font-style: normal; }
   border-radius: 2px;
 }
 .conta-ident { min-width: 0; display: flex; flex-direction: column; gap: 0.2rem; }
+/* Visitante: ícone no lugar de um "?" que parecia erro de carregamento. */
+.conta-avatar--guest { background: var(--secondary); color: var(--dim); }
+:root[data-theme="light"] .conta-avatar--guest { background: var(--surface); color: var(--dim); }
 .conta-kicker {
   font-family: var(--font-mono);
   font-size: 0.75rem;
