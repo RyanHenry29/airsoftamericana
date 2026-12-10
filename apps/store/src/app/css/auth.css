@@ -321,7 +321,6 @@ body:has(.auth-shell) {
 .auth-input::placeholder { color: #8f958f; }
 .auth-input:hover { border-color: #4a514f; }
 .auth-input:focus {
-  outline: none;
   border-color: var(--primary);
   box-shadow: 0 0 0 3px rgb(122 154 90 / 0.28);
 }

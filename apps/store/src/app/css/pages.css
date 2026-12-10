@@ -179,7 +179,7 @@
   font-family: inherit;
 }
 .ticket input:focus,
-.ticket textarea:focus { outline: none; border-color: var(--primary); }
+.ticket textarea:focus { border-color: var(--primary); }
 .ticket input::placeholder,
 .ticket textarea::placeholder { color: #6f766f; }
 .ticket textarea { resize: vertical; }
@@ -244,7 +244,7 @@
   font-size: 0.95rem;
   font-family: inherit;
 }
-.track__form input:focus { outline: none; border-color: var(--primary); }
+.track__form input:focus { border-color: var(--primary); }
 .track__form input::placeholder { color: #6f766f; }
 @media (max-width: 760px) { .track__form { grid-template-columns: 1fr; } }
 .track__error {

@@ -148,15 +148,18 @@ export function ProductCard({ product, settings, compact = false }: Props) {
             </label>
             <input
               id={`notify-${product.id}`}
+              name="email"
+              autoComplete="email"
+              spellCheck={false}
               className="footer__input"
               type="email"
               required
-              placeholder="seu e-mail"
+              placeholder="seu e-mail…"
               value={notifyEmail}
               onChange={(e) => setNotifyEmail(e.target.value)}
             />
             <button className="footer__btn" type="submit" disabled={notifyState === "sending"}>
-              {notifyState === "sending" ? "Enviando" : "Avisar"}
+              {notifyState === "sending" ? "Enviando…" : "Avisar"}
             </button>
             {notifyState === "done" && (
               <span className="pcard-notify__msg" role="status">Você será avisado.</span>

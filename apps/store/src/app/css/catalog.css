@@ -203,7 +203,7 @@
   font-family: inherit;
   cursor: pointer;
 }
-.catalog__sort select:focus { outline: none; border-color: var(--primary); }
+.catalog__sort select:focus { border-color: var(--primary); }
 
 /* Botão pequeno */
 .btn-sm { padding: 0.5rem 0.95rem; font-size: 0.8rem; letter-spacing: 0.06em; }

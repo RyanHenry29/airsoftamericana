@@ -662,7 +662,7 @@ address.footer__line { font-style: normal; }
   font-family: var(--font-body);
 }
 .footer__input::placeholder { color: #8a918a; opacity: 1; }
-.footer__input:focus { border-color: var(--primary); outline: none; }
+.footer__input:focus { border-color: var(--primary); }
 .footer__btn {
   flex: none;
   background: var(--primary);
@@ -1714,7 +1714,7 @@ address.footer__line { font-style: normal; }
   font-size: 1rem;
   font-weight: 700;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
 }
 .cart__qty-btn:hover:not([disabled]) { background: var(--primary); color: var(--base); border-color: var(--primary); }
 .cart__qty-btn:disabled { opacity: 0.4; cursor: not-allowed; }
@@ -1750,7 +1750,7 @@ address.footer__line { font-style: normal; }
   background: var(--base);
   color: var(--muted-foreground);
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
 }
 .cart__remove-btn:hover { background: #dc2626; border-color: #dc2626; color: #fff; }
 .cart__summary {
@@ -1798,7 +1798,7 @@ address.footer__line { font-style: normal; }
   padding: 0.7rem 0.85rem;
 }
 .cart__coupon-input::placeholder { color: var(--muted-foreground); }
-.cart__coupon-input:focus { border-color: var(--primary); outline: none; }
+.cart__coupon-input:focus { border-color: var(--primary); }
 .cart__coupon-btn {
   flex: none;
   white-space: nowrap;
@@ -1914,7 +1914,7 @@ address.footer__line { font-style: normal; }
   transition: border-color 0.2s ease;
 }
 .checkout-input::placeholder { color: var(--muted-foreground); }
-.checkout-input:focus { border-color: var(--primary); outline: none; }
+.checkout-input:focus { border-color: var(--primary); }
 .checkout-pay-options {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
@@ -1931,7 +1931,7 @@ address.footer__line { font-style: normal; }
   background: var(--base);
   color: var(--muted-foreground);
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
 }
 .checkout-pay-option:hover { border-color: var(--primary); color: var(--primary); }
 .checkout-pay-option.is-active {
@@ -2618,7 +2618,7 @@ address.footer__line { font-style: normal; }
   transition: border-color 0.15s ease;
 }
 .conta-input::placeholder { color: var(--dim); }
-.conta-input:focus { border-color: var(--primary); outline: none; }
+.conta-input:focus { border-color: var(--primary); }
 .conta-input[aria-invalid="true"] { border-color: var(--destructive); }
 .conta-err { font-size: 0.75rem; line-height: 1.4; color: #fca5a5; }
 .conta-hint { font-size: 0.75rem; line-height: 1.4; color: var(--muted-foreground); }
