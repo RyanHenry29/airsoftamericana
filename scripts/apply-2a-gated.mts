@@ -8,9 +8,11 @@
 //          primeira falha, sem escrever nada.
 //
 //          Nao ha endpoint HTTP no caminho: o apply roda pelo importador real
-//          (apps/api/src/services/catalog-import.ts) contra o banco de producao,
-//          porque o painel admin esta com o proxy /api/* em 502 (NEXT_PUBLIC_API_URL
-//          apontando para api.airsoftamericana.com.br, NXDOMAIN).
+//          (apps/api/src/services/catalog-import.ts) contra o banco de producao.
+//          O painel admin voltou a responder (proxy /api/* com fallback de
+//          production, reconferido em 2026-12-09 23:33Z), mas o script continua
+//          sendo o caminho preferido: ele refaz TODAS as verificacoes antes de
+//          gravar e registra a evidencia; o endpoint do painel nao tem essa trava.
 //
 //          uso:
 //            npx tsx scripts/apply-2a-gated.mts --env <arquivo.env>              # dry-run
@@ -35,13 +37,15 @@ const IMPORTADOR_REL = "apps/api/src/services/catalog-import.ts";
 const IMPORTADOR_SHA256_ESPERADO = "09f3e1a228b3ba8bc14653ff6b4c9e27a071ec14711a19680b050fd30da7cbb6";
 // O backup pinado: o gate exige que o dump e o manifesto existam, que o sha256
 // do dump bata com o do manifesto e que o restore test do manifesto seja
-// "RESTAURAVAL E IDENTICO". Trocar de backup = trocar BACKUP_DIR e BACKUP_DUMP_SHA256.
+// "RESTAURAVEL E IDENTICO". Trocar de backup = trocar BACKUP_ID e BACKUP_DUMP_SHA256.
 const AAENV = process.env.AAENV ?? "C:/Users/Henryxin7/AppData/Local/Temp/opencode/aaenv";
-const BACKUP_ID = process.env.BACKUP_ID ?? "apply2a-20261209-195447";
+const BACKUP_ID = process.env.BACKUP_ID ?? "apply2a-20261209-223859";
 const BACKUP_DIR = join(AAENV, "backups", BACKUP_ID);
 const BACKUP_MANIFESTO = join(BACKUP_DIR, "manifesto-backup.json");
 const BACKUP_DUMP = join(BACKUP_DIR, "catalogo-4tablas.dump");
-const BACKUP_DUMP_SHA256 = "594f1f6d6a7dd68fcaf60e01d2f39d437d641da0dde800aca73fb2ec534aaa86";
+// sha256 do dump: pinado aqui E conferido contra o proprio manifesto. Os dois
+// precisam bater — o manifesto sozinho nao protege contra manifesto adulterado.
+const BACKUP_DUMP_SHA256 = "fc9afc3e241c6e535ede4fb903800f255c185404e444599925ed45c3ff456981";
 const TABELAS = ["products", "product_variants", "inventory", "product_images"];
 const ALVO = {
   produtos: 310, variantes: 566, imagens: 631, promocoes: 67, publicados: 310, idade18: 154,
@@ -97,8 +101,10 @@ if (!existsSync(BACKUP_MANIFESTO) || !existsSync(BACKUP_DUMP)) {
 }
 const manifesto = JSON.parse(readFileSync(BACKUP_MANIFESTO, "utf8"));
 const dumpSha = createHash("sha256").update(readFileSync(BACKUP_DUMP)).digest("hex");
-etapa("backup-validado", dumpSha === BACKUP_DUMP_SHA256 && manifesto.restore_test?.veredito === "RESTAURAVEL E IDENTICO",
-  `backup_id=${manifesto.backup_id} dump sha256=${dumpSha.slice(0, 16)} restore_test=${manifesto.restore_test?.veredito}`);
+const dumpShaManifesto = manifesto.dump?.sha256 ?? "";
+etapa("backup-validado",
+  dumpSha === BACKUP_DUMP_SHA256 && dumpSha === dumpShaManifesto && manifesto.restore_test?.veredito === "RESTAURAVEL E IDENTICO",
+  `backup_id=${manifesto.backup_id} dump sha256=${dumpSha.slice(0, 16)} (pin=${BACKUP_DUMP_SHA256.slice(0, 16)} manifesto=${dumpShaManifesto.slice(0, 16)}) restore_test=${manifesto.restore_test?.veredito}`);
 
 // ------------------------------------------------------------------ 1. conexao
 const vars: Record<string, string> = {};
@@ -122,7 +128,7 @@ try {
   await pool.query("select 1");
   console.log("  conexao: pooler IPv4 (session mode)");
 }
-const q = async (t: string) => (await pool.query(t)).rows;
+const q = async (t: string, params?: any[]) => (await pool.query(t, params)).rows;
 const schema = await imp(join(REPO, "apps/api/src/db/schema.ts"));
 const db = drizzle(pool, { schema });
 const { validateAndPreview, confirmAndApply, csvChecksum } = await imp(join(REPO, IMPORTADOR_REL));
@@ -151,6 +157,73 @@ const semDrift = TABELAS.every((t) => fingerprint[t].igual);
 etapa("sem-drift-vs-backup", semDrift, TABELAS.map((t) => `${t}=${fingerprint[t].igual ? "identico" : "DIVERGENTE"}`).join(" · "));
 relatorio.fingerprint_antes = fingerprint;
 
+// ---- diagnostico do drift: QUAL coluna e QUAL linha divergiram.
+// O manifesto do backup guarda md5 por coluna; sem isso o gate so diz "a
+// tabela inteira mudou" e nao da para distinguir "preco mudou" de "um teste
+// E2E de outra sessao tocou updated_at e devolveu o valor".
+const drift: any[] = [];
+if (!semDrift) {
+  const colsSnap = manifesto.checksums_por_coluna;
+  const snapLinhas = manifesto.snapshot_linhas
+    ? JSON.parse(readFileSync(manifesto.snapshot_linhas, "utf8")).tabelas as Record<string, any[]>
+    : null;
+
+  for (const t of TABELAS) {
+    if (fingerprint[t].igual) continue;
+    const cols = Object.keys(colsSnap?.[t] ?? {});
+    for (const c of cols) {
+      await pool.query(`set DateStyle='ISO, MDY'; set TimeZone='UTC'; set extra_float_digits=3;`);
+      const res = await pool.query(`select md5(coalesce(string_agg(x.v, '' order by x.ord),'')) h from (select t.id::text ord, t."${c}"::text v from ${t} t) x`);
+      const agoraCol = res.rows[0].h;
+      if (agoraCol === colsSnap[t][c]) continue;
+
+      // coluna divergente: quais linhas, e qual era o valor no snapshot.
+      // A comparacao usa o MESMO texto do servidor (`col::text`), que e como o
+      // snapshot foi gravado — sem isso, timestamp divergiria por formato.
+      const linhas: any[] = [];
+      if (snapLinhas?.[t]) {
+        await pool.query(`set DateStyle='ISO, MDY'; set TimeZone='UTC'; set extra_float_digits=3;`);
+        const snapPorId = new Map(snapLinhas[t].map((r: any) => [String(r.id), r]));
+        const atuais = await q(`select id::text id, "${c}"::text valor from ${t}`);
+        for (const a of atuais) {
+          const s = snapPorId.get(String(a.id));
+          if (!s) { linhas.push({ id: a.id, antes: null, depois: a.valor, nota: "linha nova (nao estava no snapshot)" }); continue; }
+          const antes = s[c] == null ? null : String(s[c]);
+          if (antes !== a.valor) linhas.push({ id: a.id, antes, depois: a.valor });
+        }
+        // linhas do snapshot que sumiram
+        const atuaisIds = new Set(atuais.map((a: any) => String(a.id)));
+        for (const s of snapLinhas[t]) {
+          if (!atuaisIds.has(String(s.id))) {
+            linhas.push({ id: s.id, antes: s[c] == null ? null : String(s[c]), depois: null, nota: "linha removida" });
+          }
+        }
+      }
+      drift.push({ tabela: t, coluna: c, md5_snapshot: colsSnap[t][c], md5_agora: agoraCol, linhas: linhas.slice(0, 50), total_linhas_divergentes: linhas.length });
+      console.log(`    DRIFT ${t}.${c}: md5 ${colsSnap[t][c].slice(0, 8)} -> ${agoraCol.slice(0, 8)} · ${linhas.length} linha(s) com valor diferente`);
+      for (const l of linhas.slice(0, 5)) {
+        console.log(`      ${l.id}: ${String(l.antes).slice(0, 44)} -> ${String(l.depois).slice(0, 44)}${l.nota ? ` (${l.nota})` : ""}`);
+      }
+    }
+  }
+  // causa provavel: movimento de estoque recente + trilha de auditoria
+  const movs = await q(
+    `select im.variant_id, im.type, im.quantity, im.physical_before, im.physical_after, im.reason, im.created_at, v.sku
+       from inventory_movements im left join product_variants v on v.id = im.variant_id
+      where im.created_at > now() - interval '8 hours' order by im.created_at desc limit 20`,
+  ).catch(() => [] as any[]);
+  const auditoria = await q(
+    `select action, entity, entity_id, created_at, actor_user_id from audit_logs
+      where created_at > now() - interval '8 hours' and action in ('stock.movement','catalog.import.applied')
+      order by created_at desc limit 20`,
+  ).catch(() => [] as any[]);
+  console.log(`    movimentos de estoque (8h): ${movs.length} · auditoria de estoque: ${auditoria.length}`);
+  for (const m of movs.slice(0, 6)) {
+    console.log(`      ${String(m.created_at).slice(0, 19)} ${m.sku ?? m.variant_id} ${m.type} ${m.physical_before}->${m.physical_after} "${String(m.reason ?? "").slice(0, 60)}"`);
+  }
+  relatorio.drift_detalhe = { colunas: drift, movimentos_estoque: movs, auditoria_estoque: auditoria };
+}
+
 // ------------------------------------------------------------------ 3. preview + invariantes
 console.log("\n=== 3. preview e invariantes ===");
 const file = csvBytes.toString("utf8");
@@ -178,6 +251,38 @@ const catById = new Map<string, any>(prodCats.map((c: any) => [c.id, c.slug]));
 const catBySlug = new Map<string, any>(prodCats.map((c: any) => [c.slug, c.id]));
 const brandById = new Map<string, any>(prodBrands.map((b: any) => [b.id, b.slug]));
 const brandBySlug = new Map<string, any>(prodBrands.map((b: any) => [b.slug, b.id]));
+
+// Linhas que existem em producao mas NAO estao no CSV da 2a passagem (outro
+// setor criando produtos de teste, por exemplo). Nao sao write-set deste
+// apply — mas mudam as contagens do catalogo, entao o gate precisa saber
+// quantas sao para nao declarar "divergencia" onde nao ha.
+//
+// Escopo = SKU principal de cada linha do CSV + TODAS as SKUs de variacao
+// (`variations`) que o CSV traz. Uma variacao do CSV que ja existe em
+// producao continua sendo escopo (o importador atualiza a variante mae pelo
+// SKU e insere as variations que faltam).
+const skusDoCsv = new Set<string>();
+const slugsDoCsv = new Set<string>();
+for (const r of preview.rows as any[]) {
+  skusDoCsv.add(r.sku);
+  slugsDoCsv.add(r.slug);
+  for (const v of r.variations ?? []) skusDoCsv.add(v.sku);
+}
+const produtosForaDoCsv = prodProducts.filter((p: any) => !slugsDoCsv.has(p.slug));
+const variantesForaDoCsv = prodVariants.filter((v: any) => !skusDoCsv.has(v.sku));
+const variantesCsvIds = new Set(prodVariants.filter((v: any) => skusDoCsv.has(v.sku)).map((v: any) => v.id));
+const inventoryForaDoCsv = prodInventory.filter((i: any) => !variantesCsvIds.has(i.variant_id));
+const produtosCsvIds = new Set(prodProducts.filter((p: any) => slugsDoCsv.has(p.slug)).map((p: any) => p.id));
+const imagensForaDoCsv = prodImages.filter((i: any) => !produtosCsvIds.has(i.product_id));
+console.log(`  escopo do CSV: ${slugsDoCsv.size} produtos · ${skusDoCsv.size} skus (com variacoes)`);
+console.log(`  fora do escopo do CSV: produtos=${produtosForaDoCsv.length} variantes=${variantesForaDoCsv.length} inventory=${inventoryForaDoCsv.length} imagens=${imagensForaDoCsv.length}`);
+for (const p of produtosForaDoCsv.slice(0, 5)) console.log(`    produto fora do CSV: "${p.name}" slug=${p.slug}`);
+relatorio.fora_do_escopo_csv = {
+  produtos: produtosForaDoCsv.map((p: any) => ({ id: p.id, name: p.name, slug: p.slug })),
+  variantes: variantesForaDoCsv.map((v: any) => ({ id: v.id, sku: v.sku })),
+  inventory: inventoryForaDoCsv.length,
+  imagens: imagensForaDoCsv.length,
+};
 
 const invCounts: Record<string, number> = {
   preco: 0, promo: 0, estoque: 0, imagens: 0, variacoes: 0, descricao: 0, descricao_tecnica: 0,
@@ -273,6 +378,14 @@ etapa("normalizacoes-esperadas", norm === TOTAL_NORMALIZACOES_ESPERADO, `${norm}
 etapa("diff-categoria-marca", catMuda === DIFF_CATEGORIA_ESPERADO && marMuda === DIFF_MARCA_ESPERADO, `categoria=${catMuda}/${DIFF_CATEGORIA_ESPERADO} · marca=${marMuda}/${DIFF_MARCA_ESPERADO}`);
 etapa("estoque-sem-alteracao", estoqueDelta === 0 && reservadoVivo === 0 && minNaoZero === 0, `divergencias=${estoqueDelta} · reservas vivas=${reservadoVivo} · min!=0=${minNaoZero}`);
 etapa("variacoes-novas-zero", variacoesNovas === 0, `${variacoesNovas} variacao(oes) seria(iam) inserida(s)`);
+
+// Linhas fora do escopo do CSV: nao sao write-set deste apply, mas mudam as
+// contagens do catalogo e podem ser o rastro de um teste de outra IA. O gate
+// ABORTA se houver alguma, porque o apply so pode correr com o catalogo no
+// estado esperado — nao num estado que depende do cleanup de outra frente.
+etapa("sem-linhas-fora-do-escopo", produtosForaDoCsv.length === 0 && variantesForaDoCsv.length === 0 && imagensForaDoCsv.length === 0 && inventoryForaDoCsv.length === 0,
+  `produtos=${produtosForaDoCsv.length} variantes=${variantesForaDoCsv.length} inventory=${inventoryForaDoCsv.length} imagens=${imagensForaDoCsv.length}` +
+  (produtosForaDoCsv.length ? ` · ex.: "${produtosForaDoCsv[0].name}" (${produtosForaDoCsv[0].slug})` : ""));
 relatorio.preview = {
   valid: preview.valid, invalid: preview.invalid, wouldCreate: preview.wouldCreate, wouldUpdate: preview.wouldUpdate,
   rejected: preview.rejected, checksum: preview.checksum, invariantes: invCounts,
@@ -353,19 +466,29 @@ etapa("apply-executado", resultado.created === 0 && resultado.updated === 310 &&
 
 // ------------------------------------------------------------------ 6. pos-execucao
 console.log("\n=== 6. verificacao pos-execucao ===");
+// Totais DO ESCOPO do CSV (310 produtos). O catalogo pode ter linhas fora do
+// escopo criadas por outro setor (ex.: produto de teste) — elas nao sao
+// write-set deste apply e nao podem ser contadas como divergencia.
 const pos = {
+  produtos: (await q(`select count(*)::int n from products p where p.slug = any($1::text[])`, [[...slugsDoCsv]]))[0].n,
+  variantes: (await q(`select count(*)::int n from product_variants v where v.sku = any($1::text[])`, [[...skusDoCsv]]))[0].n,
+  imagens: (await q(`select count(*)::int n from product_images im join products p on p.id = im.product_id where p.slug = any($1::text[])`, [[...slugsDoCsv]]))[0].n,
+  categorias: (await q(`select count(*)::int n from categories`))[0].n,
+  marcas: (await q(`select count(*)::int n from brands`))[0].n,
+  promocoes: (await q(`select count(*)::int n from product_variants v where v.sku = any($1::text[]) and v.promo_price_cents is not null and v.promo_price_cents < v.price_cents`, [[...skusDoCsv]]))[0].n,
+  publicados: (await q(`select count(*)::int n from products p where p.slug = any($1::text[]) and p.published`, [[...slugsDoCsv]]))[0].n,
+  idade18: (await q(`select count(*)::int n from products p where p.slug = any($1::text[]) and p.age_restricted`, [[...slugsDoCsv]]))[0].n,
+  estoque_fisico: (await q(`select coalesce(sum(i.physical),0)::int n from inventory i join product_variants v on v.id = i.variant_id where v.sku = any($1::text[])`, [[...skusDoCsv]]))[0].n,
+  reservado: (await q(`select coalesce(sum(i.reserved),0)::int n from inventory i join product_variants v on v.id = i.variant_id where v.sku = any($1::text[])`, [[...skusDoCsv]]))[0].n,
+};
+const posGlobal = {
   produtos: (await q(`select count(*)::int n from products`))[0].n,
   variantes: (await q(`select count(*)::int n from product_variants`))[0].n,
   imagens: (await q(`select count(*)::int n from product_images`))[0].n,
-  categorias: (await q(`select count(*)::int n from categories`))[0].n,
-  marcas: (await q(`select count(*)::int n from brands`))[0].n,
-  promocoes: (await q(`select count(*)::int n from product_variants where promo_price_cents is not null and promo_price_cents < price_cents`))[0].n,
-  publicados: (await q(`select count(*)::int n from products where published`))[0].n,
-  idade18: (await q(`select count(*)::int n from products where age_restricted`))[0].n,
-  estoque_fisico: (await q(`select coalesce(sum(physical),0)::int n from inventory`))[0].n,
-  reservado: (await q(`select coalesce(sum(reserved),0)::int n from inventory`))[0].n,
 };
-console.log(`  totais: ${JSON.stringify(pos)}`);
+relatorio.totais_globais_pos_execucao = posGlobal;
+console.log(`  totais (escopo do CSV): ${JSON.stringify(pos)}`);
+console.log(`  totais (catalogo inteiro): ${JSON.stringify(posGlobal)}`);
 etapa("totais-pos-execucao",
   pos.produtos === ALVO.produtos && pos.variantes === ALVO.variantes && pos.imagens === ALVO.imagens &&
   pos.promocoes === ALVO.promocoes && pos.publicados === ALVO.publicados && pos.idade18 === ALVO.idade18 &&

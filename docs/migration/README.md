@@ -365,19 +365,21 @@ invariantes : 310 produtos · 566 variantes · 631 imagens · estoque 0 · 67 pr
 precisam existir no banco (`brand_not_found` caso contrário). **Feito em
 2026-12-06:** 32 marcas criadas (52 → 84, 0 duplicadas).
 
-### 2ª passagem — gate pronto (2026-12-09), apply não executado
+### 2ª passagem — gate pronto (2026-12-10), apply não executado
 
 Pacote completo em [`APPLY-2A-PACOTE.md`](./APPLY-2A-PACOTE.md).
+Relatório único para a IA que compacta e faz o deploy:
+[`RELATORIO-SETOR-MIGRACAO-2A.md`](./RELATORIO-SETOR-MIGRACAO-2A.md).
 
 | Bloco | Estado |
 |---|---|
-| Backup | `apply2a-20261209-145106` — `pg_dump -Fc --serializable-deferrable` (228.531 B, sha256 `04a4c4fa…`) + **restore test real** (cluster PG17 local, `pg_restore --exit-on-error`, 4/4 tabelas com md5 idêntico, 0 órfãos de FK) |
-| Concorrência | 0 sessões não-ociosas · 0 advisory lock · 0 eventos de catálogo no `audit_logs` · `products.updated_at` máximo em 2026-12-01 · fingerprint das 4 tabelas idêntico ao snapshot · diff categoria/marca 461 = 461 |
+| Backup | `apply2a-20261209-223859` — `pg_dump -Fc -Z 6 --serializable-deferrable` (228.575 B, sha256 `fc9afc3e…`) + **restore test real** (cluster PG17 local, `pg_restore --exit-on-error`, 4/4 tabelas com md5 idêntico, **46/46 checksums por coluna idênticos**, 0 órfãos de FK) + `snapshot-linhas.json` (linha a linha, no texto do servidor) |
+| Concorrência | 0 sessões não-ociosas · 0 advisory lock · fingerprint das 4 tabelas idêntico ao snapshot · **0 linhas fora do escopo do CSV** · diff categoria/marca 461 = 461 |
 | Pré-flight | `valid 310 · invalid 0 · wouldCreate 0 · wouldUpdate 310 · rejected 0` · 21 invariantes com **0 divergências reais** · 353 normalizações de texto (entidades HTML) em 207 produtos · estoque: 566 linhas, soma 0, 0 reservas, 0 `min_quantity ≠ 0` |
 | Write-set | 310 produtos · 245 variantes (preço/promoção/nome) · 245 `inventory` · 0 movimentos · 631 imagens apagadas/reinseridas · 0 inserções de variação/marca/categoria |
 | Rollback | [`rollback-2a-passagem.sql`](./rollback-2a-passagem.sql) — transacional, com guarda; **testado**: apply simulado + rollback → 4/4 byte-idênticas; guarda aborta sem escrever |
-| Execução | [`scripts/apply-2a-gated.mts`](../../scripts/apply-2a-gated.mts) — dry-run verde; exige autorização e o hash do importador pinado |
-| Scripts | [`scripts/backup-2a-restore-test.mjs`](../../scripts/backup-2a-restore-test.mjs) (restore test do backup) · [`scripts/gen-rollback-2a.mts`](../../scripts/gen-rollback-2a.mts) (gera e testa o rollback) — ambos só rodam em cluster PG17 local |
+| Execução | [`scripts/apply-2a-gated.mts`](../../scripts/apply-2a-gated.mts) — dry-run verde; exige autorização e o hash do importador pinado; **com diagnóstico de drift por linha e coluna** |
+| Scripts | [`scripts/backup-2a.mjs`](../../scripts/backup-2a.mjs) (backup novo + restore test + manifesto) · [`scripts/backup-2a-restore-test.mjs`](../../scripts/backup-2a-restore-test.mjs) (restore test de um dump existente) · [`scripts/gen-rollback-2a.mts`](../../scripts/gen-rollback-2a.mts) (gera e testa o rollback) — os três só rodam em cluster PG17 local |
 
 A diferença entre o importador **publicado** (`3baca3f`) e o **pinado no gate**
 é o `cleanText`: ele decodifica `&#8211;`/`&#215;`/`&` na entrada. Com ele, o
@@ -386,14 +388,22 @@ apply normaliza 353 campos de texto em 207 produtos (mesmo conteúdo, decodifica
 escapado na vitrine. Preço, estoque, promoção, imagens, variações, publicação,
 destaque e 18+ não mudam em nenhum dos dois casos.
 
-### Painel admin — "Falha na credencial" (diagnóstico, sem correção)
+### Painel admin — "Falha na credencial" (diagnóstico · **corrigido**)
 
-`NEXT_PUBLIC_API_URL` do projeto admin aponta para `api.airsoftamericana.com.br`
-(NXDOMAIN) → o rewrite `/api/*` devolve **502** em toda chamada; a API direta
-responde 200/401 e a conta admin está saudável (`active`, argon2id, MFA com
-TOTP). Correção: **(A)** env var do admin → `https://airsoftamericana-api.vercel.app`
-+ redeploy, ou **(B)** registros `A api`/`A admin` no Hostgator. Ambos exigem
-autorização; nada foi alterado.
+Diagnóstico original: `NEXT_PUBLIC_API_URL` apontava para
+`api.airsoftamericana.com.br` (NXDOMAIN) → o rewrite `/api/*` devolvia **502**
+em toda chamada; a API direta respondia 200/401 e a conta admin estava
+saudável (`active`, argon2id, MFA com TOTP).
+
+**Corrigido** (reconferido em 2026-12-09 23:33Z): o `next.config.ts` do admin
+ganhou fallback de production e o projeto foi migrado na Vercel. Reconfirmação:
+`GET /api/store/brands` pelo painel → **200**; `POST /api/auth/admin-login` pelo
+painel → **401** `E-mail ou senha incorretos` (o proxy alcança a API);
+`GET /api/admin/me` → **401**; painel `/` → **200**.
+
+Continua pendente (outro setor): registros `A api` / `A admin` no Hostgator
+(NXDOMAIN) — não bloqueia o painel, mas a redefinição de senha ainda cai no
+WordPress legado.
 
 ---
 
@@ -401,12 +411,13 @@ autorização; nada foi alterado.
 
 1. **2ª passagem: autorizar o apply** — `npx tsx scripts/apply-2a-gated.mts --env <arquivo.env> --apply --autorizar=APPLY-2A-PRODUCAO`.
    O script refaz todas as verificações e aborta sozinho se algo divergir.
-2. **Corrigir o painel admin** (env var + redeploy, ou DNS `A api`/`A admin`).
-3. **Copiar a mídia** (765 arquivos, 50.329.853 B) para o storage e reescrever as
+   **Rodar numa janela sem teste de estoque/catálogo em produção** — as três
+   interrupções até agora vieram de teste E2E do painel (seção 4.2 do pacote).
+2. **Copiar a mídia** (765 arquivos, 50.329.853 B) para o storage e reescrever as
    631 URLs de `product_images` — **depois** do apply (o apply reinsere as URLs do CSV).
-4. **Publicar as 61 regras** de `vercel-redirects.candidato.v2.json` no
+3. **Publicar as 61 regras** de `vercel-redirects.candidato.v2.json` no
    `vercel.json` da loja, no mesmo deploy do cutover do apex.
-5. **Registros A de `api` e `admin`** no Hostgator (`76.76.21.21`) — passo
+4. **Registros A de `api` e `admin`** no Hostgator (`76.76.21.21`) — passo
    manual do titular; sem eles a API e o painel ficam só nos aliases
    `*.vercel.app` e o link de redefinição de senha cai no WordPress.
-6. **Saldo real dos 308 produtos** e **preço dos 3 pendentes** — dependem do lojista.
+5. **Saldo real dos 308 produtos** e **preço dos 3 pendentes** — dependem do lojista.

@@ -1,8 +1,8 @@
 {
-  "gerado_em": "2026-12-09T23:07:27.419Z",
-  "backup_id": "apply2a-20261209-195447",
-  "dump_sha256": "594f1f6d6a7dd68fcaf60e01d2f39d437d641da0dde800aca73fb2ec534aaa86",
-  "snapshot_em": "2026-12-09T22:54:53.031Z",
+  "gerado_em": "2026-12-10T01:44:26.326Z",
+  "backup_id": "apply2a-20261209-223859",
+  "dump_sha256": "fc9afc3e241c6e535ede4fb903800f255c185404e444599925ed45c3ff456981",
+  "snapshot_em": "2026-12-10T01:39:01.733Z",
   "arquivo": "docs/migration/rollback-2a-passagem.sql",
   "bytes": 661776,
   "metodo": "temp tables com o estado do snapshot + UPDATE por id + delete/insert das imagens, tudo em UMA transacao com guarda de formato",
@@ -17,19 +17,19 @@
     "md5_snapshot": {
       "products": "815923ebe351dc78fd796e236cfd0d00",
       "product_variants": "149ea41c5ed865a09bc59d7d208c97b1",
-      "inventory": "bf4e5f8915e8a918b62514c2570fb2cc",
+      "inventory": "0b06a6728d19a0259205cdcba6a65e2d",
       "product_images": "9aedb53f1556773107e73c9e2ff7c3c0"
     },
     "md5_pos_apply": {
-      "products": "25f6ad30f84fc27a6280a31a4677f379",
+      "products": "497a6ebfd0c7ce7db421d41e100aa93b",
       "product_variants": "03a2f44684305b8172085b5d3ad20a3d",
-      "inventory": "4dbe9372d38129183d673c389375a6a5",
-      "product_images": "0c0405698f3b7cca6fd92b0204500c0a"
+      "inventory": "fd06459ce18bc3946193aa7dbad53f35",
+      "product_images": "4e1055695e20ee5e3cbaeb878e2faf57"
     },
     "md5_pos_rollback": {
       "products": "815923ebe351dc78fd796e236cfd0d00",
       "product_variants": "149ea41c5ed865a09bc59d7d208c97b1",
-      "inventory": "bf4e5f8915e8a918b62514c2570fb2cc",
+      "inventory": "0b06a6728d19a0259205cdcba6a65e2d",
       "product_images": "9aedb53f1556773107e73c9e2ff7c3c0"
     },
     "tabelas_identicas_ao_snapshot": 4,

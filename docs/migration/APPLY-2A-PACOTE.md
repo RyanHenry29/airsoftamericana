@@ -5,26 +5,28 @@ Aguardando autorização explícita do titular para o apply (seção 10).
 
 | | |
 |---|---|
-| Data do pacote | 2026-12-09 |
+| Data do pacote | 2026-12-10 (revisão 3, após a recorrência de concorrência — seções 4.1 e 4.2) |
 | Artefato | `docs/migration/catalogo-import-2a-passagem.csv` (310 linhas) |
 | Escopo | 310 produtos · 566 variantes · 631 imagens · 165 categorias · 84 marcas |
-| Backup | `apply2a-20261209-145106` — validado por restore test real |
-| Rollback | `docs/migration/rollback-2a-passagem.sql` — testado byte a byte (661.772 B) |
+| Backup | `apply2a-20261209-223859` — validado por restore test real (4/4 + 46/46 colunas) |
+| Rollback | `docs/migration/rollback-2a-passagem.sql` — testado byte a byte (661.776 B) |
 | Script do apply | `scripts/apply-2a-gated.mts` (dry-run validado) |
 
 Evidências brutas: `APPLY-2A-PREFLIGHT.json`, `APPLY-2A-ROLLBACK-EVIDENCIA.json`,
 `APPLY-2A-EXECUCAO.json` (dry-run) e
-`C:\Users\Henryxin7\AppData\Local\Temp\opencode\aaenv\backups\apply2a-20261209-145106\manifesto-backup.json`.
+`C:\Users\Henryxin7\AppData\Local\Temp\opencode\aaenv\backups\apply2a-20261209-223859\manifesto-backup.json`
+(+ `snapshot-linhas.json` na mesma pasta).
 
 Scripts reproduzíveis (no repo, fora do pacote de produção):
 
 | Script | O que faz |
 |---|---|
-| `scripts/backup-2a-restore-test.mjs` | restaura o dump num cluster PG17 local e compara md5 com a produção — é o que valida o backup |
+| `scripts/backup-2a.mjs` | backup novo: `pg_dump` consistente + restore test real + manifesto |
+| `scripts/backup-2a-restore-test.mjs` | reexecuta o restore test de um dump já existente |
 | `scripts/gen-rollback-2a.mts` | gera o `rollback-2a-passagem.sql` a partir do snapshot e **testa** o rollback (4/4 + guarda) |
 | `scripts/apply-2a-gated.mts` | o gate do apply: dry-run por padrão, apply só com token |
 
-Os dois primeiros só tocam o cluster local (porta 54329). Nenhum deles escreve
+Os três primeiros só tocam o cluster local (porta 54329). Nenhum deles escreve
 em produção.
 
 ---
@@ -38,13 +40,15 @@ em produção.
 | Database | `postgres` |
 | Usuário | `airsoft_ddl` (ACL dedicada; nunca exposta) |
 | Servidor | PostgreSQL **17.11** · ferramentas de dump/restore **17.12** |
-| Snapshot | `2026-12-09T17:51:09Z` · apply autorizado só depois desse ponto |
+| Snapshot | `2026-12-10T01:39:01.733Z` · apply autorizado só depois desse ponto |
 | Ambiente | **produção** (não staging, não local) |
 
-O apply **não** passa pelo endpoint HTTP do painel: o proxy `/api/*` do admin
-responde **502** (seção 8). O apply roda pelo importador real
-(`apps/api/src/services/catalog-import.ts`) contra o banco, dentro do script
-gated — mesma função `confirmAndApply` que o endpoint chama.
+O apply **não** passa pelo endpoint HTTP do painel. O proxy `/api/*` do admin
+voltou a responder (seção 8 — corrigido em 2026-12-09 23:33Z), mas o apply roda
+pelo importador real (`apps/api/src/services/catalog-import.ts`) contra o banco,
+dentro do script gated — mesma função `confirmAndApply` que o endpoint chama,
+com a vantagem de refazer **todas** as verificações antes de gravar e registrar
+a evidência.
 
 ## 2. Artefato e write-set pinado
 
@@ -65,11 +69,13 @@ arquivo pinado, não o de uma versão qualquer.
 
 | Item | Valor |
 |---|---|
-| `backup_id` | `apply2a-20261209-145106` |
-| Artefato | `catalogo-4tablas.dump` — 228.531 B, sha256 `04a4c4fa9c4ab600f617a043d66b068cc71efa10341b0dd9d0a47de6d5f729e2` |
+| `backup_id` | `apply2a-20261209-223859` |
+| Artefato | `catalogo-4tablas.dump` — 228.575 B, sha256 `fc9afc3e241c6e535ede4fb903800f255c185404e444599925ed45c3ff456981` |
 | Comando | `pg_dump -Fc -Z 6 --serializable-deferrable` (snapshot único, consistente) |
 | Tabelas no dump | `products`, `product_variants`, `inventory`, `product_images` **+ `brands` + `categories`** (FK de `products`) |
 | Contagens | 310 · 566 · 566 · 631 · brands 84 · categories 165 |
+| Snapshot | `2026-12-10T01:39:01.733Z` |
+| Extras | `snapshot-linhas.json` (1.130.220 B) — linha a linha, no texto exato do servidor |
 
 Checksums de conteúdo do snapshot (md5 das linhas ordenadas pela PK):
 
@@ -77,8 +83,18 @@ Checksums de conteúdo do snapshot (md5 das linhas ordenadas pela PK):
 |---|---|---|
 | `products` | 310 | `815923ebe351dc78fd796e236cfd0d00` |
 | `product_variants` | 566 | `149ea41c5ed865a09bc59d7d208c97b1` |
-| `inventory` | 566 | `84b19c5d04201d82fb3cc3e0387b0f53` |
+| `inventory` | 566 | `0b06a6728d19a0259205cdcba6a65e2d` |
 | `product_images` | 631 | `9aedb53f1556773107e73c9e2ff7c3c0` |
+
+> O md5 de `inventory` mudou em relação ao snapshot anterior
+> (`bf4e5f89…` → `0b06a672…`) por causa do incidente da seção 4.2 — a linha de
+> `LEG-10939` foi tocada e revertida por um teste E2E de outra frente, e o
+> `updated_at` ficou com o valor novo. O conteúdo de estoque é o mesmo
+> (566 linhas, soma 0, reservado 0, min 0).
+>
+> O manifesto também guarda **checksum por coluna** (26 + 8 + 6 + 6 colunas) —
+> é o que permite ao gate dizer *qual* coluna divergiu, e não só que a tabela
+> inteira divergiu.
 
 **Restore test real** (não bastava exportar):
 
@@ -88,7 +104,8 @@ Checksums de conteúdo do snapshot (md5 das linhas ordenadas pela PK):
    `DateStyle`/`TimeZone` fixos → **4/4 tabelas idênticas**;
 4. órfãos de FK no restaurado → `inv_orfao=0`, `var_orfao=0`, `img_orfao=0`,
    `prod_sem_cat=0`, `prod_sem_marca=0`;
-5. cluster derrubado (porta fechada).
+5. **checksums por coluna** (26 + 8 + 6 + 6 colunas) → **TODAS IDÊNTICAS**;
+6. cluster derrubado (porta fechada).
 
 Veredito registrado no manifesto: **`RESTAURAVEL E IDENTICO`**.
 
@@ -99,11 +116,13 @@ Veredito registrado no manifesto: **`RESTAURAVEL E IDENTICO`**.
 | Sessões não-ociosas no banco | **0** (nenhuma importação em andamento) |
 | `pg_locks` advisory | **0** |
 | Transações abertas de terceiros | **0** |
-| `audit_logs` desde 2026-12-06 | 20 eventos, **0** de catálogo/importação (só login/MFA/banners/gateway) |
+| `audit_logs` desde 2026-12-06 | eventos de **catálogo/importação**: apenas `product.created` / `product.image.added` / `product.unpublished` do **produto de teste** de outra frente (00:53:52Z, já removido); **0** importações de CSV |
 | `products.updated_at` máximo | `2026-12-01T00:10:24Z` — **nada escrito depois do preview** |
 | `products.published_at` máximo | `2026-12-01T00:10:24Z` |
-| `inventory.updated_at` máximo | `2026-12-01T00:04:03Z` |
-| Fingerprint md5 das 4 tabelas × snapshot | **4/4 idênticas** (`products` `815923eb…`, `product_variants` `149ea41c…`, `inventory` `84b19c5d…`, `product_images` `9aedb53f…`) |
+| `inventory.updated_at` máximo | `2026-12-09T23:43:58Z` — a linha do teste E2E de `LEG-10939` (seção 4.2) |
+| Fingerprint md5 das 4 tabelas × snapshot | **4/4 idênticas** (`products` `815923eb…`, `product_variants` `149ea41c…`, `inventory` `0b06a672…`, `product_images` `9aedb53f…`) |
+| Checksums por coluna × snapshot | **46/46 idênticas** (26 products + 8 variants + 6 inventory + 6 images) |
+| Linhas fora do escopo do CSV | **0** produtos · **0** variantes · **0** inventory · **0** imagens |
 | Diff categoria/marca × preview de 2026-12-06 | 461 linhas = 461 linhas, **0 novas, 0 desaparecidas** (309 categoria + 152 marca) |
 
 Duas conclusões independentes de que preço, estoque, promoção, imagem e
@@ -113,6 +132,78 @@ variação **não mudaram** desde a validação:
 - o diff de categoria/marca é byte a byte o mesmo arquivo do preview.
 
 O gate aborta sozinho se qualquer um desses dois mudar no instante do apply.
+
+### 4.1 Incidente de concorrência — o gate bloqueou uma escrita real
+
+Na rodada das 22:38Z o gate **abortou sozinho**, com três falhas:
+
+```
+[FALHA] sem-drift-vs-backup: products=identico · product_variants=identico · inventory=DIVERGENTE · product_images=identico
+[FALHA] invariantes-fora-de-texto: [["estoque",1]]
+[FALHA] estoque-sem-alteracao: divergencias=1 · reservas vivas=0 · min!=0=0
+```
+
+Diagnóstico (read-only, `inventory_movements` + `audit_logs`):
+
+| Hora (UTC) | Evento | Quem |
+|---|---|---|
+| 22:20:49Z | `LEG-21057` · `stock.movement` **entrada** · physical 0→2 · "teste de auditoria — checkout (será revertido)" | sessão do painel (usuário admin `abd17a3e…`) |
+| 22:38:43Z | `LEG-21057` · `stock.movement` **saída** · physical 2→0 · "fim do teste de auditoria — revertendo estoque de teste" | mesma sessão |
+
+O valor de estoque **voltou ao original**, mas o `updated_at` da linha ficou
+com o timestamp novo — por isso o md5 de `inventory` deixou de bater com o
+snapshot. Isso é exatamente o comportamento exigido: o gate aborta quando
+qualquer coluna do write-set muda, mesmo que o valor final volte ao mesmo.
+
+### 4.2 Recorrência — 23:43Z e 01:39Z: o gate ficou cego, não burro
+
+O mesmo padrão voltou **duas vezes** (23:43:58Z e 00:53:52Z), e na segunda
+vez trouxe algo mais grave: um **produto inteiro criado em produção** por
+outra frente de auditoria.
+
+| Hora (UTC) | Evento | Efeito |
+|---|---|---|
+| 23:43:58Z | `LEG-10939` · entrada 0→1 + saída 1→0 ("TESTE AUDITORIA" / "ESTORNO TESTE AUDITORIA") | `inventory.updated_at` novo → md5 divergente |
+| 23:43:58Z | `LEG-10939` · entrada 0→2 + saída 2→0 ("TESTE E2E CHECKOUT (AUDITORIA)") | idem, segundo par |
+| 00:53:52Z | `product.created` + `product.image.added` + `product.unpublished` — **"PRODUTO TESTE AUDITORIA 847742"** | catálogo 310 → **311** produtos, 566 → 567 variantes, 566 → 567 inventory, 631 → 632 imagens |
+
+O gate abortou nos dois casos — certo. Mas o diagnóstico era ruim: dizia
+"inventory=DIVERGENTE" sem dizer **qual coluna** e **qual linha**. Isso
+obrigava a refazer o diagnóstico à mão em cada incidente.
+
+**Correções aplicadas ao gate** (todas no setor deste pacote, sem tocar
+código de outra frente):
+
+1. **Backup guarda checksum por coluna** (`checksums_por_coluna` no manifesto)
+   e o **snapshot linha a linha** (`snapshot-linhas.json`, ~1,1 MB, com os
+   valores no texto exato do servidor). O restore test passa a conferir também
+   os checksums por coluna.
+2. **Quando há drift, o gate aponta a tabela, a coluna e a linha**, com o valor
+   antigo → novo, e lista os `inventory_movements` e os eventos de
+   `audit_logs` das últimas 8 h — a causa fica na própria saída do gate.
+3. **Nova trava `sem-linhas-fora-do-escopo`**: linhas de produção que não
+   estão no CSV (produto de teste, por exemplo) **abortam o apply**. Sem
+   isso, um produto de teste de outra frente contaminaria as contagens do
+   pós-execução.
+4. **Escopo do CSV corrigido**: o escopo passa a ser o SKU principal **mais
+   todas as SKUs de `variations`** de cada linha (631 SKUs, não 310). A
+   primeira versão contava só o SKU principal e acusava 321 variantes "fora
+   do escopo" que, na verdade, estavam no CSV.
+5. **Totais pós-execução passam a ser do escopo do CSV**, e o catálogo inteiro
+   é reportado à parte — assim a contagem não depende de linhas de terceiros.
+
+**Estado atual:** o produto de teste foi removido pela própria frente que o
+criou (catálogo voltou a 310/566/631 às 01:39Z). Backup refeito →
+`apply2a-20261209-223859`, restore test 4/4 **e** checksums por coluna
+TODAS IDÊNTICAS; rollback regenerado e re-testado (4/4 byte-idênticas,
+guarda abortando com exit 3); dry-run **verde**.
+
+**Risco residual (inalterado e agora instrumentado):** existe outra sessão
+operando o painel admin em produção (entradas/saídas de estoque de teste,
+produtos de teste, banners, MFA). Se ela tocar estoque de um produto do CSV
+entre o apply e a verificação pós-execução, o gate aborta de novo — agora
+com o diagnóstico do motivo. Por isso o apply está bloqueado até a
+autorização e deve ser feito em janela sem esse tipo de atividade.
 
 ## 5. Pré-flight final (importador real contra produção)
 
@@ -221,7 +312,7 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f docs/migration/rollback-2a-passagem.s
 3. rodou o rollback gerado;
 4. comparou contagem + md5 com o snapshot → **4/4 tabelas byte-idênticas**
    (`products` `815923eb…`, `product_variants` `149ea41c…`, `inventory`
-   `84b19c5d…`, `product_images` `9aedb53f…`); diff coluna a coluna em
+   `0b06a672…`, `product_images` `9aedb53f…`); diff coluna a coluna em
    `inventory`: **0 diferenças**;
 5. testou a guarda num terceiro banco com o catálogo adulterado (1 imagem
    removida): o script **abortou** (`exit 3`, `GUARDA: imagens=630
@@ -231,10 +322,10 @@ O arquivo imprime no final os 4 md5 pós-rollback, para comparar com a seção 3
 
 O arquivo é **gerado**, não editado à mão: `scripts/gen-rollback-2a.mts` o
 produz a partir do dump e roda o teste acima (4/4 + guarda) num cluster local
-antes de gravar. O(sql) atual: 661.772 B, sha256
-`4c90ba9298e00fdadf9a6e309d4542437893a87a52e299d8b75b041e58427783`
-(muda a cada geração só porque o cabeçalho carrega o timestamp). A evidência
-do teste está em `APPLY-2A-ROLLBACK-EVIDENCIA.json`.
+antes de gravar. O(sql) atual: 661.776 B (o sha256 muda a cada geração porque
+o cabeçalho carrega o timestamp; o identificador estável é o `backup_id` do
+cabeçalho: `apply2a-20261209-223859`). A evidência do teste está em
+`APPLY-2A-ROLLBACK-EVIDENCIA.json`.
 
 ### 7.2 Secundária — repor o dump
 
@@ -253,35 +344,44 @@ reverte categoria/marca/preço/estoque/imagens ao estado anterior.
 uma reserva viva (venda posterior ao apply) não pode ser cancelada por um
 rollback. O `UPDATE` de `inventory` só toca linhas com `reserved = 0`.
 
-## 8. Painel admin — "Falha na credencial" (diagnóstico, sem correção)
+## 8. Painel admin — "Falha na credencial" (diagnóstico · **corrigido**)
 
-**Causa raiz:** a variável `NEXT_PUBLIC_API_URL` do projeto admin
-(`prj_qdcrPg8o4hA4UbIVVCO7rnOgcYOu`, Preview e Production) aponta para
-`https://api.airsoftamericana.com.br`, que está **NXDOMAIN**. O rewrite
-`/api/*` do `next.config.ts` usa esse valor como destino → toda chamada do
-painel devolve **502**, e o formulário de login traduz isso para "Falha na
-credencial".
+**Diagnóstico original (20:45Z):** a variável `NEXT_PUBLIC_API_URL` do projeto
+admin apontava para `https://api.airsoftamericana.com.br`, que está
+**NXDOMAIN**. O rewrite `/api/*` do `next.config.ts` usava esse valor como
+destino → toda chamada do painel devolvia **502**, e o formulário de login
+traduzia isso para "Falha na credencial".
 
-| Checagem | Resultado |
+**Estado atual (23:33Z, reconferido):** o problema **não existe mais**. O
+`next.config.ts` do admin passou a ter fallback de production
+(`API_PROXY_TARGET` → `NEXT_PUBLIC_API_URL` → `https://airsoftamericana-api.vercel.app`),
+o projeto admin foi recriado/migrado na Vercel e o proxy responde o backend
+corretamente.
+
+| Checagem (23:33Z) | Resultado |
 |---|---|
-| `GET /api/store/brands` pelo painel | **502** |
-| `POST /api/auth/admin-login` pelo painel | **502** |
+| `GET /api/store/brands` pelo painel | **200** · 10.866 B (mesmo corpo da API direta) |
+| `POST /api/auth/admin-login` pelo painel (senha errada) | **401** `E-mail ou senha incorretos` — o proxy **alcança a API** |
+| `GET /api/admin/me` pelo painel | **401** `Não autenticado` (exige sessão, como deve) |
+| `GET /api/auth/admin-login` (GET em rota de POST) | **404** — só `POST` existe nesse caminho |
+| `GET /` do painel | **200** · 14.558 B |
 | `GET /api/store/brands` na API direta | **200** |
-| `POST /api/auth/admin-login` na API direta (senha errada) | **401** `E-mail ou senha incorretos` |
-| Conta `admin@airsoftamericana.com.br` | `active=true`, `role=admin`, argon2id (97 chars), `mfa_enabled=true`, TOTP configurado, último login 2026-11-13 |
-| CSRF | não bloqueia o login (`csrfGuard` só protege `/api/admin`) |
-| DNS `api.airsoftamericana.com.br` / `admin.airsoftamericana.com.br` | NXDOMAIN |
-| Loja | não sofre: env = `https://airsoftamericana-api.vercel.app`, proxy `/api/*` responde 200 |
+| `GET /healthz` na API direta | **200** `ok=true` |
+| `GET /api/store/products?limit=1` | **200** `total=310` |
+| Loja `/` e `/catalogo` | **200** |
+| DNS `api.airsoftamericana.com.br` / `admin.airsoftamericana.com.br` | NXDOMAIN (irrelevante agora: o proxy usa o alias `*.vercel.app`) |
+| Conta `admin@airsoftamericana.com.br` | `active=true`, `role=admin`, argon2id, `mfa_enabled=true`, TOTP configurado |
 
-**Dois caminhos de correção** (ambos exigem autorização):
+**Consequência para este gate:** o apply **pode** ser feito pelo painel
+(`POST /api/admin/catalog/import/preview` → `/import/apply`), porque o proxy
+responde. O script `scripts/apply-2a-gated.mts` continua sendo o caminho
+preferido, porque ele refaz todas as verificações antes de gravar e registra
+a evidência — o endpoint do painel não tem essa trava.
 
-1. **A — env var + redeploy:** `NEXT_PUBLIC_API_URL` do projeto admin →
-   `https://airsoftamericana-api.vercel.app` e novo deploy do admin.
-2. **B — DNS:** criar `A api` (e `A admin`) apontando para a Vercel no
-   Hostgator; o painel volta a funcionar sem novo deploy.
-
-Caminho B é o mais barato e resolve API e painel de uma vez. Nenhuma das duas
-foi executada.
+**Ainda pendente (não é do meu setor):** o registro `A api` / `A admin` no
+Hostgator continua NXDOMAIN. Isso não bloqueia nada agora (o proxy usa o
+alias Vercel), mas o link de redefinição de senha e os e-mails que apontem
+para `api.airsoftamericana.com.br` continuam caindo no WordPress legado.
 
 ## 9. Plano pós-execução (roda depois do apply autorizado)
 
@@ -335,5 +435,5 @@ npx tsx scripts/apply-2a-gated.mts --env "<arquivo local com DATABASE_URL>"
 | 68 variações do legado com preço/estoque (precisa de `wc/v3` read-only) | lojista |
 | Bucket `produtos` no Supabase + chave de serviço | lojista |
 | Upload dos 765 arquivos e rewrite das 631 URLs (depois do apply) | bloqueado até o apply |
-| DNS `A api` / `A admin` ou env var do admin (painel 502) | lojista / autorização |
+| DNS `A api` / `A admin` (Hostgator) — o painel já funciona pelo alias Vercel | lojista |
 | Publicação: só por `workflow_dispatch` com `environment=production` (Environment `production` id `27304571674`, required reviewer `RyanHenry29`, branch `master`), sem autoaprovar o portão | autorização do titular |

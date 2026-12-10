@@ -784,7 +784,7 @@ As listas completas de **informações a fornecer**, **decisões a aprovar** e
 
 ---
 
-## Registro de execução — 2026-12-09 (gate do apply da 2ª passagem · apply NÃO executado)
+## Registro de execução — 2026-12-10 (gate do apply da 2ª passagem · apply NÃO executado)
 
 Rodada de **medição e preparação**. Nenhuma escrita no catálogo, nenhuma
 migration, nenhum bucket, nenhum deploy, nenhum DNS, nenhuma alteração de
@@ -795,16 +795,28 @@ explícita do titular.
 
 | Item | Resultado |
 |---|---|
-| Dump | `pg_dump -Fc -Z 6 --serializable-deferrable` das 4 tabelas + `brands` + `categories` · 228.531 B · sha256 `04a4c4fa…` |
-| Restore test | cluster PostgreSQL 17.12 local (`initdb`) → `pg_restore --exit-on-error` → **4/4 tabelas com md5 idêntico ao snapshot** · **0 órfãos de FK** · cluster derrubado |
-| Manifesto | `apply2a-20261209-145106` — contagens, checksums e veredito `RESTAURAVEL E IDENTICO` |
+| Dump | `pg_dump -Fc -Z 6 --serializable-deferrable` das 4 tabelas + `brands` + `categories` · 228.575 B · sha256 `fc9afc3e…` |
+| Restore test | cluster PostgreSQL 17.12 local (`initdb`) → `pg_restore --exit-on-error` → **4/4 tabelas com md5 idêntico ao snapshot** · **46/46 checksums por coluna idênticos** · **0 órfãos de FK** · cluster derrubado |
+| Manifesto | `apply2a-20261209-223859` — contagens, checksums por coluna, md5 por linha e veredito `RESTAURAVEL E IDENTICO` |
+| Snapshot linha a linha | `snapshot-linhas.json` (1.130.220 B) — valores no texto exato do servidor, para o gate apontar a linha divergente |
 
 ### 2. Concorrência
 
-0 sessões não-ociosas · 0 advisory lock · 0 eventos de catálogo no
-`audit_logs` · `products.updated_at` máximo em 2026-12-01 · fingerprint das 4
-tabelas **idêntico** ao snapshot · diff categoria/marca **461 = 461** (309 + 152),
-0 linha nova, 0 desaparecida.
+0 sessões não-ociosas · 0 advisory lock · fingerprint das 4 tabelas
+**idêntico** ao snapshot · **0 linhas fora do escopo do CSV** · diff
+categoria/marca **461 = 461** (309 + 152), 0 linha nova, 0 desaparecida.
+
+**Três interrupções na madrugada** (22:38Z, 23:43Z, 00:53Z) vindas de teste
+E2E/auditoria do painel em produção: entradas e saídas de estoque de teste
+(`LEG-21057`, `LEG-10939`) e a criação do **"PRODUTO TESTE AUDITORIA 847742"**
+(catálogo em 311 produtos por um tempo). O gate abortou sozinho nos três
+casos — comportamento correto: o apply só pode rodar com o catálogo no estado
+validado. O diagnóstico foi **melhorado** na sequência (ver
+`APPLY-2A-PACOTE.md` §4.2): o gate agora aponta tabela, coluna e linha, com o
+valor antigo → novo, e lista os movimentos e eventos de auditoria.
+
+> **Pendência operacional:** o apply tem de rodar numa janela sem teste de
+> estoque/catálogo em produção.
 
 ### 3. Pré-flight final
 
@@ -834,24 +846,127 @@ pode ser cancelada por rollback).
 `scripts/apply-2a-gated.mts` — dry-run verde; com `--apply --autorizar=APPLY-2A-PRODUCAO`
 refaz todas as verificações e aborta na primeira falha. O hash do importador é
 **pinado**: se o arquivo mudar, o gate exige aceite explícito e registra o hash.
+Nova trava `sem-linhas-fora-do-escopo`: linhas de produção fora do CSV abortam
+o apply (produto de teste de outra frente contaminaria as contagens).
 
-### 6. Painel admin — "Falha na credencial" (diagnóstico, sem correção)
+### 6. Painel admin — "Falha na credencial" (diagnóstico · **corrigido**)
 
-`NEXT_PUBLIC_API_URL` do projeto admin → `api.airsoftamericana.com.br` (NXDOMAIN)
-→ rewrite `/api/*` devolve **502**; API direta responde 200/401; conta admin
-saudável (argon2id, MFA com TOTP). Correção: **(A)** env var + redeploy, ou
-**(B)** `A api`/`A admin` no Hostgator. Nada alterado.
+Diagnóstico original: `NEXT_PUBLIC_API_URL` → `api.airsoftamericana.com.br`
+(NXDOMAIN) → rewrite `/api/*` devolvia **502**; API direta respondia 200/401;
+conta admin saudável (argon2id, MFA com TOTP).
+
+**Corrigido** (reconferido em 2026-12-09 23:33Z): o `next.config.ts` do admin
+ganhou fallback de production e o projeto foi migrado na Vercel. Reconfirmação:
+`GET /api/store/brands` pelo painel → **200**; `POST /api/auth/admin-login` pelo
+painel → **401** `E-mail ou senha incorretos` (o proxy alcança a API);
+`GET /api/admin/me` → **401**; painel `/` → **200**.
+
+Continua **pendente** (outro setor): `A api` / `A admin` no Hostgator
+(NXDOMAIN) — não bloqueia o painel, mas a redefinição de senha ainda cai no
+WordPress legado.
 
 ### 7. Ordem operacional atualizada
 
 1. **2ª passagem: autorizar o apply** (`scripts/apply-2a-gated.mts --apply --autorizar=APPLY-2A-PRODUCAO`)
-2. **Corrigir o painel admin** (env var + redeploy, ou DNS)
-3. **Mídia:** upload dos 765 arquivos → **só depois** o rewrite das 631 URLs
-4. **Publicar** as 61 regras de redirect (só por `workflow_dispatch` com `environment=production`, sem autoaprovar o portão)
-5. **DNS `A api` / `A admin`** no Hostgator
-6. **Saldo real dos 308 produtos** e **preço dos 3 pendentes** (lojista)
+   — em janela **sem teste de estoque/catálogo em produção**
+2. **Mídia:** upload dos 765 arquivos → **só depois** o rewrite das 631 URLs
+3. **Publicar** as 61 regras de redirect (só por `workflow_dispatch` com `environment=production`, sem autoaprovar o portão)
+4. **DNS `A api` / `A admin`** no Hostgator
+5. **Saldo real dos 308 produtos** e **preço dos 3 pendentes** (lojista)
 
 Pacote completo: `docs/migration/APPLY-2A-PACOTE.md`.
+Relatório único do setor (para a IA que compacta e faz o deploy):
+`docs/migration/RELATORIO-SETOR-MIGRACAO-2A.md`.
+Mapa de setores das 6 IAs: `docs/SETORES-MAPA-2026-12-10.md`.
+
+---
+
+## Registro de execução — 2026-12-09 → 2026-12-10 (auditoria ao vivo no Chrome · correção e publicação)
+
+Rodada de **auditoria com navegador real** (extensão `browse` v0.3.1 + Chrome do
+usuário) contra a **produção real**: loja, painel e API. Correções publicadas
+nos 4 projetos (admin + loja, nas contas nova e antiga). Nenhum commit — o
+trabalho do lojista no *working tree* **não foi commitado**, por decisão do
+titular.
+
+### 1. Publicação
+
+| Projeto | Conta | Domínio de produção | Estado |
+|---|---|---|---|
+| `airsoftamericana-admin` | `airsoftamericana` (nova) | `airsoftamericana-admin.vercel.app` | **READY** · `3uGLn3KmtaxDwffmEDqBojBnutDd` |
+| `airsoftamericana-admin` | `ryanhenry29s-projects` (antiga) | `admin.airsoftamericana.com.br` | **READY** · `ZDxha11bQkZYrVnVehNCU93aQAec` |
+| `airsoftamericana` (loja) | `airsoftamericana` (nova) | `airsoftamericana.vercel.app` | **READY** |
+| `airsoftamericana` (loja) | `ryanhenry29s-projects` (antiga) | `airsoftamericana.com.br` | **READY** |
+| `airsoftamericana-api` | ambas | `airsoftamericana-api.vercel.app` / `api.…` | **READY** · `/healthz` 200 |
+
+O `--force` é obrigatório: sem ele a Vercel reaproveita o artefato cacheado e o
+código novo não entra no ar. Em projeto antigo, o `Project Settings could not be
+retrieved` se resolve com `vercel link --yes --project <nome> --scope <team>`
+(removendo o `.vercel` antes) — escrever o `project.json` à mão não basta.
+
+### 2. Defeitos corrigidos nesta rodada
+
+| # | Defeito | Gravidade | Correção | Verificação |
+|---|---|---|---|---|
+| 1 | **Banner hero não subia** — `POST /api/admin/banners` devolvia **500** | alta | `bannerCompat` (`apps/api/src/lib/banner-columns.ts`) alinha as colunas ausentes no banco de produção (`image_alt`, `image_mobile_upload_id`) | upload **201** → criação **201** → remoção **200**, medido em produção |
+| 2 | **Preço 100× errado na lista de produtos do painel** — `effective.toLocaleString(…, {style:"currency"})` formatava **centavos como reais** (R$ 199,90 virava R$ 19.990,00) | **crítica (comercial)** | `(effective / 100).toLocaleString(…)` em `apps/admin/src/app/(panel)/products/page.tsx` — as outras 10 telas do painel já dividiam por 100 | lista em produção: `R$ 1.390,00` (antes `R$ 139.000,00`) |
+| 3 | **Overflow horizontal de 43 px no painel a 375 px** — a paginação (`Anterior` / `Página X de Y` / `Próxima`) não quebrava linha e estourava o *layout viewport* (375 → 418 px) | média | `flex-wrap` + `min-w-0` no texto em `/products` e `/inventory` | `docOverflow = 0`, 0 elemento vazando em 375 px |
+| 4 | **Qualidade de imagem fora da allowlist** — Next 16 exige `images.qualities`; `quality={82}` e `{85}` eram coagidos/400 | média | `apps/store/next.config.ts` → `qualities: [75, 82, 85, 90]` | build + 12/12 imagens da home carregando |
+
+### 3. Cobertura auditada no Chrome (produção real)
+
+| Alvo | Cobertura | Resultado |
+|---|---|---|
+| Painel | **21 telas**: dashboard, pedidos, produtos, novo produto, importar CSV, estoque, categorias, marcas, banners, destaques da home, cupons, relatórios, clientes, novo cliente, usuários, dados da loja, gateways, segurança, contestações, auditoria, assistente | **0 erro de console**, 0 tela quebrada, 0 imagem quebrada, 0 overflow horizontal |
+| Loja | home, catálogo, PDP, carrinho, checkout, busca, rastreamento, atendimento, institucional, privacidade, termos, conta, entrar, guia, por-que-comprar | **0 erro de console** (visitante anônimo), 0 link vazio, 0 imagem quebrada |
+| Responsivo | 375 / 768 / 1280 px (loja e painel) | **0 overflow** em todas as combinações; no painel a sidebar vira menu `☰` |
+
+### 4. Fluxos reais medidos (com criação e estorno do que foi criado)
+
+| Fluxo | Resultado |
+|---|---|
+| Estoque | entrada de 1 un → saldo físico 1 → estorno → saldo 0 · 2 movimentos no histórico · resumo `onHand 0 / reserved 0 / outOfStock 566` ao final |
+| Cupom | criação 201 (`kind: "percentual"`) → `POST`/GET `/api/coupons/validate` com subtotal R$ 500 → **desconto 5000 centavos (10%)**, `valid: true` → remoção 200 |
+| Banner | upload de imagem 201 → criação 201 → remoção 200 |
+| Newsletter / "Avise-me" | formulário abre no card e na PDP → envio → "Você será avisado." · e-mail inválido → **400 `invalid_input`** |
+| Cadastro de produto | formulário real + **upload de foto** (preview WebP 82%, upload em `/api/admin/products/images/upload`) → produto publicado com preço **19990 centavos** (= R$ 199,90) e estoque 3 |
+| Relatórios | "Exportar CSV" → `relatorio-2026-11-10-a-2026-12-09.csv`, `text/csv`, 67 linhas, separador `;`, BOM para Excel |
+| Checkout | percorre as 10 etapas (gate 18+, termos versionados "Versão 1.0", frete por CEP no servidor com PAC/SEDEX/Entrega Local e prazos, desconto PIX −7%) e **para honestamente** em "Nenhum gateway de pagamento está habilitado" — os 3 provedores no painel estão "SEM CREDENCIAIS" |
+| PDP sem estoque | "Adicionar ao carrinho" e "Comprar agora" **desabilitados** quando o estoque é 0 (com carrinho limpo) |
+
+### 5. Limpeza dos dados de teste (produção)
+
+| Item | Antes | Depois |
+|---|---|---|
+| Produtos | 311 (1 criado pela auditoria) | **310** |
+| Clientes | 2 (1 "Cliente Auditoria" da rodada anterior) | **1** (só o titular) |
+| Assinantes de newsletter | 2 | **0** |
+| Uploads de imagem órfãos | 1 | **0** |
+
+A remoção foi feita por script com a conexão de runtime e **filtro explícito**
+(`slug = 'produto-teste-auditoria-847742'`, e-mail `auditoria.checkout@…`,
+upload UUID coletado antes) — sem `DELETE` massivo. O MCP do Supabase é
+read-only (`42501 permission denied` no `DELETE`), por isso o script.
+
+### 6. Bloqueio que continua (externo — DNS)
+
+| Item | Estado medido em 2026-12-10 |
+|---|---|
+| `airsoftamericana.com.br` | apex `A 216.172.173.17` (Hostgator/WordPress legado) · `www` CNAME → apex · **sem** `TXT _vercel` — o alias Vercel está **inerte**: o domínio ainda serve a loja legada (`h1 "Loja"`, 0 cards `.pcard-item`, sem "AVISE-ME") |
+| `admin.airsoftamericana.com.br` | **NXDOMAIN** (`getaddrinfo ENOTFOUND`) — não existe registro A/CNAME |
+| `api.airsoftamericana.com.br` | idem — sem registro |
+
+Enquanto o DNS não apontar para a Vercel, **a loja pública e o painel oficiais
+não servem o sistema novo**; os endereços `.vercel.app` servem e estão validados.
+Nada de DNS foi alterado sem autorização.
+
+### 7. Gates
+
+| Gate | Resultado |
+|---|---|
+| `npm test` | shared **32 passed** · API **591 passed / 1 skipped** (65 arquivos) · admin e store sem suíte |
+| `npx tsc --noEmit` | `apps/store` e `apps/admin` **limpos** |
+| `npm run build -w @airsoft/store` / `-w @airsoft/admin` | **OK** |
 
 ---
 

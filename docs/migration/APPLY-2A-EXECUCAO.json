@@ -1,6 +1,6 @@
 {
   "modo": "DRY-RUN",
-  "started_at": "2026-12-09T22:38:17.318Z",
+  "started_at": "2026-12-10T02:47:47.726Z",
   "etapas": [
     {
       "etapa": "artefato-csv",
@@ -15,7 +15,7 @@
     {
       "etapa": "backup-validado",
       "ok": true,
-      "detalhe": "backup_id=apply2a-20261209-145106 dump sha256=04a4c4fa9c4ab600 restore_test=RESTAURAVEL E IDENTICO"
+      "detalhe": "backup_id=apply2a-20261209-223859 dump sha256=fc9afc3e241c6e53 (pin=fc9afc3e241c6e53 manifesto=fc9afc3e241c6e53) restore_test=RESTAURAVEL E IDENTICO"
     },
     {
       "etapa": "sem-import-em-andamento",
@@ -24,8 +24,8 @@
     },
     {
       "etapa": "sem-drift-vs-backup",
-      "ok": false,
-      "detalhe": "products=identico · product_variants=identico · inventory=DIVERGENTE · product_images=identico"
+      "ok": true,
+      "detalhe": "products=identico · product_variants=identico · inventory=identico · product_images=identico"
     },
     {
       "etapa": "preview",
@@ -39,8 +39,8 @@
     },
     {
       "etapa": "invariantes-fora-de-texto",
-      "ok": false,
-      "detalhe": "[[\"estoque\",1]]"
+      "ok": true,
+      "detalhe": "preco/promo/estoque/imagens/variacoes/publicado/destaque/18+/slug/condicao/estado/itens/garantia = 0"
     },
     {
       "etapa": "normalizacoes-esperadas",
@@ -54,20 +54,21 @@
     },
     {
       "etapa": "estoque-sem-alteracao",
-      "ok": false,
-      "detalhe": "divergencias=1 · reservas vivas=0 · min!=0=0"
+      "ok": true,
+      "detalhe": "divergencias=0 · reservas vivas=0 · min!=0=0"
     },
     {
       "etapa": "variacoes-novas-zero",
       "ok": true,
       "detalhe": "0 variacao(oes) seria(iam) inserida(s)"
+    },
+    {
+      "etapa": "sem-linhas-fora-do-escopo",
+      "ok": true,
+      "detalhe": "produtos=0 variantes=0 inventory=0 imagens=0"
     }
   ],
-  "bloqueios": [
-    "sem-drift-vs-backup: products=identico · product_variants=identico · inventory=DIVERGENTE · product_images=identico",
-    "invariantes-fora-de-texto: [[\"estoque\",1]]",
-    "estoque-sem-alteracao: divergencias=1 · reservas vivas=0 · min!=0=0"
-  ],
+  "bloqueios": [],
   "fingerprint_antes": {
     "products": {
       "linhas": 310,
@@ -83,9 +84,9 @@
     },
     "inventory": {
       "linhas": 566,
-      "md5_snapshot": "84b19c5d04201d82fb3cc3e0387b0f53",
-      "md5_agora": "b0a29366359c3aa21db887c02e7efc59",
-      "igual": false
+      "md5_snapshot": "0b06a6728d19a0259205cdcba6a65e2d",
+      "md5_agora": "0b06a6728d19a0259205cdcba6a65e2d",
+      "igual": true
     },
     "product_images": {
       "linhas": 631,
@@ -93,6 +94,12 @@
       "md5_agora": "9aedb53f1556773107e73c9e2ff7c3c0",
       "igual": true
     }
+  },
+  "fora_do_escopo_csv": {
+    "produtos": [],
+    "variantes": [],
+    "inventory": 0,
+    "imagens": 0
   },
   "preview": {
     "valid": 310,
@@ -104,7 +111,7 @@
     "invariantes": {
       "preco": 0,
       "promo": 0,
-      "estoque": 1,
+      "estoque": 0,
       "imagens": 0,
       "variacoes": 0,
       "descricao": 77,
@@ -142,7 +149,7 @@
       "caminho_sku": 245,
       "caminho_slug": 65,
       "inventory_rows": 245,
-      "inventory_movements": 1,
+      "inventory_movements": 0,
       "product_images": 631,
       "product_variants_inseridas": 0,
       "categorias_inseridas": 0,
@@ -152,5 +159,5 @@
       "campos_de_texto_normalizados": 353
     }
   },
-  "veredito": "BLOQUEADO"
+  "veredito": "DRY-RUN OK (aguarda autorizacao)"
 }
