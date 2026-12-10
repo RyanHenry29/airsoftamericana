@@ -55,6 +55,13 @@ async function insertProduct(opts: {
     })
     .returning();
   await db.insert(schema.inventory).values({ variantId: v!.id, physical: 5, reserved: 0, minQuantity: 0 });
+  // CAT-02: vitrine pública exige foto — sem imagem o produto é filtrado.
+  await db.insert(schema.productImages).values({
+    productId: p!.id,
+    url: `https://example.invalid/${TAG}-${skuSeq}.jpg`,
+    alt: "DEMO busca",
+    position: 0,
+  });
   productIds.push(p!.id);
   byName.set(opts.name, p!.id);
   return p!.id;
