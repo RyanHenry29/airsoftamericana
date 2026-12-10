@@ -5,6 +5,7 @@
 // produtos. Zero dado inventado: tudo sai do banco ou da configuração da loja.
 import Link from "next/link";
 import { Header } from "./components/Header";
+import { AutoRefresh } from "./components/AutoRefresh";
 import { HeroCarousel } from "./components/HeroCarousel";
 import { ProductCard } from "./components/ProductCard";
 import { SiteFooter } from "./components/SiteFooter";
@@ -323,6 +324,7 @@ export default async function HomePage() {
 
   return (
     <main id="conteudo" className="page-shell">
+      <AutoRefresh />
       <Header />
       {rendered}
       <SiteFooter settings={settings} />

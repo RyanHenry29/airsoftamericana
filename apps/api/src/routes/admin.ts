@@ -379,6 +379,9 @@ export function registerAdminRoutes(app: FastifyInstance, db: Db): void {
         eyebrow: b.eyebrow ? decodeHtmlEntities(b.eyebrow) : b.eyebrow,
         ctaLabel: b.ctaLabel ? decodeHtmlEntities(b.ctaLabel) : b.ctaLabel,
       })),
+      // Modo/foco/tamanho só gravam com as colunas da 038 no banco; o painel
+      // usa isto para avisar em vez de fingir que salvou.
+      displayReady: compat.fit && compat.imageSize,
     });
   });
 
@@ -457,7 +460,7 @@ export function registerAdminRoutes(app: FastifyInstance, db: Db): void {
     // Vitrine sem esperar o TTL do ISR: a loja purga o cache já neste save.
     await notifyStoreRevalidate(["/"]);
     reply.status(201);
-    reply.send({ banner: row });
+    reply.send({ banner: row, displayReady: compat.fit && compat.imageSize });
   });
 
   app.patch("/api/admin/banners/:id", { preHandler: [A, adminGuard("banners","update")] }, async (request, reply) => {
@@ -524,7 +527,7 @@ export function registerAdminRoutes(app: FastifyInstance, db: Db): void {
     }
     await audit(request, "banner.updated", "banners", id);
     await notifyStoreRevalidate(["/"]);
-    reply.send({ banner: row });
+    reply.send({ banner: row, displayReady: compat.fit && compat.imageSize });
   });
 
   app.delete("/api/admin/banners/:id", { preHandler: [A, adminGuard("banners","delete")] }, async (request, reply) => {

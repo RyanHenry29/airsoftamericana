@@ -181,6 +181,20 @@ describe("banners — imagem do hero é obrigatória e persiste", () => {
     await app.close();
   });
 
+  it("upload de SVG é recusado pelo servidor (400 image_type) — validação por magic bytes, não pelo navegador", async () => {
+    const app = await buildAppAdmin();
+    const sa = await makeAuthed("superadmin");
+    const svgB64 = Buffer.from("<svg xmlns='http://www.w3.org/2000/svg'><rect width='1' height='1'/></svg>").toString("base64");
+    const res = await app.inject({
+      method: "POST", url: "/api/admin/banners/upload",
+      cookies: { aa_session: sa.token }, headers: { "x-csrf-token": sa.csrf },
+      payload: { image: svgB64 },
+    });
+    expect(res.statusCode, res.body).toBe(400);
+    expect(res.json().error.code).toBe("image_type");
+    await app.close();
+  });
+
   it("endpoint público serve só upload vinculado; órfão, SVG e id inválido viram 404", async () => {
     const app = await buildAppAdmin();
     const sa = await makeAuthed("superadmin");

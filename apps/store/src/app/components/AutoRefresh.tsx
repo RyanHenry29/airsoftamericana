@@ -2,10 +2,12 @@
 "use client";
 
 /**
- * Quem volta para a aba da loja vê o dado atual: ao focar a janela ou
+ * Quem volta para a aba da home vê o dado atual: ao focar a janela ou
  * quando a aba fica visível de novo, a página re-renderiza do servidor
- * (com o cache já purgado pela API a cada save no painel). Teto de
- * 1 refresh a cada 10s para não martelar o servidor em troca rápida de abas.
+ * (com o cache já purgado pela API a cada save no painel). Montado SÓ na
+ * home — nunca em carrinho/checkout/conta, onde um refresh no meio da
+ * digitação seria perda de tempo do cliente. Teto de 1 refresh a cada
+ * 30s para não martelar o servidor em troca rápida de abas.
  */
 import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
@@ -17,7 +19,7 @@ export function AutoRefresh() {
   useEffect(() => {
     const refresh = () => {
       const now = Date.now();
-      if (now - last.current < 10_000) return;
+      if (now - last.current < 30_000) return;
       last.current = now;
       router.refresh();
     };

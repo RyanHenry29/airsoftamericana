@@ -37,6 +37,7 @@ export default function BannersPage() {
   const [failure, setFailure] = useState<unknown>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [displayReady, setDisplayReady] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [form, setForm] = useState<Partial<Banner>>({
@@ -51,8 +52,9 @@ export default function BannersPage() {
     setLoading(true);
     setError("");
     try {
-      const payload = await adminJson<{ items?: Banner[] }>("/api/admin/banners");
+      const payload = await adminJson<{ items?: Banner[]; displayReady?: boolean }>("/api/admin/banners");
       setItems(payload.items ?? []);
+      setDisplayReady(payload.displayReady ?? null);
       setFailure(null);
     } catch (e) {
       setFailure(e);
@@ -224,6 +226,12 @@ export default function BannersPage() {
       ) : null}
       {notice ? (
         <p className="admin-notice admin-notice--ok">{notice}</p>
+      ) : null}
+
+      {displayReady === false ? (
+        <p className="admin-notice admin-notice--warn" role="alert">
+          Modo de exibição, foco e tamanho ainda não gravam em produção: falta aplicar a migration 038 (bootstrap autorizado). Até lá, todo banner é exibido inteiro com foco central — a escolha abaixo passa a valer quando a migration entrar.
+        </p>
       ) : null}
 
       <form onSubmit={create} className="admin-form grid grid-cols-1 md:grid-cols-12 gap-4 items-end mb-12">

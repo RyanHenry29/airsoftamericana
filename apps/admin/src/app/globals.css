@@ -476,6 +476,7 @@ h1, h2, h3 { text-transform: uppercase; letter-spacing: 0.02em; font-weight: 900
 }
 .admin-notice--ok { background: rgb(139 207 22 / 0.1); border-color: var(--primary); color: #a6f51b; }
 .admin-notice--err { background: rgb(220 38 38 / 0.1); border-color: #dc2626; color: #fca5a5; }
+.admin-notice--warn { background: rgb(251 191 36 / 0.1); border-color: #fbbf24; color: #fcd34d; }
 
 /* Badges de status */
 .admin-badge {
