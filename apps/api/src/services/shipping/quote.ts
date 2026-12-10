@@ -36,11 +36,17 @@ export async function resolveShippingOptions(
 ): Promise<ShippingOption[]> {
   const fallback = calculateShipping(input);
   const runtime = melhorEnvioFromProcessEnv(deps.env ?? process.env);
-  if (!runtime) return fallback;
+  if (!runtime) {
+    console.warn("[shipping-quote] sem token do Melhor Envio no ambiente — tabela interna");
+    return fallback;
+  }
 
   const settings = await getCommercialSettings(db).catch(() => null);
   const fromZip = (settings?.address?.zip ?? "").replace(/\D/g, "");
-  if (fromZip.length !== 8) return fallback;
+  if (fromZip.length !== 8) {
+    console.warn(`[shipping-quote] CEP de origem inválido (len=${fromZip.length}) — tabela interna`);
+    return fallback;
+  }
 
   try {
     const quoted = await quoteShipment(
