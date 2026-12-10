@@ -132,6 +132,25 @@ describe("POST /api/webhooks/melhor-envio", () => {
     expect(events).toHaveLength(0);
   });
 
+  it("ping com evento desconhecido (formato do painel) também responde 200; evento real sem assinatura segue 401", async () => {
+    const ping = await app.inject({
+      method: "POST",
+      url: "/api/webhooks/melhor-envio",
+      headers: { "content-type": "application/json" },
+      payload: JSON.stringify({ event: "PING", data: {} }),
+    });
+    expect(ping.statusCode, ping.body).toBe(200);
+    expect(ping.json().test).toBe(true);
+
+    const unsignedReal = await app.inject({
+      method: "POST",
+      url: "/api/webhooks/melhor-envio",
+      headers: { "content-type": "application/json" },
+      payload: meBody("order.posted", `ME-UNSIGNED-${RUN}`, { tracking: "AA999BR" }),
+    });
+    expect(unsignedReal.statusCode, unsignedReal.body).toBe(401);
+  });
+
   it("order.posted aplica código de rastreio, status e evento na timeline", async () => {
     const meId = `ME-POST-${RUN}`;
     const { order, shipment } = await seedEnviadoOrderWithLabel(meId);

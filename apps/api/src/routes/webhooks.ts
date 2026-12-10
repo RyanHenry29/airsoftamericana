@@ -8,7 +8,7 @@ import { getAdapter, listAdapters, headerValue, type NormalizedWebhookEvent, typ
 import { applyPaymentEvent, applyChargebackEvent } from "../services/payments/webhook-events.js";
 import { audit } from "../lib/audit.js";
 import { applyMelhorEnvioWebhook } from "../services/shipping/melhor-envio-webhook.js";
-import { melhorEnvioWebhookSecretFromEnv, parseMelhorEnvioWebhook, verifyMelhorEnvioSignature } from "../services/shipping/melhor-envio.js";
+import { MELHOR_ENVIO_EVENTS, melhorEnvioWebhookSecretFromEnv, parseMelhorEnvioWebhook, verifyMelhorEnvioSignature } from "../services/shipping/melhor-envio.js";
 
 // Aplicação de eventos vive em services/payments/webhook-events.ts — única
 // fonte que transforma resultado financeiro em estado (AUD-15). A rota só
@@ -68,15 +68,17 @@ export async function registerWebhookRoutes(app: FastifyInstance, db: Db) {
     );
 
     // Ping de teste do painel ("Novo Webhook" valida a URL antes de salvar):
-    // requisição sem assinatura com corpo vazio/ping → 200 sem efeito nenhum.
-    // Evento real continua fail-closed (assinatura obrigatória abaixo).
+    // requisição SEM assinatura que não é um evento real conhecido → 200 sem
+    // efeito nenhum (o payload de teste do provedor varia de formato).
+    // Evento real sem assinatura continua fail-closed (401 abaixo).
     if (!signature) {
       const trimmed = rawBody.trim();
       let isTestPing = trimmed === "" || trimmed === "{}" || trimmed === "null";
       if (!isTestPing) {
         try {
           const peek = JSON.parse(trimmed) as { event?: unknown };
-          isTestPing = peek?.event === "ping" || peek?.event === "test" || peek?.event === "webhook.test";
+          const ev = String(peek?.event ?? "").trim().toLowerCase();
+          isTestPing = ev === "" || !(MELHOR_ENVIO_EVENTS as readonly string[]).includes(ev);
         } catch {
           isTestPing = false;
         }
