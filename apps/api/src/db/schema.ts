@@ -688,9 +688,47 @@ export const shipments = pgTable(
     estimatedDays: integer("estimated_days"),
     shippedAt: timestamp("shipped_at", { withTimezone: true }),
     deliveredAt: timestamp("delivered_at", { withTimezone: true }),
+    // Integração com transportadora (Melhor Envio): 'manual' = etiqueta lançada
+    // à mão pelo painel; demais valores = id do provedor + dados da etiqueta.
+    provider: varchar("provider", { length: 32 }).notNull().default("manual"),
+    providerOrderId: varchar("provider_order_id", { length: 191 }),
+    labelId: varchar("label_id", { length: 191 }),
+    trackingUrl: text("tracking_url"),
+    externalStatus: varchar("external_status", { length: 64 }),
+    lastSyncedAt: timestamp("last_synced_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().default(sql`now()`),
   },
-  (t) => [index("shipments_order_idx").on(t.orderId)],
+  (t) => [
+    index("shipments_order_idx").on(t.orderId),
+    index("shipments_provider_order_idx").on(t.provider, t.providerOrderId),
+  ],
+);
+
+/**
+ * Webhooks de transportadora (Melhor Envio). Idempotência por (provider, event_id)
+ * — o event_id é o sha256 do corpo bruto (o provedor não envia id de evento).
+ * processedAt NULL = pendente de aplicação; o reprocessamento é seguro porque
+ * a aplicação é idempotente (mesma entrada = mesmo estado).
+ */
+export const shippingWebhookEvents = pgTable(
+  "shipping_webhook_events",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    provider: varchar("provider", { length: 32 }).notNull(),
+    eventId: varchar("event_id", { length: 64 }).notNull(),
+    type: varchar("type", { length: 80 }).notNull(),
+    payload: jsonb("payload").notNull(),
+    signatureValid: boolean("signature_valid"),
+    shipmentId: uuid("shipment_id").references(() => shipments.id),
+    processedAt: timestamp("processed_at", { withTimezone: true }),
+    attempts: integer("attempts").notNull().default(0),
+    lastError: text("last_error"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().default(sql`now()`),
+  },
+  (t) => [
+    uniqueIndex("shipping_webhook_events_provider_event_idx").on(t.provider, t.eventId),
+    index("shipping_webhook_events_shipment_idx").on(t.shipmentId),
+  ],
 );
 
 export const shippingEvents = pgTable(

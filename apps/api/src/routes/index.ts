@@ -37,6 +37,7 @@ import { adjustStock, adjustStockInTx } from "../services/inventory.js";
 import { registerStorefrontRoutes } from "./storefront.js";
 import { registerAdminRoutes } from "./admin.js";
 import { registerAdminAiRoutes } from "./admin-ai.js";
+import { registerMelhorEnvioAdminRoutes } from "./melhor-envio-admin.js";
 
 export interface ApiRoutesOptions {
   config: Config;
@@ -229,6 +230,7 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
   registerStorefrontRoutes(app, db);
   registerAdminRoutes(app, db);
   registerAdminAiRoutes(app, db, config);
+  registerMelhorEnvioAdminRoutes(app, db);
 
   // ---------------------------------------------------------- Carrinho (cookie aa_cart)
   function setCartCookie(reply: { setCookie: (n: string, v: string, o: object) => void }, sessionKey: string) {

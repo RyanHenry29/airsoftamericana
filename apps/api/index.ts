@@ -258,7 +258,12 @@ async function getFastifyApp() {
           try {
             done(null, raw ? JSON.parse(raw) : {});
           } catch (err) {
-            done(err as Error, undefined);
+            // JSON malformado do cliente é 400, não 500 — o erro chega ao
+            // error handler com o statusCode já marcado.
+            const e = err as Error & { statusCode?: number; code?: string };
+            e.statusCode = 400;
+            e.code = "invalid_json";
+            done(e, undefined);
           }
         },
       );
@@ -332,6 +337,15 @@ async function getFastifyApp() {
             // estado da cobrança no provedor (com tolerância e dupla
             // confirmação) — cobrança viva nunca é cancelada.
             const expiry = await expireStaleReservations(db, { olderThanMinutes: 60, notFoundGraceMinutes: 24 * 60 });
+            // Sync de etiquetas Melhor Envio (webhook é o caminho principal;
+            // isto é a rede de proteção). Sem token configurado, é no-op.
+            try {
+              const { syncMelhorEnvioInTransit } = await import("./src/services/shipping/melhor-envio-sync.js");
+              const sync = await syncMelhorEnvioInTransit(db);
+              if (sync.updated > 0) app.log.info(sync, "melhor-envio tracking sync");
+            } catch (err) {
+              app.log.warn({ err }, "melhor-envio tracking sync skipped");
+            }
             app.log.info({ recovery, repair, expiry }, "payment event recovery at boot");
             return { recovery, repair, expiry };
           } catch (err) {

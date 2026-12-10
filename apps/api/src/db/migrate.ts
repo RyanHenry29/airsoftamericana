@@ -1212,6 +1212,41 @@ export const MIGRATION_STEPS: MigrationStep[] = [
     ],
   },
   {
+    // Roda ANTES do 029_sync_schema_columns: o sync percorre todas as tabelas
+    // do schema Drizzle e faz ALTER TABLE nelas — se shipping_webhook_events
+    // ainda não existir, o 029 quebra em bancos novos. Em bancos que já
+    // aplicaram o passo, o ledger o pula (identidade por nome, não por posição).
+    name: "036_shipping_provider",
+    description:
+      "Expedição: shipments ganha provedor (provider/provider_order_id/label_id/tracking_url/" +
+      "external_status/last_synced_at) e nova tabela shipping_webhook_events (idempotência de webhooks de transportadora).",
+    statements: [
+      `ALTER TABLE "shipments" ADD COLUMN IF NOT EXISTS "provider" varchar(32) NOT NULL DEFAULT 'manual';`,
+      `ALTER TABLE "shipments" ADD COLUMN IF NOT EXISTS "provider_order_id" varchar(191);`,
+      `ALTER TABLE "shipments" ADD COLUMN IF NOT EXISTS "label_id" varchar(191);`,
+      `ALTER TABLE "shipments" ADD COLUMN IF NOT EXISTS "tracking_url" text;`,
+      `ALTER TABLE "shipments" ADD COLUMN IF NOT EXISTS "external_status" varchar(64);`,
+      `ALTER TABLE "shipments" ADD COLUMN IF NOT EXISTS "last_synced_at" timestamptz;`,
+      `CREATE INDEX IF NOT EXISTS "shipments_provider_order_idx" ON "shipments" ("provider", "provider_order_id");`,
+      `CREATE UNIQUE INDEX IF NOT EXISTS "shipments_provider_order_uidx" ON "shipments" ("provider", "provider_order_id") WHERE "provider_order_id" IS NOT NULL;`,
+      `CREATE TABLE IF NOT EXISTS "shipping_webhook_events" (
+        "id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        "provider" varchar(32) NOT NULL,
+        "event_id" varchar(64) NOT NULL,
+        "type" varchar(80) NOT NULL,
+        "payload" jsonb NOT NULL,
+        "signature_valid" boolean,
+        "shipment_id" uuid REFERENCES "shipments"("id"),
+        "processed_at" timestamptz,
+        "attempts" integer NOT NULL DEFAULT 0,
+        "last_error" text,
+        "created_at" timestamptz NOT NULL DEFAULT now()
+      );`,
+      `CREATE UNIQUE INDEX IF NOT EXISTS "shipping_webhook_events_provider_event_idx" ON "shipping_webhook_events" ("provider", "event_id");`,
+      `CREATE INDEX IF NOT EXISTS "shipping_webhook_events_shipment_idx" ON "shipping_webhook_events" ("shipment_id");`,
+    ],
+  },
+  {
     name: "029_sync_schema_columns",
     description: "Sync schema columns (idempotent)",
     revision: SYNC_SCHEMA_COLUMNS_REVISION,

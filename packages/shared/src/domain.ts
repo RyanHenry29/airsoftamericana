@@ -66,6 +66,17 @@ export const SHIPMENT_EVENT_LABELS: Record<string, string> = {
   returned: "Devolvido ao remetente",
   cancelado: "Etiqueta cancelada",
   canceled: "Etiqueta cancelada",
+  cancelada: "Etiqueta cancelada",
+  // Melhor Envio (webhook order.*) — status interno gravado em shipping_events.
+  criada: "Etiqueta criada",
+  pendente_pagamento: "Etiqueta devolvida ao carrinho",
+  paga: "Etiqueta paga",
+  gerada: "Etiqueta gerada",
+  recebida_no_ponto: "Recebida no ponto de distribuição",
+  postada: "Objeto postado",
+  nao_entregue: "Não entregue",
+  pausada: "Entrega interrompida — ação necessária",
+  suspensa: "Encomenda suspensa",
 };
 
 export function shipmentEventLabel(status: string): string {

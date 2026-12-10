@@ -30,6 +30,16 @@ const envSchema = z.object({
   STORE_NAME: z.string().default("Airsoft Americana"),
   STORE_WHATSAPP: z.string().default(""),
   GATEWAY_ACTIVE: z.string().default(""),
+  // Melhor Envio (logística). Token direto (painel > Integrações > token) ou
+  // fluxo OAuth2 (client id/secret). Sem token, a integração fica desligada e
+  // os endpoints respondem 503 rotulado — nunca fingem sucesso.
+  MELHOR_ENVIO_ENV: z.enum(["sandbox", "production"]).default("sandbox"),
+  MELHOR_ENVIO_TOKEN: z.string().optional().default(""),
+  MELHOR_ENVIO_CLIENT_ID: z.string().optional().default(""),
+  MELHOR_ENVIO_CLIENT_SECRET: z.string().optional().default(""),
+  // Segredo do webhook: o secret do aplicativo Melhor Envio. Vazio = usa o client secret.
+  MELHOR_ENVIO_WEBHOOK_SECRET: z.string().optional().default(""),
+  MELHOR_ENVIO_USER_AGENT: z.string().optional().default("Airsoft Americana (suporte@airsoftamericana.com.br)"),
   LOG_LEVEL: z.string().default("info"),
   MERCADOPAGO_ACCESS_TOKEN: z.string().optional().default(""),
   /** Segredo do webhook do Mercado Pago (credencial separada do access token). */

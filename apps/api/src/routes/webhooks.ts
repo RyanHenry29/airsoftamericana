@@ -7,6 +7,8 @@ import { initAdapters } from "../services/payments/index.js";
 import { getAdapter, listAdapters, headerValue, type NormalizedWebhookEvent, type PaymentAdapter } from "../services/payments/types.js";
 import { applyPaymentEvent, applyChargebackEvent } from "../services/payments/webhook-events.js";
 import { audit } from "../lib/audit.js";
+import { applyMelhorEnvioWebhook } from "../services/shipping/melhor-envio-webhook.js";
+import { melhorEnvioWebhookSecretFromEnv, parseMelhorEnvioWebhook, verifyMelhorEnvioSignature } from "../services/shipping/melhor-envio.js";
 
 // Aplicação de eventos vive em services/payments/webhook-events.ts — única
 // fonte que transforma resultado financeiro em estado (AUD-15). A rota só
@@ -53,6 +55,40 @@ function parseStoredEvent(adapter: PaymentAdapter, payload: unknown): Normalized
 }
 
 export async function registerWebhookRoutes(app: FastifyInstance, db: Db) {
+  // Melhor Envio (transportadora): assinatura HMAC-SHA256 do corpo bruto no
+  // header X-ME-Signature, com o SECRET DO APLICATIVO. Sem o secret configurado
+  // a rota recusa tudo (falha fechada) — nunca aceita evento sem verificação.
+  app.post("/api/webhooks/melhor-envio", async (request, reply) => {
+    const secret = melhorEnvioWebhookSecretFromEnv();
+    if (!secret) {
+      request.log.error("webhook melhor-envio recebido mas MELHOR_ENVIO_WEBHOOK_SECRET/CLIENT_SECRET não configurado");
+      reply.status(503);
+      return reply.send({ error: { code: "webhook_not_configured", message: "Webhook não configurado" } });
+    }
+    const rawBody =
+      (request as FastifyRequest & { rawBody?: string }).rawBody ??
+      (typeof request.body === "string" ? request.body : JSON.stringify(request.body ?? {}));
+    const signature = headerValue(
+      request.headers as Record<string, string | string[] | undefined>,
+      "x-me-signature",
+    );
+    if (!verifyMelhorEnvioSignature(secret, rawBody, signature)) {
+      request.log.warn("melhor-envio webhook: assinatura inválida");
+      reply.status(401);
+      return reply.send({ error: { code: "invalid_signature", message: "Assinatura inválida" } });
+    }
+    let parsed;
+    try {
+      parsed = parseMelhorEnvioWebhook(rawBody);
+    } catch (e) {
+      request.log.warn({ err: e }, "melhor-envio webhook: payload inválido");
+      reply.status(400);
+      return reply.send({ error: { code: "invalid_payload", message: "Payload inválido" } });
+    }
+    const result = await applyMelhorEnvioWebhook(db, rawBody, parsed);
+    return reply.send(result);
+  });
+
   app.post("/api/webhooks/:provider", async (request, reply) => {
     const { provider } = request.params as { provider: string };
     await initAdapters(db);
