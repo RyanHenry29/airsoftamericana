@@ -193,6 +193,27 @@ describe("POST /api/webhooks/melhor-envio", () => {
     expect(evt!.lastError).toBe("shipment_not_found");
   });
 
+  it("sem secret configurado responde 503 (fail-closed, nada é aceito)", async () => {
+    const saved = process.env.MELHOR_ENVIO_WEBHOOK_SECRET;
+    const savedClient = process.env.MELHOR_ENVIO_CLIENT_SECRET;
+    delete process.env.MELHOR_ENVIO_WEBHOOK_SECRET;
+    delete process.env.MELHOR_ENVIO_CLIENT_SECRET;
+    try {
+      const body = meBody("order.posted", `ME-NOSECRET-${RUN}`, {});
+      const res = await app.inject({
+        method: "POST",
+        url: "/api/webhooks/melhor-envio",
+        headers: { "content-type": "application/json", "x-me-signature": sign(body) },
+        payload: body,
+      });
+      expect(res.statusCode).toBe(503);
+      expect(res.json().error.code).toBe("webhook_not_configured");
+    } finally {
+      process.env.MELHOR_ENVIO_WEBHOOK_SECRET = saved;
+      if (savedClient !== undefined) process.env.MELHOR_ENVIO_CLIENT_SECRET = savedClient;
+    }
+  });
+
   it("payload malformado → 400", async () => {
     const res = await app.inject({
       method: "POST",
