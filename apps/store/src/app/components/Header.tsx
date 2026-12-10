@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Menu, Search, ShoppingCart, User, X } from "lucide-react";
-import { API_URL, fetchWithTimeout, type StoreCategoryNode, type StoreSuggestion } from "../lib/store";
+import { API_URL, fetchWithTimeout, formatBRL, type StoreCategoryNode, type StoreSuggestion } from "../lib/store";
 import { DeptStrip } from "./DeptStrip";
 import { ThemeToggle } from "./ThemeToggle";
 
@@ -24,6 +24,7 @@ export function Header() {
   const [count, setCount] = useState(0);
   const [customer, setCustomer] = useState<{ name: string; email: string } | null>(null);
   const [place, setPlace] = useState<string | null>(null);
+  const [benefits, setBenefits] = useState("Entrega para todo o Brasil");
   const [categories, setCategories] = useState<StoreCategoryNode[]>([]);
   const boxRef = useRef<HTMLDivElement | null>(null);
 
@@ -107,16 +108,34 @@ export function Header() {
     };
   }, []);
 
-  // Loja física da topbar: cidade/UF vêm das configurações do backend.
+  // Loja física + faixa de benefícios da topbar: tudo das configurações do backend.
   useEffect(() => {
     let alive = true;
     fetchWithTimeout(`${API_URL}/api/store/settings`)
       .then((r) => (r.ok ? r.json() : null))
       .then((json) => {
-        const address = (json as { address?: { city?: string; state?: string } } | null)?.address;
-        if (alive && address?.city) {
-          setPlace(`Loja física · ${address.city}${address.state ? `/${address.state}` : ""}`);
+        const s = json as {
+          address?: { city?: string; state?: string };
+          pix_discount_percent?: number;
+          installments?: number;
+          installment_interest_free?: boolean;
+          free_shipping_from_cents?: number;
+        } | null;
+        if (!alive || !s) return;
+        if (s.address?.city) {
+          setPlace(`Loja física · ${s.address.city}${s.address.state ? `/${s.address.state}` : ""}`);
         }
+        const parts: string[] = ["Entrega para todo o Brasil"];
+        if ((s.free_shipping_from_cents ?? 0) > 0) {
+          parts.push(`Frete grátis acima de ${formatBRL(s.free_shipping_from_cents!)}`);
+        }
+        if ((s.pix_discount_percent ?? 0) > 0) {
+          parts.push(`${s.pix_discount_percent}% OFF no PIX`);
+        }
+        if ((s.installments ?? 1) > 1) {
+          parts.push(`até ${s.installments}x${s.installment_interest_free ? " sem juros" : ""}`);
+        }
+        setBenefits(parts.join(" · "));
       })
       .catch(() => {});
     return () => {
@@ -191,7 +210,7 @@ export function Header() {
       <div className="header-topbar" aria-hidden={!topbarVisible}>
         <div className="header-topbar__inner">
           <span className="header-topbar__item">
-            <span className="dot-live" aria-hidden /> Entrega para todo o Brasil
+            <span className="dot-live" aria-hidden /> {benefits}
           </span>
           <span className="header-topbar__spacer" />
           <span className="header-topbar__group header-topbar__group--info">

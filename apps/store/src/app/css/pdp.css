@@ -101,6 +101,22 @@
 .pdp__flag.is-ok { border-color: rgb(139 207 22 / 0.5); color: var(--primary); }
 .pdp__flag.is-out { border-color: rgb(239 68 68 / 0.5); color: #ef4444; }
 .pdp__buy { margin-top: 1rem; }
+/* Dúvida sobre o produto: WhatsApp com o nome já preenchido (PDP-06). */
+.pdp__wa {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.85rem;
+  min-height: 44px;
+  padding: 0.55rem 1rem;
+  border: 1px solid var(--line);
+  color: var(--foreground);
+  font-family: var(--font-body);
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+.pdp__wa:hover { border-color: var(--primary); color: var(--primary); }
 .pdp__nostock {
   margin: 1rem 0 0;
   font-family: var(--font-mono);
@@ -299,6 +315,17 @@
 }
 .spec-list__row dd { margin: 0; color: #f4f5f2; }
 @media (max-width: 560px) { .spec-list__row { grid-template-columns: 1fr; gap: 0.2rem; } }
+.pdp__rating { margin: 0 0 1rem; color: #f4f5f2; font-size: 0.95rem; }
+.pdp__reviews { margin: 0 0 1.5rem; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 1rem; }
+.pdp__review-head { margin: 0 0 0.3rem; color: var(--dim); font-size: 0.9rem; }
+.pdp__review-head span { color: var(--primary); letter-spacing: 0.1em; }
+.pdp__review-body { margin: 0; color: #f4f5f2; line-height: 1.6; font-size: 0.95rem; }
+.pdp__review-form { display: flex; flex-direction: column; gap: 0.6rem; max-width: 560px; }
+.pdp__review-form-title { margin: 0; font-family: var(--font-mono); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.14em; color: var(--dim); }
+.pdp__stars { display: flex; gap: 0.25rem; }
+.pdp__star { background: none; border: 0; padding: 0.2rem; font-size: 1.5rem; line-height: 1; color: var(--dim); cursor: pointer; }
+.pdp__star.is-on { color: var(--primary); }
+.pdp__review-input { width: 100%; }
 .pdp__desc { border-top: 1px solid var(--line); padding-top: 1.25rem; }
 .pdp__desc p { margin: 0; color: var(--dim); line-height: 1.7; font-size: 0.95rem; }
 

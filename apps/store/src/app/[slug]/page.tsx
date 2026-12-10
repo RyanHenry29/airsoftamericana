@@ -4,12 +4,13 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { ChevronRight, ShieldCheck, Truck, Zap } from "lucide-react";
+import { ChevronRight, MessageCircle, ShieldCheck, Truck, Zap } from "lucide-react";
 import { Header } from "../components/Header";
 import { ProductCard } from "../components/ProductCard";
 import { SiteFooter } from "../components/SiteFooter";
 import { Gallery } from "./Gallery";
 import { AddToCart } from "./AddToCart";
+import { ReviewForm } from "./ReviewForm";
 import { ShippingQuote } from "./ShippingQuote";
 import {
   API_URL,
@@ -31,6 +32,8 @@ export const revalidate = 60;
 type PdpProduct = StoreProduct & {
   specs?: { id: string; key: string; label: string; value: string; position: number }[];
 };
+
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://airsoftamericana.vercel.app";
 
 const EMPTY_SETTINGS: CommercialSettings = {
   pix_discount_percent: 0,
@@ -99,13 +102,21 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       url: `/${slug}`,
       // Sem foto no produto ainda (catálogo vazio): o card volta para a arte de marca.
       images: image ? [{ url: image, alt: name }, OG_IMAGE] : [OG_IMAGE],
+      ...(product.priceCents > 0
+        ? {
+            otherProperties: {
+              "product:price:amount": (product.priceCents / 100).toFixed(2),
+              "product:price:currency": "BRL",
+            },
+          }
+        : {}),
     },
   };
 }
 
 export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const [product, home] = await Promise.all([
+  const [product, home, reviewsData] = await Promise.all([
     getProduct(slug),
     storeGet<StoreHome>(`${API_URL}/api/store/home`, {
       banners: [],
@@ -119,6 +130,10 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       settings: EMPTY_SETTINGS,
       totals: { products: 0 },
     }),
+    storeGet<{ reviews: Array<{ id: string; rating: number; title: string | null; body: string; customerName: string; createdAt: string }>; average: number; count: number }>(
+      `${API_URL}/api/store/products/${encodeURIComponent(slug)}/reviews`,
+      { reviews: [], average: 0, count: 0 },
+    ),
   ]);
 
   if (!product) {
@@ -134,9 +149,26 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const listPrice = product.listPriceCents;
   const hasDiscount = listPrice > price && price > 0;
   const pix = pixPrice(price, settings);
+  const waNumber = (settings.social?.whatsapp || settings.whatsapp || "").replace(/\D/g, "");
+  const waHref = waNumber
+    ? `https://wa.me/${waNumber}?text=${encodeURIComponent(`Olá! Tenho uma dúvida sobre o produto ${product.name}.`)}`
+    : null;
   const inst = installmentsFor(price, settings);
   const out = product.available <= 0;
   const specs = product.specs ?? [];
+
+  const breadcrumbJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Início", item: `${SITE_URL}/` },
+      { "@type": "ListItem", position: 2, name: "Catálogo", item: `${SITE_URL}/catalogo` },
+      ...(product.categoryName && product.categorySlug
+        ? [{ "@type": "ListItem", position: 3, name: product.categoryName, item: `${SITE_URL}/catalogo?categoria=${product.categorySlug}` }]
+        : []),
+      { "@type": "ListItem", position: product.categoryName && product.categorySlug ? 4 : 3, name: product.name },
+    ],
+  };
 
   const productJsonLd = {
     "@context": "https://schema.org",
@@ -146,6 +178,9 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
     description: product.description || product.shortDescription || undefined,
     image: product.images?.map((i) => i.url),
     brand: product.brandName ? { "@type": "Brand", name: product.brandName } : undefined,
+    ...(reviewsData.count > 0
+      ? { aggregateRating: { "@type": "AggregateRating", ratingValue: reviewsData.average.toFixed(1), reviewCount: reviewsData.count } }
+      : {}),
     offers: {
       "@type": "Offer",
       priceCurrency: "BRL",
@@ -165,7 +200,11 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       <Header />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(productJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(productJsonLd).replace(/</g, "\\u003c") }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd).replace(/</g, "\\u003c") }}
       />
 
       <nav className="crumbs" aria-label="Trilha de navegação">
@@ -253,6 +292,12 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
             )}
           </div>
 
+          {waHref ? (
+            <a href={waHref} target="_blank" rel="noopener noreferrer" className="pdp__wa">
+              <MessageCircle size={18} aria-hidden="true" /> Tirar dúvida sobre este produto
+            </a>
+          ) : null}
+
           <div className="pdp__perks">
             <div>
               <ShieldCheck size={18} />
@@ -299,6 +344,33 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           )}
         </div>
       </div>
+
+      <section className="pdp__specs" aria-label="Avaliações de clientes">
+        <h2 className="pdp__specs-title">Avaliações de clientes</h2>
+        {reviewsData.count > 0 ? (
+          <>
+            <p className="pdp__rating">
+              {"★".repeat(Math.round(reviewsData.average))}{"☆".repeat(5 - Math.round(reviewsData.average))}{" "}
+              {reviewsData.average.toFixed(1).replace(".", ",")} de 5 · {reviewsData.count} {reviewsData.count === 1 ? "avaliação" : "avaliações"}
+            </p>
+            <ul className="pdp__reviews">
+              {reviewsData.reviews.map((r) => (
+                <li key={r.id} className="pdp__review">
+                  <p className="pdp__review-head">
+                    <span aria-hidden="true">{"★".repeat(r.rating)}{"☆".repeat(5 - r.rating)}</span>{" "}
+                    <strong>{r.customerName}</strong>
+                    {r.title ? <> — {r.title}</> : null}
+                  </p>
+                  <p className="pdp__review-body">{r.body}</p>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : (
+          <p className="pdp__lead">Nenhuma avaliação aprovada ainda. Quem comprou e recebeu este item pode avaliar abaixo — a avaliação passa por moderação antes de aparecer.</p>
+        )}
+        <ReviewForm slug={slug} />
+      </section>
 
       {product.related && product.related.length > 0 && (
         <section className="block">
