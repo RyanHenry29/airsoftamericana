@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { and, asc, desc, eq, gte, inArray, lt, or, sql } from "drizzle-orm";
 import { appendProductHistory, canSeeCost } from "../services/product-history.js";
+import { moderateQuestion } from "../services/questions.js";
 import { createHash, randomUUID } from "node:crypto";
 import type { Db } from "../db/index.js";
 import { schema } from "../db/index.js";
@@ -859,6 +860,107 @@ export function registerAdminRoutes(app: FastifyInstance, db: Db): void {
     }
     await audit(request, "category.updated", "categories", id);
     reply.send({ category: row });
+  });
+
+  // Avaliações (PDP-04): fila de moderação — nasce pendente, só aprovado é público.
+  app.get("/api/admin/reviews", { preHandler: [A, adminGuard("products","read")] }, async (request, reply) => {
+    const q = request.query as Record<string, string | undefined>;
+    const status = q.status === "aprovado" || q.status === "rejeitado" ? q.status : "pendente";
+    const rows = await db
+      .select({
+        id: schema.productReviews.id,
+        rating: schema.productReviews.rating,
+        title: schema.productReviews.title,
+        body: schema.productReviews.body,
+        status: schema.productReviews.status,
+        createdAt: schema.productReviews.createdAt,
+        productName: schema.products.name,
+        productSlug: schema.products.slug,
+        customerName: schema.customers.name,
+        customerEmail: schema.customers.email,
+      })
+      .from(schema.productReviews)
+      .innerJoin(schema.products, eq(schema.products.id, schema.productReviews.productId))
+      .innerJoin(schema.customers, eq(schema.customers.id, schema.productReviews.customerId))
+      .where(eq(schema.productReviews.status, status))
+      .orderBy(desc(schema.productReviews.createdAt))
+      .limit(100);
+    reply.send({ reviews: rows });
+  });
+
+  app.patch("/api/admin/reviews/:id/moderate", { preHandler: [A, adminGuard("products","update")] }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const body = request.body as { status?: string };
+    if (body.status !== "aprovado" && body.status !== "rejeitado") {
+      reply.status(400);
+      reply.send({ error: { code: "invalid_input", message: "Status inválido: use aprovado ou rejeitado." } });
+      return;
+    }
+    const [row] = await db
+      .update(schema.productReviews)
+      .set({ status: body.status, moderatedAt: new Date(), moderatedBy: userIdOf(request) })
+      .where(eq(schema.productReviews.id, id))
+      .returning();
+    if (!row) {
+      reply.status(404);
+      reply.send({ error: { code: "not_found", message: "Avaliação não encontrada" } });
+      return;
+    }
+    await audit(request, "review.moderated", "product_reviews", id);
+    reply.send({ review: row });
+  });
+
+  // Perguntas (PDP-08): aprovar publica; responder junto grava a resposta da loja.
+  app.get("/api/admin/questions", { preHandler: [A, adminGuard("products","read")] }, async (request, reply) => {
+    const q = request.query as Record<string, string | undefined>;
+    const status = q.status === "aprovado" || q.status === "rejeitado" ? q.status : "pendente";
+    const rows = await db
+      .select({
+        id: schema.productQuestions.id,
+        question: schema.productQuestions.question,
+        answer: schema.productQuestions.answer,
+        status: schema.productQuestions.status,
+        createdAt: schema.productQuestions.createdAt,
+        answeredAt: schema.productQuestions.answeredAt,
+        productName: schema.products.name,
+        productSlug: schema.products.slug,
+        customerName: schema.customers.name,
+        customerEmail: schema.customers.email,
+      })
+      .from(schema.productQuestions)
+      .innerJoin(schema.products, eq(schema.products.id, schema.productQuestions.productId))
+      .innerJoin(schema.customers, eq(schema.customers.id, schema.productQuestions.customerId))
+      .where(eq(schema.productQuestions.status, status))
+      .orderBy(desc(schema.productQuestions.createdAt))
+      .limit(100);
+    reply.send({ questions: rows });
+  });
+
+  app.patch("/api/admin/questions/:id/moderate", { preHandler: [A, adminGuard("products","update")] }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const body = request.body as { status?: string; answer?: string };
+    if (body.status !== "aprovado" && body.status !== "rejeitado") {
+      reply.status(400);
+      reply.send({ error: { code: "invalid_input", message: "Status inválido: use aprovado ou rejeitado." } });
+      return;
+    }
+    try {
+      const row = await moderateQuestion(db, {
+        id,
+        status: body.status,
+        answer: body.status === "aprovado" ? body.answer ?? null : null,
+        adminUserId: userIdOf(request),
+      });
+      await audit(request, "question.moderated", "product_questions", id);
+      reply.send({ question: row });
+    } catch (err) {
+      if ((err as { status?: number }).status === 404) {
+        reply.status(404);
+        reply.send({ error: { code: "not_found", message: "Pergunta não encontrada" } });
+        return;
+      }
+      throw err;
+    }
   });
 
   app.delete("/api/admin/categories/:id", { preHandler: [A, adminGuard("categories","delete")] }, async (request, reply) => {

@@ -743,6 +743,7 @@ address.footer__line { font-style: normal; }
 }
 .footer__pay--stack { flex-direction: column; gap: 3px; }
 .footer__pay__art { width: 34px; height: 17px; display: block; flex: none; }
+.footer__pay__img { height: 15px; width: auto; max-width: 52px; object-fit: contain; display: block; flex: none; }
 .footer__pay--stack .footer__pay__art { width: 30px; height: 14px; }
 .footer__pay__word {
   display: grid;
