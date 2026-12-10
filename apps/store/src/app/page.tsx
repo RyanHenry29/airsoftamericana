@@ -151,7 +151,6 @@ export default async function HomePage() {
         : b.imageMobile || undefined,
       href: b.link || undefined,
       alt: b.imageAlt || b.title,
-      title: b.title || undefined,
       subtitle: b.subtitle || undefined,
       ctaLabel: b.ctaLabel || undefined,
       fit: b.fit === "cover" ? "cover" : "contain",

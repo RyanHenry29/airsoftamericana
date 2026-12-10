@@ -20,6 +20,23 @@ export function clampStageRatio(ratio: number | null | undefined): number {
 }
 
 /**
+ * Proporção do palco no celular, derivada da imagem realmente usada:
+ * com arte de celular própria, a proporção dela (faixa 0.6–1.6); sem ela,
+ * a da arte de desktop presa entre 1:1 e 1.6:1 — a arte aparece inteira
+ * em contain, com fundo desfoque nas faixas, nunca cortada em cover.
+ */
+export function clampMobileStageRatio(
+  ratio: number | null | undefined,
+  hasMobileArt: boolean,
+): number {
+  if (ratio == null || !Number.isFinite(ratio) || ratio <= 0) {
+    return hasMobileArt ? 4 / 5 : 1.6;
+  }
+  const min = hasMobileArt ? 0.6 : 1;
+  return Math.min(1.6, Math.max(min, ratio));
+}
+
+/**
  * Altura do palco desktop: largura / proporção, sem passar do teto
  * min(72vh, 720px). Arte mais alta que o teto entra em contain sobre o
  * fundo desfoque dela mesma — inteira, sem corte.

@@ -294,6 +294,11 @@ export default function BannersPage() {
             currentUploadId={form.imageMobileUploadId ?? null}
             onRemove={() => setForm((f) => ({ ...f, imageMobileUploadId: "" }))}
           />
+          {!form.imageMobileUploadId ? (
+            <p className="font-mono text-[0.75rem] text-[#fbbf24] mt-2" role="alert">
+              Sem arte de celular: a arte do desktop será exibida inteira, em tamanho reduzido. Envie uma arte 1080×1350 para ficar como as grandes lojas.
+            </p>
+          ) : null}
         </details>
         <div className="field md:col-span-12">
           <fieldset>
@@ -308,7 +313,7 @@ export default function BannersPage() {
                 Preencher (pode cortar as bordas)
               </label>
             </div>
-            <p className="font-mono text-[0.75rem] text-[#666] mt-1">No palco da loja (altura presa em até 720px), inteira nunca corta; preencher corta pelo ponto focal abaixo.</p>
+            <p className="font-mono text-[0.75rem] text-[#666] mt-1">Inteira nunca corta. Preencher pode cortar texto da arte — marque o foco no ponto que não pode sumir.</p>
           </fieldset>
         </div>
         {previewSrc ? (
@@ -357,8 +362,8 @@ export default function BannersPage() {
                   <img
                     src={form.imageMobileUploadId ? `/api/banners/image/${form.imageMobileUploadId}` : previewSrc}
                     alt="Prévia celular do banner"
-                    className="absolute inset-0 w-full h-full object-cover"
-                    style={{ objectPosition: form.imageMobileUploadId ? "50% 50%" : "68% 50%" }}
+                    className={`absolute inset-0 w-full h-full ${form.fit === "cover" ? "object-cover" : "object-contain"}`}
+                    style={form.fit === "cover" ? { objectPosition: form.imageMobileUploadId ? "50% 50%" : "68% 50%" } : undefined}
                   />
                 </div>
                 <p className="font-mono text-[0.75rem] text-[#666] mt-1">Celular</p>
@@ -366,6 +371,11 @@ export default function BannersPage() {
             </div>
           </div>
         ) : null}
+        <div className="field md:col-span-6">
+          <label htmlFor="bn-cta">Texto do botão sobre a imagem (opcional)</label>
+          <input id="bn-cta" className="input w-full" value={form.ctaLabel ?? ""} placeholder="Ex.: Ver ofertas" onChange={e => setForm({ ...form, ctaLabel: e.target.value })} />
+          <p className="font-mono text-[0.75rem] text-[#666] mt-1">Só aparece na loja se preenchido — sem ele, nenhum botão sobre a arte. O nome do banner nunca aparece para o cliente.</p>
+        </div>
         <div className="field md:col-span-6">
           <label htmlFor="bn-link">Ao clicar no banner, ir para (opcional)</label>
           <input id="bn-link" className="input w-full" value={form.link ?? ""} placeholder="/catalogo" onChange={e => setForm({ ...form, link: e.target.value })} />

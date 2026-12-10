@@ -3,6 +3,7 @@
 // altura — banner 16:9 não empurra a loja para baixo da dobra.
 import { describe, expect, it } from "vitest";
 import {
+  clampMobileStageRatio,
   clampStageRatio,
   heroStageHeight,
   HERO_STAGE_DEFAULT_RATIO,
@@ -20,6 +21,26 @@ describe("clampStageRatio", () => {
     expect(clampStageRatio(undefined)).toBe(HERO_STAGE_DEFAULT_RATIO);
     expect(clampStageRatio(null)).toBe(HERO_STAGE_DEFAULT_RATIO);
     expect(clampStageRatio(Number.NaN)).toBe(HERO_STAGE_DEFAULT_RATIO);
+  });
+});
+
+describe("clampMobileStageRatio", () => {
+  it("sem arte de celular, a proporção da de desktop é presa entre 1:1 e 1.6:1", () => {
+    expect(clampMobileStageRatio(1.777, false)).toBe(1.6);
+    expect(clampMobileStageRatio(2.625, false)).toBe(1.6);
+    expect(clampMobileStageRatio(1.2, false)).toBeCloseTo(1.2);
+    expect(clampMobileStageRatio(0.8, false)).toBe(1);
+  });
+
+  it("com arte de celular, a proporção dela manda (4:5 fica 4:5)", () => {
+    expect(clampMobileStageRatio(0.8, true)).toBeCloseTo(0.8);
+    expect(clampMobileStageRatio(0.5, true)).toBe(0.6);
+    expect(clampMobileStageRatio(2, true)).toBe(1.6);
+  });
+
+  it("sem medição, o padrão depende de haver arte própria", () => {
+    expect(clampMobileStageRatio(undefined, true)).toBeCloseTo(4 / 5);
+    expect(clampMobileStageRatio(undefined, false)).toBe(1.6);
   });
 });
 

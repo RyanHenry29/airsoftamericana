@@ -89,6 +89,8 @@
 /* Modo preencher por slide: corta pelo ponto focal inline (object-position);
    no celular a regra do bloco mobile abaixo vence pelo enquadramento 4:5. */
 .hero-carousel__media[data-fit="cover"] .hero-carousel__img { object-fit: cover; }
+/* Inteira é o padrão do palco — regra explícita para nenhum CSS global vencer. */
+.hero-carousel__media[data-fit="contain"] .hero-carousel__img { object-fit: contain; }
 @media (prefers-reduced-motion: reduce) {
   .hero-carousel__track { transition: none; }
 }
@@ -122,18 +124,21 @@
   .hero-carousel { display: block; background: #000; }
   .hero-carousel__viewport {
     height: auto;
-    aspect-ratio: 4 / 5;
+    /* Proporção da imagem realmente usada (arte de celular ou desktop),
+       calculada no componente e presa entre 1:1 e 1.6:1 sem arte própria. */
+    aspect-ratio: var(--hero-ar-m, 4 / 5);
     max-height: 78svh;
     min-height: 0;
   }
   .hero-carousel__media { position: absolute; inset: 0; }
-  .hero-carousel__bg { display: none; }
-  .hero-carousel__img,
-  .hero-carousel__viewport[data-fit="cover"] .hero-carousel__img {
+  /* Inteira por padrão também no celular: a arte aparece completa e o fundo
+     desfoque preenche as faixas. Cover só com fit=cover escolhido no admin. */
+  .hero-carousel__img { object-fit: contain; }
+  .hero-carousel__media[data-fit="cover"] .hero-carousel__img {
     object-fit: cover;
     object-position: 68% 50% !important;
   }
-  /* Com arte 4:5 própria, o enquadramento é o da arte: centro. */
+  /* Com arte de celular própria, o enquadramento é o da arte: centro. */
   .hero-carousel__media[data-mobile-art] .hero-carousel__img { object-position: 50% 50% !important; }
   .hero-carousel__head {
     position: absolute;
@@ -154,6 +159,8 @@
     z-index: 2;
     background: linear-gradient(to top, rgb(0 0 0 / 0.92) 0%, rgb(0 0 0 / 0.55) 45%, rgb(0 0 0 / 0) 100%);
   }
+  /* Sem texto próprio do banner, nada de degradê sobre a arte. */
+  .hero-carousel__head--bare { background: transparent; padding: 0; }
   .hero-carousel__campaign {
     margin: 0;
     font-family: var(--font-display);
