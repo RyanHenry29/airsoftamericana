@@ -196,7 +196,19 @@ export async function quoteShipment(
   const body = {
     from: { postal_code: input.fromPostalCode.replace(/\D/g, "") },
     to: { postal_code: input.toPostalCode.replace(/\D/g, "") },
-    ...(hasProducts ? { products: input.products } : { volumes: input.volumes }),
+    ...(hasProducts
+      ? { products: input.products }
+      : {
+          // A API espera insurance_value (snake) em volumes — comprovado na
+          // cotação real: com `insurance` o valor declarado era ignorado.
+          volumes: input.volumes!.map((v) => ({
+            width: v.width,
+            height: v.height,
+            length: v.length,
+            weight: v.weight,
+            insurance_value: v.insurance,
+          })),
+        }),
     options: { receipt: input.options?.receipt ?? false, own_hand: input.options?.own_hand ?? false },
     ...(input.services ? { services: input.services } : {}),
   };
