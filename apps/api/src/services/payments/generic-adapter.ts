@@ -48,13 +48,37 @@ export class GenericPaymentAdapter implements PaymentAdapter {
           : `Bearer ${this.config.apiKey}`;
     }
 
-    const response = await fetch(url, {
-      method,
-      headers: { ...defaultHeaders, ...headers },
-      body: body ? JSON.stringify(this.transformBody(body)) : undefined,
-    });
+    // Timeout por tentativa (timeoutMs, default 15s). Retry SOMENTE em GET
+    // (consultas são leituras idempotentes): POST/PUT de pagamento NUNCA
+    // repetem sozinhos — repetir criação/captura/estorno arrisca cobrança
+    // duplicada no provedor.
+    const timeoutMs = this.config.timeoutMs ?? 15_000;
+    const maxAttempts = method === 'GET' ? 1 + (this.config.retryAttempts ?? 0) : 1;
+    let delayMs = this.config.retryDelayMs ?? 250;
+    let lastError: unknown;
 
-    return response;
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        const response = await fetch(url, {
+          method,
+          headers: { ...defaultHeaders, ...headers },
+          body: body ? JSON.stringify(this.transformBody(body)) : undefined,
+          signal: AbortSignal.timeout(timeoutMs),
+        });
+        if (response.status >= 500 && attempt < maxAttempts) {
+          lastError = new Error(`${this.provider} HTTP ${response.status} (tentativa ${attempt}/${maxAttempts})`);
+        } else {
+          return response;
+        }
+      } catch (err) {
+        lastError = err;
+        if (attempt >= maxAttempts) throw err;
+      }
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+      delayMs *= 2;
+    }
+
+    throw lastError instanceof Error ? lastError : new Error(String(lastError ?? 'falha de rede no gateway'));
   }
 
   /**

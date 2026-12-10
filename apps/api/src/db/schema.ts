@@ -411,6 +411,9 @@ export const carts = pgTable(
     couponCode: varchar("coupon_code", { length: 40 }),
     expiresAt: timestamp("expires_at", { withTimezone: true }),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().default(sql`now()`),
+    /** Dedupe do lembrete de carrinho abandonado (CAR-06): carimbo de cada envio. */
+    reminder1hAt: timestamp("reminder_1h_at", { withTimezone: true }),
+    reminder24hAt: timestamp("reminder_24h_at", { withTimezone: true }),
   },
   (t) => [index("carts_customer_idx").on(t.customerId), index("carts_session_idx").on(t.sessionKey)],
 );

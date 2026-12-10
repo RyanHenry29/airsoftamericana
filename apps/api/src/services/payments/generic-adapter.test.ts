@@ -106,6 +106,38 @@ describe("GenericPaymentAdapter", () => {
     expect(notRefunded.status).toBe("recusado");
   });
 
+  it("timeout: fetch que nunca responde é abortado em timeoutMs", async () => {
+    const hanging = vi.fn((_url: unknown, init?: RequestInit) => new Promise<Response>((_resolve, reject) => {
+      init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+    }));
+    vi.stubGlobal("fetch", hanging);
+    const adapter = new GenericPaymentAdapter("gw", { ...CONFIG, timeoutMs: 10 });
+    await expect(adapter.queryPayment("tx-timeout")).rejects.toThrow(/timeout|abort/i);
+    expect(hanging).toHaveBeenCalledTimes(1);
+  });
+
+  it("retry: GET (query) repete em erro de rede e 5xx; POST nunca repete", async () => {
+    // GET: 1ª falha de rede, 2ª sucesso
+    const flaky = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("ECONNRESET"))
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ status: "paid", amount: 25.9 }) });
+    vi.stubGlobal("fetch", flaky);
+    const adapter = new GenericPaymentAdapter("gw", { ...CONFIG, retryAttempts: 2, retryDelayMs: 1 });
+    const remote = await adapter.queryPayment("tx-7");
+    expect(remote?.status).toBe("aprovado");
+    expect(flaky).toHaveBeenCalledTimes(2);
+
+    // POST createPayment: erro de rede NÃO repete (risco de cobrança duplicada)
+    const postFetch = vi.fn().mockRejectedValue(new Error("ECONNRESET"));
+    vi.stubGlobal("fetch", postFetch);
+    const creator = new GenericPaymentAdapter("gw", { ...CONFIG, retryAttempts: 3, retryDelayMs: 1 });
+    await expect(
+      creator.createPayment({ orderId: "o-1", amountCents: 1000, method: "pix", customer: { name: "C", email: "c@t.local" } }),
+    ).rejects.toThrow(/ECONNRESET/);
+    expect(postFetch).toHaveBeenCalledTimes(1);
+  });
+
   it("parseWebhook: extrai id, transação e valor em centavos", () => {
     const adapter = new GenericPaymentAdapter("gw", { ...CONFIG });
     const event = adapter.parseWebhook(

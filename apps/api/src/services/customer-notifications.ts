@@ -152,7 +152,7 @@ export async function notifyCustomerOrderStatus(
  */
 export async function sendCustomerAlertEmail(
   config: Config,
-  input: { to: string; name: string; subject: string; text: string },
+  input: { to: string; name: string; subject: string; text: string; linkLine?: string },
 ): Promise<void> {
   const key = config.RESEND_API_KEY?.trim();
   if (!key) throw new MailNotConfiguredError();
@@ -163,7 +163,7 @@ export async function sendCustomerAlertEmail(
       from: config.MAIL_FROM,
       to: [input.to],
       subject: input.subject,
-      text: `Olá, ${input.name}.\n\n${input.text}\n\nAirsoft Americana`,
+      text: `Olá, ${input.name}.\n\n${input.text}\n\n${input.linkLine ?? `Acompanhe seu pedido em ${config.STORE_URL}/rastreamento (número do pedido + e-mail)`}.\n\nAirsoft Americana`,
     }),
   });
   if (!res.ok) throw new Error(`Falha ao enviar e-mail de alerta: ${res.status}`);

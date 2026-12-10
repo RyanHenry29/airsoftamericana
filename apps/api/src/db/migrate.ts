@@ -1424,6 +1424,18 @@ export const MIGRATION_STEPS: MigrationStep[] = [
       `ALTER TABLE "orders" ADD COLUMN IF NOT EXISTS "invoice_url" text;`,
     ],
   },
+  {
+    name: "042_cart_reminders",
+    description:
+      "Carrinho abandonado (CAR-06): carimbos do lembrete de 1h/24h para nunca reenviar; índice parcial para a varredura de carrinhos de clientes parados.",
+    statements: [
+      `ALTER TABLE "carts" ADD COLUMN IF NOT EXISTS "reminder_1h_at" timestamptz;`,
+      `ALTER TABLE "carts" ADD COLUMN IF NOT EXISTS "reminder_24h_at" timestamptz;`,
+      `
+      CREATE INDEX IF NOT EXISTS "carts_abandoned_idx"
+      ON "carts" ("updated_at") WHERE "customer_id" IS NOT NULL;`,
+    ],
+  },
 ];
 
 /**
