@@ -375,8 +375,9 @@ async function getFastifyApp() {
         // longevos — reservas abandonadas com a aplicação ligada precisam do
         // intervalo. 15 min, não-reentrante, unref.
         startPaymentMaintenance(db, runMaintenance, { intervalMs: 15 * 60 * 1000 });
-        const { startAbandonedCartJob } = await import("./src/services/abandoned-cart.js");
-        startAbandonedCartJob(db, config);
+        // NOTA: startAbandonedCartJob (abandoned-cart.ts) NÃO entra neste HEAD:
+        // depende de colunas carts.reminder* e campo linkLine ainda não
+        // commitados/migrados. Fiação volta quando a stack estiver completa.
       } catch (err) {
         app.log.warn({ err }, "payment event recovery skipped");
       }
