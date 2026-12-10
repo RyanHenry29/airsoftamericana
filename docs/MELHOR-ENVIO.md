@@ -40,6 +40,8 @@ Sem `MELHOR_ENVIO_TOKEN`: `/api/admin/orders/:id/melhor-envio/*` → 503 `melhor
 2. `POST .../buy` — recota no servidor (nunca confia no preço do cliente), carrinho → checkout (debita a carteira Melhor Envio) → gera etiqueta. Exige pedido em `pagamento_aprovado|separacao|preparando_envio`. Recusa se já existe expedição. **Gasto real de saldo** — conferir sandbox antes.
 3. `POST .../sync` — consulta `/shipment/tracking` e atualiza status/código/timeline; `delivered` move o pedido para `entregue`.
 
+Há ainda um varredor automático: `syncMelhorEnvioInTransit` roda no boot e a cada 15 min (mesmo agendamento da manutenção de pagamentos), consulta em lote as etiquetas em aberto e aplica o mesmo núcleo compartilhado — rede de proteção para webhook perdido. Sem `MELHOR_ENVIO_TOKEN`, é no-op declarado.
+
 Remetente: endereço da loja + CNPJ em `Configurações → Dados da empresa` no painel (faltando CEP/rua/cidade/UF/CNPJ → 422 `sender_incomplete`).
 
 ## Limites honestos
@@ -51,10 +53,11 @@ Remetente: endereço da loja + CNPJ em `Configurações → Dados da empresa` no
 
 ## Verificação
 
-`npx vitest run --root apps/api src/routes/melhor-envio-webhook.test.ts`
-cobre: 401 assinatura inválida, 400 JSON malformado, 503 sem secret, idempotência,
+`npx vitest run --root apps/api src/routes/melhor-envio-webhook.test.ts src/services/shipping/melhor-envio.test.ts src/services/shipping/melhor-envio-sync.test.ts src/routes/melhor-envio-admin.test.ts`
+cobre: 401 assinatura inválida, 400 JSON malformado, idempotência por corpo bruto,
 transição `enviado→entregue` com outbox, `shipment_not_found` estacionado,
-and `order.posted` sem mudar status do pedido.
+`order.posted` sem mudar status do pedido, compra de etiqueta com API mockada,
+sync de etiquetas abertas e fail-closed sem secret.
 
 ## Verificação real (2026-12-10, suíte completa)
 
