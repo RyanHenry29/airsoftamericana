@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { and, asc, desc, eq, gte, inArray, lt, or, sql } from "drizzle-orm";
 import { appendProductHistory, canSeeCost } from "../services/product-history.js";
 import { moderateQuestion } from "../services/questions.js";
+import { uploadProductImageToStorage } from "../services/supabase-connect.js";
 import { createHash, randomUUID } from "node:crypto";
 import type { Db } from "../db/index.js";
 import { schema } from "../db/index.js";
@@ -639,6 +640,61 @@ export function registerAdminRoutes(app: FastifyInstance, db: Db): void {
     await audit(request, "product.image.uploaded", "banner_images", row?.id);
     reply.status(201);
     reply.send({ uploadId: row?.id, mime: row?.mime, sizeBytes: row?.sizeBytes });
+  });
+
+  // Upload de foto de produto DIRETO ao Supabase Storage (bucket `produtos`):
+  // credencial curta via Vercel Connect (connector supabase/airsoft-americana)
+  // com fallback para SUPABASE_SERVICE_ROLE_KEY em dev. Devolve a URL pública
+  // pronta para gravar em product_images — sem passar pela tabela de blobs.
+  app.post("/api/admin/products/images/storage-upload", { bodyLimit: 4 * 1024 * 1024, preHandler: [A, csrfGuard, adminGuard("products","create")] }, async (request, reply) => {
+    const body = request.body as { image: string };
+    if (!body?.image) {
+      reply.status(400);
+      reply.send({ error: { code: "invalid_input", message: "Campo 'image' (base64) é obrigatório" } });
+      return;
+    }
+    const MAX_BYTES = 1024 * 1024;
+    const b64 = body.image.startsWith("data:") ? body.image.slice(body.image.indexOf(",") + 1) : body.image;
+    if (!b64 || b64.length > Math.ceil((MAX_BYTES * 4) / 3) + 1024) {
+      reply.status(400);
+      reply.send({ error: { code: "image_too_large", message: "Imagem excede 1 MB. Comprima antes de enviar." } });
+      return;
+    }
+    let buf: Buffer;
+    try {
+      buf = Buffer.from(b64, "base64");
+    } catch {
+      reply.status(400);
+      reply.send({ error: { code: "image_invalid", message: "Imagem em base64 inválida." } });
+      return;
+    }
+    if (buf.length === 0 || buf.length > MAX_BYTES) {
+      reply.status(400);
+      reply.send({ error: { code: "image_too_large", message: "Imagem excede 1 MB." } });
+      return;
+    }
+    const mime = sniffImageMime(buf);
+    if (!mime) {
+      reply.status(400);
+      reply.send({ error: { code: "image_type", message: "Formato não suportado: envie JPEG, PNG ou WebP." } });
+      return;
+    }
+    try {
+      const stored = await uploadProductImageToStorage({ buf, mime, userId: userIdOf(request) });
+      await audit(request, "product.image.storage_uploaded", "products", stored.path);
+      reply.status(201);
+      reply.send({ url: stored.url, path: stored.path, mime, sizeBytes: buf.length, via: stored.via });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (msg.startsWith("storage_not_configured")) {
+        reply.status(503);
+        reply.send({ error: { code: "storage_not_configured", message: "Armazenamento não configurado (Connect ou chave de serviço ausentes)." } });
+        return;
+      }
+      request.log.error({ err }, "storage upload falhou");
+      reply.status(502);
+      reply.send({ error: { code: "storage_upload_failed", message: "Falha ao enviar a imagem ao armazenamento." } });
+    }
   });
 
   // Arte pública do banner: a loja carrega /api/banners/image/:id direto.
