@@ -116,6 +116,22 @@ describe("POST /api/webhooks/melhor-envio", () => {
     expect(s!.trackingCode).toBeNull();
   });
 
+  it("ping de teste do painel sem assinatura responde 200 sem gravar nada", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/webhooks/melhor-envio",
+      headers: { "content-type": "application/json" },
+      payload: "{}",
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json().test).toBe(true);
+    const events = await db
+      .select()
+      .from(schema.shippingWebhookEvents)
+      .where(eq(schema.shippingWebhookEvents.eventId, eventIdOf("{}")));
+    expect(events).toHaveLength(0);
+  });
+
   it("order.posted aplica código de rastreio, status e evento na timeline", async () => {
     const meId = `ME-POST-${RUN}`;
     const { order, shipment } = await seedEnviadoOrderWithLabel(meId);

@@ -59,12 +59,6 @@ export async function registerWebhookRoutes(app: FastifyInstance, db: Db) {
   // header X-ME-Signature, com o SECRET DO APLICATIVO. Sem o secret configurado
   // a rota recusa tudo (falha fechada) — nunca aceita evento sem verificação.
   app.post("/api/webhooks/melhor-envio", async (request, reply) => {
-    const secret = melhorEnvioWebhookSecretFromEnv();
-    if (!secret) {
-      request.log.error("webhook melhor-envio recebido mas MELHOR_ENVIO_WEBHOOK_SECRET/CLIENT_SECRET não configurado");
-      reply.status(503);
-      return reply.send({ error: { code: "webhook_not_configured", message: "Webhook não configurado" } });
-    }
     const rawBody =
       (request as FastifyRequest & { rawBody?: string }).rawBody ??
       (typeof request.body === "string" ? request.body : JSON.stringify(request.body ?? {}));
@@ -72,6 +66,33 @@ export async function registerWebhookRoutes(app: FastifyInstance, db: Db) {
       request.headers as Record<string, string | string[] | undefined>,
       "x-me-signature",
     );
+
+    // Ping de teste do painel ("Novo Webhook" valida a URL antes de salvar):
+    // requisição sem assinatura com corpo vazio/ping → 200 sem efeito nenhum.
+    // Evento real continua fail-closed (assinatura obrigatória abaixo).
+    if (!signature) {
+      const trimmed = rawBody.trim();
+      let isTestPing = trimmed === "" || trimmed === "{}" || trimmed === "null";
+      if (!isTestPing) {
+        try {
+          const peek = JSON.parse(trimmed) as { event?: unknown };
+          isTestPing = peek?.event === "ping" || peek?.event === "test" || peek?.event === "webhook.test";
+        } catch {
+          isTestPing = false;
+        }
+      }
+      if (isTestPing) {
+        request.log.info("melhor-envio webhook: ping de teste do painel aceito (sem efeito)");
+        return reply.send({ received: true, test: true });
+      }
+    }
+
+    const secret = melhorEnvioWebhookSecretFromEnv();
+    if (!secret) {
+      request.log.error("webhook melhor-envio recebido mas MELHOR_ENVIO_WEBHOOK_SECRET/CLIENT_SECRET não configurado");
+      reply.status(503);
+      return reply.send({ error: { code: "webhook_not_configured", message: "Webhook não configurado" } });
+    }
     if (!verifyMelhorEnvioSignature(secret, rawBody, signature)) {
       request.log.warn("melhor-envio webhook: assinatura inválida");
       reply.status(401);
