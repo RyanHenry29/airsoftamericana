@@ -59,6 +59,11 @@ body {
   line-height: 1.6;
 }
 
+/* Nunca rolar de lado: conteúdo largo vive dentro do próprio scroll
+   (tabelas) — a página em si não passa da largura da janela. */
+html, body { overflow-x: hidden; }
+.admin-shell > * { min-width: 0; }
+
 /* ── Colunas implícitas podem encolher ───────────────────────────────
    Sem isto, um conteúdo largo (tabela, URL, campo de formulário) vira a
    largura mínima da coluna e empurra a página inteira no celular: o painel
