@@ -147,9 +147,11 @@ export async function initAdapters(db: Db): Promise<void> {
         baseUrl: creds.baseUrl ?? "",
         apiKey: creds.apiKey ?? creds.token ?? "",
         accountId: creds.accountId ?? "",
-        supportedMethods: Array.isArray(g.methods) && g.methods.length > 0
+        // Fail-closed: sem métodos configurados, o adapter não suporta
+        // meio nenhum (nunca assumir todos os métodos por padrão).
+        supportedMethods: Array.isArray(g.methods)
           ? g.methods.map(String)
-          : ["pix", "cartao", "boleto"],
+          : [],
         createPaymentPath: creds.createPaymentPath,
         capturePath: creds.capturePath,
         refundPath: creds.refundPath,
@@ -165,7 +167,9 @@ export async function initAdapters(db: Db): Promise<void> {
         webhookEventTypeField: creds.webhookEventTypeField,
         pixOptions: asUnknownRecord(creds.pixOptions),
         webhookSignatureHeader: creds.webhookSignatureHeader ?? "x-signature",
-        webhookSecret: creds.webhookSecret ?? creds.apiKey,
+        // Só o segredo de webhook: apiKey nunca serve de fallback — sem
+        // webhookSecret, o adapter recusa toda assinatura (fail-closed).
+        webhookSecret: creds.webhookSecret,
       }));
       clearCredentialFailure(gwRow.provider);
     } catch (error) {

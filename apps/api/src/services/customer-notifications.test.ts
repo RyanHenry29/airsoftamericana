@@ -58,6 +58,15 @@ describe("buildCustomerAlert — mapeamento status → aviso", () => {
     expect(alert!.severity).toBe("warning");
   });
 
+  it("chargeback_recebido usa o rótulo do próprio status no título (assunto do e-mail)", () => {
+    const alert = buildCustomerAlert({
+      order: { id: "00000000-0000-0000-0000-000000000001", number: "AA-2026-0001", customerId: "00000000-0000-0000-0000-000000000002", status: "chargeback_recebido", totalCents: 19900 },
+      toStatus: "chargeback_recebido",
+    });
+    expect(alert!.kind).toBe("order.disputa");
+    expect(alert!.title).toBe("Chargeback recebido");
+  });
+
   it("status fora do mapeamento não gera alerta", () => {
     expect(CUSTOMER_ALERT_STATUSES).toContain("pagamento_aprovado");
     expect(CUSTOMER_ALERT_STATUSES).not.toContain("em_analise_antifraude");

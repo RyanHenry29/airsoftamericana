@@ -3,6 +3,8 @@ import type { Db } from "../db/index.js";
 import { schema } from "../db/index.js";
 import { badRequest, conflict, notFound } from "../lib/errors.js";
 import type { InventoryMovementType } from "@airsoft/shared";
+import { notifyLowStock } from "./notifications.js";
+import { productVariants } from "../db/schema.js";
 
 interface Snapshot {
   physical: number;
@@ -12,7 +14,7 @@ interface Snapshot {
 async function lockInventory(
   db: Db,
   variantId: string,
-): Promise<{ id: string } & Snapshot> {
+): Promise<{ id: string; minQuantity: number } & Snapshot> {
   const rows = await db
     .select()
     .from(schema.inventory)
@@ -237,6 +239,28 @@ export async function adjustStockInTx(
     reason: input.reason,
     userId: input.userId,
   });
+
+  // Verificar notificação de estoque baixo
+  if (physical <= inv.minQuantity && physical > 0) {
+    const [variantRow] = await tx
+      .select({ name: productVariants.name, productId: productVariants.productId })
+      .from(productVariants)
+      .where(eq(productVariants.id, input.variantId))
+      .limit(1);
+    const [prodRow] = await tx
+      .select({ name: schema.products.name })
+      .from(schema.products)
+      .where(eq(schema.products.id, variantRow?.productId ?? ""))
+      .limit(1);
+    await notifyLowStock(
+      tx as unknown as Db,
+      prodRow?.name ?? "Produto",
+      variantRow?.name ?? "Variante",
+      physical,
+      inv.minQuantity,
+    );
+  }
+
   return after;
 }
 

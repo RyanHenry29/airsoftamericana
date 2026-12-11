@@ -100,12 +100,11 @@ export async function diffSchema(db: Db): Promise<TableDiff> {
     if (!config.columns.length) continue;
 
     const tableName = config.name;
-    const existingCols = existing.get(tableName);
-    // Tabela ainda não criada: NÃO é drift de coluna — quem cria a tabela é
-    // o step CREATE TABLE da migration. Tentar ALTER nela derrubava o boot
-    // em banco novo (e travaria a aplicação cirúrgica de steps novos).
-    if (!existingCols) continue;
-    const tableColumns = existingCols;
+    // Tabela que ainda não existe no banco NÃO é "todas as colunas faltando":
+    // criá-la é papel das migrations (steps seguintes, ex.: 042/044). Sem
+    // este guarda, um banco NOVO quebrava aqui com relation does not exist.
+    if (!existing.has(tableName)) continue;
+    const tableColumns = existing.get(tableName)!;
 
     for (const column of config.columns) {
       if (tableColumns.has(column.name)) continue;

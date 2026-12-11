@@ -13,6 +13,7 @@ export interface PublicQuestion {
   question: string;
   answer: string | null;
   customerName: string;
+  customerId: string;
   createdAt: Date;
   answeredAt: Date | null;
 }
@@ -30,6 +31,7 @@ export async function listApprovedQuestions(db: Db, productId: string): Promise<
       createdAt: schema.productQuestions.createdAt,
       answeredAt: schema.productQuestions.answeredAt,
       customerName: schema.customers.name,
+      customerId: schema.productQuestions.customerId,
     })
     .from(schema.productQuestions)
     .innerJoin(schema.customers, eq(schema.customers.id, schema.productQuestions.customerId))
@@ -41,6 +43,7 @@ export async function listApprovedQuestions(db: Db, productId: string): Promise<
     question: decodeHtmlEntities(r.question),
     answer: r.answer ? decodeHtmlEntities(r.answer) : null,
     customerName: firstName(r.customerName),
+    customerId: r.customerId,
     createdAt: r.createdAt,
     answeredAt: r.answeredAt,
   }));

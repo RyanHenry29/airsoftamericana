@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { emailSchema, loginSchema, registerSchema, updateProfileSchema, savedAddressSchema } from "./schemas.js";
+import { emailSchema, loginSchema, passwordSchema, registerSchema, updateProfileSchema, savedAddressSchema } from "./schemas.js";
 import { formatBrazilianPhone, orderStatusLabel, maskCpf, maskPhone, decodeHtmlEntities, getProductReadiness } from "./domain.js";
 
 describe("rótulos e telefone compartilhados", () => {
@@ -73,6 +73,55 @@ describe("schemas de acesso", () => {
     expect(parsed.success).toBe(false);
     if (!parsed.success) {
       expect(firstMessage(parsed.error.issues)).toBe("Coloque seu nome completo");
+    }
+  });
+
+  it("exige nome com pelo menos 2 palavras no cadastro", () => {
+    const parsed = registerSchema.safeParse({
+      name: "Cliente",
+      email: "cliente@demo.com",
+      password: "senha123",
+    });
+    expect(parsed.success).toBe(false);
+    if (!parsed.success) {
+      expect(firstMessage(parsed.error.issues)).toBe("Digite nome e sobrenome");
+    }
+  });
+
+  it("normaliza o nome do cadastro: trim e espaços colapsados", () => {
+    const parsed = registerSchema.safeParse({
+      name: "  Cliente   Demo  ",
+      email: "cliente@demo.com",
+      password: "senha123",
+    });
+    expect(parsed.success).toBe(true);
+    if (parsed.success) expect(parsed.data.name).toBe("Cliente Demo");
+  });
+
+  it("exige letra e número na senha do cadastro (sem exigir maiúscula/símbolo)", () => {
+    expect(passwordSchema.safeParse("aaaaaaaa").success).toBe(false);
+    expect(passwordSchema.safeParse("12345678").success).toBe(false);
+    // minúscula + número basta — mesma régua prometida na tela da loja
+    expect(passwordSchema.safeParse("senha123").success).toBe(true);
+
+    const noDigit = registerSchema.safeParse({
+      name: "Cliente Demo",
+      email: "cliente@demo.com",
+      password: "aaaaaaaa",
+    });
+    expect(noDigit.success).toBe(false);
+    if (!noDigit.success) {
+      expect(firstMessage(noDigit.error.issues)).toBe("A senha precisa ter pelo menos 1 número");
+    }
+
+    const noLetter = registerSchema.safeParse({
+      name: "Cliente Demo",
+      email: "cliente@demo.com",
+      password: "12345678",
+    });
+    expect(noLetter.success).toBe(false);
+    if (!noLetter.success) {
+      expect(firstMessage(noLetter.error.issues)).toBe("A senha precisa ter pelo menos 1 letra");
     }
   });
 

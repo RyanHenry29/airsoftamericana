@@ -73,3 +73,27 @@ export async function incrementCouponUsage(db: Db, couponId: string): Promise<bo
   });
   return true;
 }
+
+/**
+ * Estorna UM uso do cupom (usedCount - 1, com piso em 0): o caminho de
+ * cancelamento por recusa de pagamento, em que o incremento do checkout
+ * aconteceu mas o pedido nunca foi pago. O piso é garantido no próprio
+ * UPDATE (condição usedCount > 0 + GREATEST): estorno duplicado ou sobre
+ * cupom nunca incrementado não deixa o contador negativo. Devolve false
+ * quando não havia uso para estornar.
+ */
+export async function decrementCouponUsage(db: Db, couponId: string): Promise<boolean> {
+  const rows = await db
+    .update(schema.coupons)
+    .set({ usedCount: sql`GREATEST(${schema.coupons.usedCount} - 1, 0)` })
+    .where(and(eq(schema.coupons.id, couponId), sql`${schema.coupons.usedCount} > 0`))
+    .returning();
+  if (rows.length === 0) return false;
+  await audit(db, {
+    action: "coupon.restored",
+    entity: "coupons",
+    entityId: couponId,
+    after: { usedCountDecremented: true },
+  });
+  return true;
+}

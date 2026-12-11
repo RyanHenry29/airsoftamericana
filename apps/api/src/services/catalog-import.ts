@@ -39,6 +39,8 @@ export type CsvVariation = {
   /** Preço cobrado quando difere do de tabela. */
   promoPriceCents: number | null;
   stock: number;
+  /** Peso em gramas (0 = não informado; CAT-02 bloqueia a vitrine sem peso). */
+  weightGrams: number;
   imageUrl: string | null;
 };
 
@@ -55,6 +57,8 @@ export type CsvPreviewRow = {
   promoPriceCents: number | null;
   stock: number;
   stockMin: number;
+  /** Peso da variante principal em gramas (0 = não informado). */
+  weightGrams: number;
   published: boolean;
   featured: boolean;
   ageRestricted: boolean;
@@ -158,8 +162,19 @@ const KNOWN_HEADERS = new Set([
   "preco_promocional",
   "promo",
   "promo_cents",
+  // Export WooCommerce (loja antiga): "Regular price" / "Sale price" / "Categories"
+  "regular_price",
+  "sale_price",
+  "categories",
+  "category",
+  "categoria",
+  "categorias",
+  "type",
   "estoque",
   "stock",
+  "peso_g",
+  "weight_grams",
+  "weight",
   "estoque_minimo",
   "stock_min",
   "category_slug",
@@ -273,11 +288,11 @@ function parseBool(raw: string, def = false): boolean {
 
 const MAX_IMAGES_PER_PRODUCT = 20;
 
-/** Coluna `imagens`: URLs separadas por ` | `. Só http/https, dedupe, teto de 20. */
+/** Coluna `imagens`: URLs separadas por ` | ` (nosso) ou `, ` (export WooCommerce). Só http/https, dedupe, teto de 20. */
 function parseImages(raw: string): string[] {
   if (!raw) return [];
   const out: string[] = [];
-  for (const part of raw.split("|")) {
+  for (const part of raw.split(/[|,]/)) {
     const u = part.trim();
     if (!u) continue;
     if (!/^https?:\/\/[^\s]+$/i.test(u)) continue;
@@ -307,17 +322,20 @@ function parseVariations(raw: string): ParsedVariations {
     if (!entry || typeof entry !== "object") return { ok: false, message: "Item de variação inválido (esperado objeto)." };
     const e = entry as Record<string, unknown>;
     const variationName = cleanText(String(e.nome ?? e.name ?? "").trim());
-    const priceRaw = e.preco != null ? String(e.preco) : e.price_cents != null ? String((Number(e.price_cents) / 100).toFixed(2)) : "";
+    const priceRaw = e.preco != null ? String(e.preco) : e.regular_price != null ? String(e.regular_price) : e.price_cents != null ? String((Number(e.price_cents) / 100).toFixed(2)) : "";
     const priceCents = parseMoneyCents(priceRaw);
     if (priceCents == null) return { ok: false, message: "Variação com preço inválido ou ausente." };
     if (priceCents < 0) return { ok: false, message: "Variação com preço negativo." };
-    const promoRaw = e.preco_promocional != null && e.preco_promocional !== "" ? String(e.preco_promocional) : e.promo_price_cents != null ? String((Number(e.promo_price_cents) / 100).toFixed(2)) : "";
+    const promoRaw = e.preco_promocional != null && e.preco_promocional !== "" ? String(e.preco_promocional) : e.sale_price != null && e.sale_price !== "" ? String(e.sale_price) : e.promo_price_cents != null ? String((Number(e.promo_price_cents) / 100).toFixed(2)) : "";
     const promoPriceCents = promoRaw ? parseMoneyCents(promoRaw) : null;
     if (promoRaw && promoPriceCents == null) return { ok: false, message: "Variação com preço promocional inválido." };
     if (promoPriceCents != null && promoPriceCents < 0) return { ok: false, message: "Variação com preço promocional negativo." };
     const stockRaw = e.estoque != null ? String(e.estoque) : e.stock != null ? String(e.stock) : "0";
     const stock = parseIntSafe(stockRaw);
     if (stock == null || stock < 0) return { ok: false, message: "Variação com estoque inválido." };
+    const weightRaw = e.peso_g != null ? String(e.peso_g) : e.peso != null ? String(e.peso) : e.weight_grams != null ? String(e.weight_grams) : "";
+    const weightGrams = weightRaw ? parseIntSafe(weightRaw) : 0;
+    if (weightGrams == null || weightGrams < 0) return { ok: false, message: "Variação com peso inválido." };
     const attrsRaw = e.atributos ?? e.attributes;
     const attributes: Record<string, string> = {};
     if (attrsRaw && typeof attrsRaw === "object" && !Array.isArray(attrsRaw)) {
@@ -335,6 +353,7 @@ function parseVariations(raw: string): ParsedVariations {
       priceCents,
       promoPriceCents,
       stock,
+      weightGrams: weightGrams ?? 0,
       imageUrl,
     });
   }
@@ -392,8 +411,11 @@ export async function validateAndPreview(
     if (!(header.includes("slug") || header.includes("nome") || header.includes("name"))) {
       errors.push({ line: nonEmpty[0]!.line, code: "missing_header", field: "slug/nome", message: "Cabeçalho exige slug ou nome" });
     }
-    const hasCat = header.some((h) => ["category_slug","categoria_slug","categoryslug"].includes(h));
-    const hasPrice = header.some((h) => ["preco","price","preco_cents","price_cents"].includes(h));
+    const hasCat = header.some((h) => ["category_slug","categoria_slug","categoryslug","categories","category","categoria","categorias"].includes(h));
+    const hasPrice = header.some((h) => ["preco","price","preco_cents","price_cents","regular_price"].includes(h));
+    if (header.includes("regular_price")) {
+      warnings.push("Formato WooCommerce detectado (Regular price/Categories). Confira a condição (novo/usado/seminovo) linha a linha na prévia antes de confirmar — o WooCommerce não exporta esse campo.");
+    }
     if (!hasCat) errors.push({ line: nonEmpty[0]!.line, code: "missing_header", field: "category_slug", message: "Cabeçalho obrigatório ausente: category_slug" });
     if (!hasPrice) errors.push({ line: nonEmpty[0]!.line, code: "missing_header", field: "preco", message: "Cabeçalho obrigatório ausente: preco" });
   } else {
@@ -427,13 +449,30 @@ export async function validateAndPreview(
     let sku = get(mapped, "sku");
     let slug = get(mapped, "slug");
     let name = get(mapped, "nome", "name");
-    const categorySlug = get(mapped, "category_slug", "categoria_slug", "categoryslug");
+    // Categoria: slug direto (nosso formato) ou nome do export WooCommerce
+    // ("Rifles de Airsoft, AEG" / "Cat > Subcat") — slugifica a primeira/última.
+    let categorySlug = get(mapped, "category_slug", "categoria_slug", "categoryslug");
+    if (!categorySlug) {
+      const categoryName = get(mapped, "categories", "category", "categoria", "categorias");
+      if (categoryName) {
+        const first = categoryName.split(",")[0] ?? "";
+        const leaf = first.split(">").pop() ?? first;
+        categorySlug = leaf
+          .trim()
+          .toLowerCase()
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/(^-|-$)/g, "");
+      }
+    }
     const brandSlug = get(mapped, "brand_slug", "marca_slug", "brandslug");
     let condicao = get(mapped, "condicao", "condition").toLowerCase() || "novo";
-    const priceRaw = get(mapped, "preco_cents", "price_cents") || get(mapped, "preco", "price");
-    const promoRaw = get(mapped, "preco_promocional", "promo_cents", "promo");
+    const priceRaw = get(mapped, "preco_cents", "price_cents") || get(mapped, "preco", "price", "regular_price");
+    const promoRaw = get(mapped, "preco_promocional", "promo_cents", "promo", "sale_price");
     const stockRaw = get(mapped, "estoque", "stock") || "0";
     const stockMinRaw = get(mapped, "estoque_minimo", "stock_min") || "0";
+    const weightRaw = get(mapped, "peso_g", "weight_grams", "weight");
 
     // colunas textuais do produto (gravadas no banco e exibidas na vitrine)
     let shortDescription = get(mapped, "descricao", "description");
@@ -441,7 +480,7 @@ export async function validateAndPreview(
     let tags = get(mapped, "tags");
     let estadoConservacao = get(mapped, "estado_conservacao", "conservacao");
     let itensInclusos = get(mapped, "itens_inclusos", "acessorios");
-    const imagesRaw = get(mapped, "imagens", "imagem");
+    const imagesRaw = get(mapped, "imagens", "imagem", "images");
     const variationsRaw = get(mapped, "variacoes", "variations");
     const garantiaRaw = get(mapped, "garantia_dias", "garantia");
     const publishedRaw = get(mapped, "publicado", "published");
@@ -483,6 +522,18 @@ export async function validateAndPreview(
     estadoConservacao = cleanText(estadoConservacao);
     itensInclusos = cleanText(itensInclusos);
 
+    // Export WooCommerce: linha de variação não é produto — o pai deve vir
+    // com preço/estoque próprios ou a coluna `variacoes` (JSON). Recusa
+    // explícita em vez de criar um produto por variação sem querer.
+    if (get(mapped, "type").toLowerCase() === "variation") {
+      rowErrs.push({
+        line,
+        field: "type",
+        code: "unsupported_variation_row",
+        message: "Linha de variação do WooCommerce não é importada como produto. Importe o produto pai (simple) ou use a coluna variacoes (JSON) com preço/estoque de cada variação.",
+      });
+    }
+
     if (!sku) rowErrs.push({ line, field: "sku", code: "missing_sku", message: "SKU ausente." });
     if (sku && sku.length > 64) rowErrs.push({ line, field: "sku", code: "invalid_sku", message: "SKU excede 64 caracteres." });
     if (sku) {
@@ -506,6 +557,11 @@ export async function validateAndPreview(
     const stock = parseIntSafe(stockRaw);
     if (stock == null || !Number.isInteger(stock)) rowErrs.push({ line, field: "estoque", code: "invalid_stock", message: "Estoque inválido.", value: stockRaw });
     else if (stock < 0) rowErrs.push({ line, field: "estoque", code: "negative_stock", message: "Estoque não pode ser negativo.", value: stockRaw });
+
+    const weightGrams = weightRaw ? parseIntSafe(weightRaw) : 0;
+    if (weightRaw && (weightGrams == null || weightGrams < 0)) {
+      rowErrs.push({ line, field: "peso_g", code: "invalid_weight", message: "Peso inválido (gramas inteiros ≥ 0).", value: weightRaw });
+    }
 
     if (!CONDICOES.has(condicao)) rowErrs.push({ line, field: "condicao", code: "invalid_condition", message: "Condição inválida (novo|usado|seminovo).", value: condicao });
 
@@ -580,6 +636,7 @@ export async function validateAndPreview(
       promoPriceCents: promoCents,
       stock: stock ?? 0,
       stockMin: stockMin ?? 0,
+      weightGrams: weightGrams ?? 0,
       published,
       featured,
       ageRestricted,
@@ -711,7 +768,7 @@ export async function confirmAndApply(
           if (jaExiste.length) continue;
           const [variant] = await tx.insert(schema.productVariants).values({
             productId, sku: v.sku, name: v.name || row.name, priceCents: v.priceCents,
-            promoPriceCents: v.promoPriceCents, weightGrams: 0, active: true,
+            promoPriceCents: v.promoPriceCents, weightGrams: v.weightGrams ?? 0, active: true,
           } as any).returning();
           await tx.insert(schema.inventory).values({ variantId: variant!.id, physical: v.stock, reserved: 0, minQuantity: row.stockMin } as any);
         }
@@ -748,7 +805,8 @@ export async function confirmAndApply(
         const hasImagesColumn = r.present.includes("imagens") || r.present.includes("imagem");
         const hasStockColumn = r.present.includes("estoque") || r.present.includes("stock");
         const hasStockMinColumn = r.present.includes("estoque_minimo") || r.present.includes("stock_min");
-        const hasPromoColumn = r.present.includes("preco_promocional") || r.present.includes("promo_cents") || r.present.includes("promo");
+        const hasPromoColumn = r.present.includes("preco_promocional") || r.present.includes("promo_cents") || r.present.includes("promo") || r.present.includes("sale_price");
+        const hasWeightColumn = r.present.includes("peso_g") || r.present.includes("weight_grams") || r.present.includes("weight");
 
         const ex = existingBySku.get(r.sku);
         if (ex) {
@@ -756,6 +814,7 @@ export async function confirmAndApply(
           // `promo_price_cents` só é tocado quando a coluna veio no arquivo — senão o desconto existente é preservado.
           const variantValues: Record<string, unknown> = { name: r.name, priceCents: r.priceCents };
           if (hasPromoColumn) variantValues.promoPriceCents = r.promoPriceCents;
+          if (hasWeightColumn) variantValues.weightGrams = r.weightGrams;
           await tx.update(schema.productVariants)
             .set(variantValues as any)
             .where(eq(schema.productVariants.id, ex.variantId));
@@ -829,7 +888,7 @@ export async function confirmAndApply(
             await insertVariations(r, product!.id);
           } else {
             const [variant] = await tx.insert(schema.productVariants).values({
-              productId: product!.id, sku: r.sku, name: r.name, priceCents: r.priceCents, promoPriceCents: r.promoPriceCents, weightGrams: 0, active: true,
+              productId: product!.id, sku: r.sku, name: r.name, priceCents: r.priceCents, promoPriceCents: r.promoPriceCents, weightGrams: r.weightGrams ?? 0, active: true,
             } as any).returning();
             await tx.insert(schema.inventory).values({ variantId: variant!.id, physical: r.stock, reserved: 0, minQuantity: r.stockMin } as any);
           }

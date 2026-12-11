@@ -199,6 +199,8 @@ export const customers = pgTable(
     name: varchar("name", { length: 120 }).notNull(),
     email: varchar("email", { length: 254 }).notNull(),
     passwordHash: text("password_hash"),
+    /** Revogação de JWT do cliente: token com iat (s) anterior a este instante é inválido após reset de senha. null = nunca redefiniu (tokens antigos válidos). */
+    passwordChangedAt: timestamp("password_changed_at", { withTimezone: true }),
     cpf: varchar("cpf", { length: 11 }),
     phone: varchar("phone", { length: 20 }),
     bornAt: timestamp("born_at", { withTimezone: true }),
@@ -828,7 +830,7 @@ export const auditLogs = pgTable(
   (t) => [
     index("audit_logs_actor_idx").on(t.actorUserId),
     index("audit_logs_entity_idx").on(t.entity, t.entityId),
-    index("audit_logs_created_idx").on(t.createdAt),
+    index("audit_logs_created_idx ").on(t.createdAt),
   ],
 );
 

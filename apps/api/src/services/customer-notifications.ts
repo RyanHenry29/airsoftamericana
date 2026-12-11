@@ -19,6 +19,7 @@ import { mailConfigured, MailSendError, MailNotConfiguredError } from "./passwor
 
 /** Statuses que geram alerto ao cliente. Qualquer outro → sem e-mail. */
 export const CUSTOMER_ALERT_STATUSES: readonly string[] = [
+  "aguardando_pagamento",
   "pagamento_aprovado",
   "separacao",
   "enviado",
@@ -59,6 +60,13 @@ function trackingLine(input: CustomerAlertInput): string {
 
 export function buildCustomerAlert(input: CustomerAlertInput): CustomerAlert | null {
   switch (input.toStatus) {
+    case "aguardando_pagamento":
+      return {
+        kind: "order.recebido",
+        title: "Pedido recebido",
+        severity: "info",
+        body: `Recebemos o pedido ${input.order.number}. O pagamento ainda está pendente — assim que ele for confirmado, avisamos por aqui.`,
+      };
     case "pagamento_aprovado":
       return {
         kind: "order.pagamento_aprovado",
@@ -105,7 +113,7 @@ export function buildCustomerAlert(input: CustomerAlertInput): CustomerAlert | n
     case "chargeback_recebido":
       return {
         kind: "order.disputa",
-        title: orderStatusLabel("em_disputa"),
+        title: orderStatusLabel(input.toStatus),
         severity: "critical",
         body: `Atualização sobre o seu pedido ${input.order.number} (${input.toStatus.replace(/_/g, " ")})${input.reason ? `: ${input.reason}` : ""}.`,
       };
@@ -163,7 +171,7 @@ export async function sendCustomerAlertEmail(
       from: config.MAIL_FROM,
       to: [input.to],
       subject: input.subject,
-      text: `Olá, ${input.name}.\n\n${input.text}\n\n${input.linkLine ?? `Acompanhe seu pedido em ${config.STORE_URL}/rastreamento (número do pedido + e-mail)`}.\n\nAirsoft Americana`,
+      text: `Olá, ${input.name}.\n\n${input.text}\n\n${input.linkLine ?? `Acompanhe seu pedido em ${config.STORE_URL.replace(/\/+$/, "")}/rastreamento (número do pedido + e-mail)`}.\n\nAirsoft Americana`,
     }),
   });
   if (!res.ok) throw new Error(`Falha ao enviar e-mail de alerta: ${res.status}`);

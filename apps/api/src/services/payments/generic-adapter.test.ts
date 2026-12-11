@@ -4,7 +4,8 @@
 // de supportsMethod. fetch mockado — nenhuma rede real.
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import crypto from "node:crypto";
-import { GenericPaymentAdapter } from "./generic-adapter.js";
+import { GenericPaymentAdapter, type GenericGatewayConfig } from "./generic-adapter.js";
+import { GenericGatewayConfigSchema } from "./gateway-config-schema.js";
 
 const CONFIG = {
   baseUrl: "https://gw.example.test",
@@ -42,6 +43,10 @@ describe("GenericPaymentAdapter", () => {
 
     const bare = new GenericPaymentAdapter("gw", { baseUrl: CONFIG.baseUrl, apiKey: CONFIG.apiKey });
     expect(bare.supportsMethod("pix")).toBe(false);
+
+    const empty = new GenericPaymentAdapter("gw", { ...CONFIG, supportedMethods: [] });
+    expect(empty.supportsMethod("pix")).toBe(false);
+    expect(empty.supportsMethod("cartao")).toBe(false);
   });
 
   it("createPayment PIX: monta POST no path configurado e mapeia status", async () => {
@@ -93,6 +98,40 @@ describe("GenericPaymentAdapter", () => {
     expect(adapter.verifyWebhookSignature(body, `sha256=${good}`)).toBe(true);
     expect(adapter.verifyWebhookSignature(body, "curta")).toBe(false);
     expect(adapter.verifyWebhookSignature(body, undefined)).toBe(false);
+  });
+
+  it("verifyWebhookSignature: fail-closed sem webhookSecret (apiKey não é fallback) e sem assinatura sempre false", () => {
+    const body = JSON.stringify({ id: "evt-2" });
+    // Assinatura calculada com a apiKey NÃO pode conferir quando não há
+    // webhookSecret configurado — segredo de webhook é só webhookSecret.
+    const byApiKey = crypto.createHmac("sha256", CONFIG.apiKey).update(body).digest("hex");
+    const noSecret = new GenericPaymentAdapter("gw", { ...CONFIG });
+    expect(noSecret.verifyWebhookSignature(body, byApiKey)).toBe(false);
+    expect(noSecret.verifyWebhookSignature(body, undefined)).toBe(false);
+    expect(noSecret.verifyWebhookSignature(body, "")).toBe(false);
+
+    // Com webhookSecret, ausência de assinatura continua recusando.
+    const withSecret = new GenericPaymentAdapter("gw", { ...CONFIG, webhookSecret: "wh-secret" });
+    expect(withSecret.verifyWebhookSignature(body, undefined)).toBe(false);
+    expect(withSecret.verifyWebhookSignature(body, "")).toBe(false);
+
+    // Legado: config antiga com disableWebhookSignature=true é ignorada.
+    const legacyConfig = { ...CONFIG, webhookSecret: "wh-secret", disableWebhookSignature: true } as unknown as GenericGatewayConfig;
+    const legacy = new GenericPaymentAdapter("gw", legacyConfig);
+    expect(legacy.verifyWebhookSignature(body, undefined)).toBe(false);
+    expect(legacy.verifyWebhookSignature(body, "")).toBe(false);
+  });
+
+  it("schema: campo legado disableWebhookSignature é removido por strip, sem quebrar o parse", () => {
+    const parsed = GenericGatewayConfigSchema.parse({
+      provider: "gw",
+      baseUrl: "https://gw.example.test",
+      apiKey: "k",
+      methods: ["pix"],
+      disableWebhookSignature: true,
+    });
+    expect(parsed).not.toHaveProperty("disableWebhookSignature");
+    expect(parsed.methods).toEqual(["pix"]);
   });
 
   it("refund: só 'estornado' mapeado vira estornado; resto é recusado", async () => {

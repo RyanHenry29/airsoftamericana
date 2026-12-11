@@ -18,7 +18,7 @@ import { checkTraceAuth, traceAuthAllowed } from "./src/lib/trace-auth.js";
 import { describeErrorChain } from "./src/lib/error-chain.js";
 import { corsHeaders, isOriginAllowed } from "./src/lib/cors-origin.js";
 import { clientIp } from "./src/lib/client-ip.js";
-import { csrfGuard } from "./src/lib/csrf.js";
+import { csrfGuard, customerOriginGuard, isCustomerOriginRejected } from "./src/lib/csrf.js";
 import {
   consumeRateLimit,
   loginRateLimitRule,
@@ -37,7 +37,7 @@ import {
   subtreeOf,
 } from "./src/services/taxonomy.js";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
-import { signJwt, verifyJwt, registerAuth } from "./src/middleware/auth.js";
+import { signJwt, verifyJwt, registerAuth, isCustomerTokenRevoked, isIssuedBeforePasswordChange } from "./src/middleware/auth.js";
 import { hashPassword, verifyPasswordDetailed } from "./src/lib/crypto.js";
 import { cartItemSchema, checkoutSchema, loginSchema, orderStatusLabel, registerSchema, shipmentEventLabel } from "@airsoft/shared";
 import { validateCoupon } from "./src/services/coupons.js";
@@ -117,18 +117,13 @@ function isDelegatedPath(path: string, method: string): boolean {
     // (PUT /api/auth/me; GET/POST/PUT/DELETE abaixo). O GET /api/auth/me
     // continua no handler crudo — é chamado em toda página e não precisa
     // do peso do Fastify.
-    // Conta do cliente no Fastify: endereços, avatar (implementação única) e
-    // cancelamento de pedido — sem delegar, o handler cru respondia 404.
-    path.startsWith("/api/customer/") ||
+    path.startsWith("/api/customer/addresses") ||
     (method === "PUT" && path === "/api/auth/me") ||
     // Esqueci a senha: rate-limit e serviço de e-mail vivem no Fastify.
     (method === "POST" && (path === "/api/auth/forgot-password" || path === "/api/auth/reset-password")) ||
     // Diagnóstico detalhado: rota registrada no Fastify (registerHealthDetailed);
     // sem delegar, o handler cru respondia 404 em produção.
-    (method === "GET" && path === "/health/detailed") ||
-    // Reviews/perguntas da PDP: implementação única no Fastify (moderação no
-    // painel); sem delegar, a loja recebia 404 em produção.
-    (path.startsWith("/api/store/products/") && (path.endsWith("/reviews") || path.endsWith("/questions")))
+    (method === "GET" && path === "/health/detailed")
   );
 }
 
@@ -297,6 +292,13 @@ async function getFastifyApp() {
       // conferiam o token — qualquer site com o cookie parecia autorizado.
       app.addHook("preHandler", csrfGuard);
 
+      // CSRF de cliente pela Origin: mutações autenticadas da loja
+      // (/api/auth/me, /api/customer/*, /api/cart/*, /api/checkout,
+      // reviews/questions) só executam com Origin conhecida quando o
+      // cabeçalho vem presente. Sem Origin (server-to-server/teste)
+      // passa; o handler cru aplica a mesma guarda antes de rotear.
+      app.addHook("preHandler", (req) => customerOriginGuard(req as never, config));
+
       // Runtime serverless: pooler em transaction mode (DATABASE_URL_RUNTIME).
       const db = await getDb(runtimeDatabaseUrl(process.env));
       (app as any).db = db;
@@ -383,8 +385,9 @@ async function getFastifyApp() {
         // longevos — reservas abandonadas com a aplicação ligada precisam do
         // intervalo. 15 min, não-reentrante, unref.
         startPaymentMaintenance(db, runMaintenance, { intervalMs: 15 * 60 * 1000 });
-        const { startAbandonedCartJob } = await import("./src/services/abandoned-cart.js");
-        startAbandonedCartJob(db, config);
+        // NOTA: startAbandonedCartJob (abandoned-cart.ts) NÃO entra neste HEAD:
+        // depende de colunas carts.reminder* e campo linkLine ainda não
+        // commitados/migrados. Fiação volta quando a stack estiver completa.
       } catch (err) {
         app.log.warn({ err }, "payment event recovery skipped");
       }
@@ -580,6 +583,13 @@ async function handleRequest(
     });
     res.end();
     return;
+  }
+
+  // Guarda CSRF de cliente (Origin) do handler cru — mesma regra do hook
+  // Fastify. Caminhos delegados passam por ela aqui antes do Fastify;
+  // carrinho/checkout (não delegados) são barrados antes da rota.
+  if (isCustomerOriginRejected(method, path, origin)) {
+    return json(res, 403, { error: { code: "forbidden", message: "Origem não permitida" } });
   }
 
   if (delegated) {
@@ -815,13 +825,17 @@ async function route(
     const body = (await readBody(req)) as { zip?: string; items?: { variantId: string; quantity: number }[]; subtotalCents?: number };
     const zip = (body.zip ?? "").replace(/\D/g, "");
     if (zip.length !== 8) return json(res, 400, { error: { code: "invalid_input", message: "CEP inválido" } });
-    let subtotalCents = body.subtotalCents ?? 0;
+    // Subtotal/peso SÓ do banco (mesma regra da rota Fastify): o
+    // subtotalCents do corpo é ignorado — antes liberava frete grátis forjado.
+    let subtotalCents = 0;
     let weight = 0;
     if (body.items?.length) {
-      for (const item of body.items) {
+      for (const item of body.items.slice(0, 100)) {
+        const qty = Number.isInteger(item.quantity) ? Math.min(999, Math.max(0, item.quantity)) : 0;
+        if (qty === 0) continue;
         const vRows = await db.select().from(schema.productVariants).where(eq(schema.productVariants.id, item.variantId)).limit(1);
         const v = vRows[0];
-        if (v) { subtotalCents += (v.promoPriceCents ?? v.priceCents) * item.quantity; weight += v.weightGrams * item.quantity; }
+        if (v) { subtotalCents += (v.promoPriceCents ?? v.priceCents) * qty; weight += v.weightGrams * qty; }
       }
     }
     // Mesma engine do checkout (services/shipping.ts): cotação em produção
@@ -911,6 +925,10 @@ async function route(
       const found = await db.select().from(schema.customers).where(eq(schema.customers.id, payload.sub)).limit(1);
       const customer = found[0];
       if (!customer) return json(res, 401, { error: { code: "unauthorized", message: "Não autenticado" } });
+      // Revogado por reset de senha posterior ao iat (migration 045).
+      if (isIssuedBeforePasswordChange(payload.iat, customer.passwordChangedAt)) {
+        return json(res, 401, { error: { code: "unauthorized", message: "Token inválido ou expirado" } });
+      }
       return json(res, 200, { customer: publicCustomer(customer) });
     } catch {
       return json(res, 401, { error: { code: "unauthorized", message: "Token inválido ou expirado" } });
@@ -973,6 +991,7 @@ async function route(
     try {
       const payload = await verifyJwt(token);
       if (payload.type !== "customer") return null;
+      if (await isCustomerTokenRevoked(db, payload)) return null;
       return { id: payload.sub };
     } catch { return null; }
   }
@@ -1065,7 +1084,8 @@ async function route(
     if (!variants[0]) return json(res, 404, { error: { code: "not_found", message: "Variante não encontrada" } });
     const invRows = await db.select().from(schema.inventory).where(eq(schema.inventory.variantId, parsed.data.variantId)).limit(1);
     const inv = invRows[0];
-    if (inv && inv.physical - inv.reserved < parsed.data.quantity) return json(res, 409, { error: { code: "insufficient_stock", message: "Estoque insuficiente", available: inv.physical - inv.reserved } });
+    const availableNow = inv ? inv.physical - inv.reserved : 0;
+    if (parsed.data.quantity > availableNow) return json(res, 409, { error: { code: "insufficient_stock", message: "Estoque insuficiente", available: availableNow } });
     const existing = await db.select().from(schema.cartItems).where(eq(schema.cartItems.cartId, cart.id));
     const line = existing.find((i) => i.variantId === parsed.data.variantId);
     if (line) await db.update(schema.cartItems).set({ quantity: parsed.data.quantity }).where(eq(schema.cartItems.id, line.id));

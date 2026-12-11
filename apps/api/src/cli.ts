@@ -1,5 +1,11 @@
+import "./load-env-local.js";
 import { createServer } from "../index.js";
 import { config } from "./config.js";
+
+// Initialize OpenTelemetry in non-test environments
+if (process.env.NODE_ENV !== 'test' && process.env.OTEL_ENABLED !== 'false') {
+  import('./opentelemetry.js').catch(() => {});
+}
 
 /**
  * Entry point HTTP. `server.ts` exporta a factory (usada pelos testes com

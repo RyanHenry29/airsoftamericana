@@ -21,8 +21,7 @@ export const GenericGatewayConfigSchema = z.object({
   webhookSignatureHeader: z.string().optional(),
   webhookSecret: z.string().optional(),
   webhookEchoesAccountId: z.boolean().optional(),
-  disableWebhookSignature: z.boolean().optional(),
-  
+
   // Caminhos da API
   createPaymentPath: z.string().optional(),
   capturePath: z.string().optional(),

@@ -18,7 +18,11 @@
     "db:reset": "tsx src/db/reset-cli.ts",
     "admin:reset-mfa": "tsx src/cli/admin-reset-mfa.ts",
     "admin:set-password": "tsx src/cli/admin-set-password.ts",
-    "e2e:seed": "tsx src/cli/e2e-seed.ts"
+    "e2e:seed": "tsx src/cli/e2e-seed.ts",
+    "catalog:migrate-woo": "tsx src/cli/migrate-woocommerce-catalog.ts",
+    "catalog:rehost": "tsx src/cli/rehost-product-images.ts",
+    "catalog:enrich-weights": "tsx src/cli/enrich-weights-from-specs.ts",
+    "catalog:fix-category-tree": "tsx src/cli/fix-category-tree.ts"
   },
   "dependencies": {
     "@airsoft/shared": "*",
@@ -31,11 +35,11 @@
     "@opentelemetry/api": "^1.9.0",
     "@opentelemetry/auto-instrumentations-node": "^0.84.1",
     "@opentelemetry/exporter-prometheus": "^0.302.0",
+    "@opentelemetry/exporter-trace-otlp-http": "^0.302.0",
     "@opentelemetry/resources": "^3.1.2",
     "@opentelemetry/sdk-node": "^0.302.0",
     "@opentelemetry/semantic-conventions": "^1.45.0",
     "@simplewebauthn/server": "^14.1.0",
-    "@vercel/connect": "^2.10.0",
     "argon2": "^0.45.2",
     "bcryptjs": "^3.0.3",
     "drizzle-orm": "^0.45.4",

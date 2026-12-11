@@ -74,7 +74,7 @@ export async function createPasswordReset(
 
 /** Link absoluto da tela de redefinição — aponta para a loja, nunca para a API. */
 export function resetUrl(config: Config, token: string): string {
-  return `${config.STORE_URL.replace(/\/$/, "")}/redefinir-senha?token=${encodeURIComponent(token)}`;
+  return `${config.STORE_URL.replace(/\/+$/, "")}/redefinir-senha?token=${encodeURIComponent(token)}`;
 }
 
 /**
@@ -170,9 +170,12 @@ export async function consumePasswordReset(
       .returning();
     if (burned.length === 0) return { outcome: "invalid" as const }; // outra requisição chegou antes
 
+    // Revogação de JWT: a partir deste instante, todo aa_customer com iat
+    // anterior é inválido (middleware/auth.ts:isCustomerTokenRevoked).
+    // Logout segue stateless — só a troca de senha revoga.
     await tx
       .update(schema.customers)
-      .set({ passwordHash })
+      .set({ passwordHash, passwordChangedAt: new Date() })
       .where(eq(schema.customers.id, row.customerId));
 
     // guarda recente para auditoria (sem dado sensível)

@@ -26,7 +26,7 @@ import { runMigrationSteps, type MigrationStep, type MigrationRunSummary } from 
  * O hash é conferido por teste (migration-revisions.test.ts): editar o
  * módulo sem bumpar a revisão quebra o CI.
  */
-export const SYNC_SCHEMA_COLUMNS_REVISION = "sha256:692ddfe4c5c193f5827a348c7dd14767";
+export const SYNC_SCHEMA_COLUMNS_REVISION = "sha256:9d147164d4641561237876c21c57b5c0";
 export const MIGRATE_LEGACY_ROLES_REVISION = "sha256:eff4b2ceee87358c3e90462a547757b4";
 export const SYNC_NOT_NULL_REVISION = "sha256:01d4b838779e13c493bea98a57899ccb";
 
@@ -1425,19 +1425,7 @@ export const MIGRATION_STEPS: MigrationStep[] = [
     ],
   },
   {
-    name: "042_cart_reminders",
-    description:
-      "Carrinho abandonado (CAR-06): carimbos do lembrete de 1h/24h para nunca reenviar; índice parcial para a varredura de carrinhos de clientes parados.",
-    statements: [
-      `ALTER TABLE "carts" ADD COLUMN IF NOT EXISTS "reminder_1h_at" timestamptz;`,
-      `ALTER TABLE "carts" ADD COLUMN IF NOT EXISTS "reminder_24h_at" timestamptz;`,
-      `
-      CREATE INDEX IF NOT EXISTS "carts_abandoned_idx"
-      ON "carts" ("updated_at") WHERE "customer_id" IS NOT NULL;`,
-    ],
-  },
-  {
-    name: "043_product_reviews",
+    name: "042_product_reviews",
     description:
       "Avaliações de compradores (PDP-04): nascem pendentes de moderação, uma por cliente/produto, sempre ligadas a um pedido entregue. Só aprovado aparece na loja.",
     statements: [
@@ -1464,6 +1452,18 @@ export const MIGRATION_STEPS: MigrationStep[] = [
     ],
   },
   {
+    name: "043_cart_reminders",
+    description:
+      "Carrinho abandonado (CAR-06): carimbos do lembrete de 1h/24h para nunca reenviar; índice parcial para a varredura de carrinhos de clientes parados.",
+    statements: [
+      `ALTER TABLE "carts" ADD COLUMN IF NOT EXISTS "reminder_1h_at" timestamptz;`,
+      `ALTER TABLE "carts" ADD COLUMN IF NOT EXISTS "reminder_24h_at" timestamptz;`,
+      `
+      CREATE INDEX IF NOT EXISTS "carts_abandoned_idx"
+      ON "carts" ("updated_at") WHERE "customer_id" IS NOT NULL;`,
+    ],
+  },
+  {
     name: "044_product_questions",
     description:
       "Perguntas e respostas na página do produto (PDP-08): nascem pendentes de moderação; só aprovada aparece na loja, com a resposta da equipe quando houver.",
@@ -1485,6 +1485,14 @@ export const MIGRATION_STEPS: MigrationStep[] = [
       `
       CREATE INDEX IF NOT EXISTS "product_questions_product_status_idx"
       ON "product_questions" ("product_id", "status");`,
+    ],
+  },
+  {
+    name: "045_customer_password_changed_at",
+    description:
+      "Revogação de JWT do cliente após reset de senha: customers.password_changed_at marca o instante da troca; token com iat anterior é inválido (null = anterior à migration, tokens seguem válidos até o próximo reset). Logout continua stateless (sem revogação).",
+    statements: [
+      `ALTER TABLE "customers" ADD COLUMN IF NOT EXISTS "password_changed_at" timestamptz;`,
     ],
   },
 ];

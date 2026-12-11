@@ -96,7 +96,11 @@ export async function getDashboard(db: Db, now = new Date()) {
         lowStock: sql<number>`count(*) filter (where ${schema.inventory.physical} - ${schema.inventory.reserved} > 0
           and ${schema.inventory.physical} - ${schema.inventory.reserved} <= ${schema.inventory.minQuantity})`,
       })
-      .from(schema.inventory),
+      .from(schema.inventory)
+      // EST-04: só produto publicado e variante ativa entram no alerta.
+      .innerJoin(schema.productVariants, eq(schema.productVariants.id, schema.inventory.variantId))
+      .innerJoin(schema.products, eq(schema.products.id, schema.productVariants.productId))
+      .where(and(eq(schema.products.published, true), eq(schema.productVariants.active, true))),
     db
       .select({
         variantId: schema.inventory.variantId,
@@ -110,8 +114,12 @@ export async function getDashboard(db: Db, now = new Date()) {
       .innerJoin(schema.productVariants, eq(schema.productVariants.id, schema.inventory.variantId))
       .innerJoin(schema.products, eq(schema.products.id, schema.productVariants.productId))
       .where(
-        sql`${schema.inventory.physical} - ${schema.inventory.reserved} > 0
-          and ${schema.inventory.physical} - ${schema.inventory.reserved} <= ${schema.inventory.minQuantity}`,
+        and(
+          sql`${schema.inventory.physical} - ${schema.inventory.reserved} > 0
+            and ${schema.inventory.physical} - ${schema.inventory.reserved} <= ${schema.inventory.minQuantity}`,
+          eq(schema.products.published, true),
+          eq(schema.productVariants.active, true),
+        ),
       )
       .orderBy(sql`${schema.inventory.physical} - ${schema.inventory.reserved} asc`)
       .limit(5),

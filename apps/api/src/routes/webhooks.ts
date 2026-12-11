@@ -9,6 +9,7 @@ import { applyPaymentEvent, applyChargebackEvent } from "../services/payments/we
 import { audit } from "../lib/audit.js";
 import { applyMelhorEnvioWebhook } from "../services/shipping/melhor-envio-webhook.js";
 import { MELHOR_ENVIO_EVENTS, melhorEnvioWebhookSecretFromEnv, parseMelhorEnvioWebhook, verifyMelhorEnvioSignature } from "../services/shipping/melhor-envio.js";
+import { authRateLimit, type AuthRateLimitRule } from "../middleware/authRateLimit.js";
 
 // Aplicação de eventos vive em services/payments/webhook-events.ts — única
 // fonte que transforma resultado financeiro em estado (AUD-15). A rota só
@@ -54,11 +55,20 @@ function parseStoredEvent(adapter: PaymentAdapter, payload: unknown): Normalized
   }
 }
 
+// Limite leve por IP: protege contra flood/abuso sem atrapalhar retries legítimos do provedor.
+const webhookRateLimitRule: AuthRateLimitRule = {
+  scope: "webhook.ingest",
+  max: 120,
+  windowMs: 60_000,
+  blockMs: 60_000,
+  message: "Muitas notificações em pouco tempo. Tente novamente em instantes.",
+};
+
 export async function registerWebhookRoutes(app: FastifyInstance, db: Db) {
   // Melhor Envio (transportadora): assinatura HMAC-SHA256 do corpo bruto no
   // header X-ME-Signature, com o SECRET DO APLICATIVO. Sem o secret configurado
   // a rota recusa tudo (falha fechada) — nunca aceita evento sem verificação.
-  app.post("/api/webhooks/melhor-envio", async (request, reply) => {
+  app.post("/api/webhooks/melhor-envio", { bodyLimit: 256 * 1024, preHandler: authRateLimit(webhookRateLimitRule) }, async (request, reply) => {
     const rawBody =
       (request as FastifyRequest & { rawBody?: string }).rawBody ??
       (typeof request.body === "string" ? request.body : JSON.stringify(request.body ?? {}));
@@ -128,7 +138,7 @@ export async function registerWebhookRoutes(app: FastifyInstance, db: Db) {
     return reply.send(result);
   });
 
-  app.post("/api/webhooks/:provider", async (request, reply) => {
+  app.post("/api/webhooks/:provider", { bodyLimit: 256 * 1024, preHandler: authRateLimit(webhookRateLimitRule) }, async (request, reply) => {
     const { provider } = request.params as { provider: string };
     await initAdapters(db);
     const adapter = getAdapter(provider);
@@ -328,7 +338,7 @@ export async function registerWebhookRoutes(app: FastifyInstance, db: Db) {
   });
 
   // Health/probe for webhook endpoint
-  app.get("/api/webhooks", async (_req, reply) => {
+  app.get("/api/webhooks", { preHandler: authRateLimit(webhookRateLimitRule) }, async (_req, reply) => {
     await initAdapters(db);
     return reply.send({ ok: true, providers: listAdapters().map((a) => a.provider) });
   });

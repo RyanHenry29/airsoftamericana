@@ -1,6 +1,7 @@
 import { diag, DiagConsoleLogger, DiagLogLevel } from '@opentelemetry/api';
 import { NodeSDK } from '@opentelemetry/sdk-node';
 import { PrometheusExporter } from '@opentelemetry/exporter-prometheus';
+import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http';
 import { getNodeAutoInstrumentations } from '@opentelemetry/auto-instrumentations-node';
 import { resourceFromAttributes } from '@opentelemetry/resources';
 import { SemanticResourceAttributes } from '@opentelemetry/semantic-conventions';
@@ -11,11 +12,32 @@ diag.setLogger(new DiagConsoleLogger(), DiagLogLevel.ERROR);
 const serviceName = process.env.OTEL_SERVICE_NAME || 'airsoft-api';
 const serviceVersion = process.env.OTEL_SERVICE_VERSION || '1.0.0';
 
-const prometheusExporter = new PrometheusExporter({
-  port: 9090,
-  endpoint: '/metrics',
-  // Sem `preventServerStart`, o servidor HTTP do exporter sobe no construtor.
-});
+const prometheusPortRaw = Number(process.env.OTEL_PROMETHEUS_PORT || '9090');
+const prometheusPort =
+  Number.isInteger(prometheusPortRaw) && prometheusPortRaw >= 1 && prometheusPortRaw <= 65535
+    ? prometheusPortRaw
+    : 9090;
+
+const prometheusExporter = new PrometheusExporter(
+  {
+    // Loopback apenas: /metrics expõe telemetria interna sem autenticação —
+    // fora da máquina só via túnel/proxy. (O exporter aceita `host`;
+    // sem ele o bind é em todas as interfaces.)
+    host: '127.0.0.1',
+    port: prometheusPort,
+    endpoint: '/metrics',
+    // Sem `preventServerStart`, o servidor HTTP do exporter sobe no construtor.
+  },
+  (err) => {
+    if (err) console.error(`Prometheus exporter falhou na porta ${prometheusPort}:`, err);
+  },
+);
+
+// Traces só saem com collector configurado — sem endpoint, nenhum span é
+// enviado para lugar nenhum (nada de ruído para localhost:4318 por padrão).
+const otlpEndpoint =
+  process.env.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT || process.env.OTEL_EXPORTER_OTLP_ENDPOINT || '';
+const traceExporter = otlpEndpoint ? new OTLPTraceExporter({ url: otlpEndpoint }) : undefined;
 
 export const otelSdk = new NodeSDK({
   resource: resourceFromAttributes({
@@ -23,9 +45,11 @@ export const otelSdk = new NodeSDK({
     [SemanticResourceAttributes.SERVICE_VERSION]: serviceVersion,
     [SemanticResourceAttributes.SERVICE_NAMESPACE]: 'airsoft-americana',
   }),
-  // Prometheus é exportador de MÉTRICAS — como traceExporter ele nem é aceito
-  // pelos tipos atuais; traces ficam no provider padrão (sem exporter).
+  // Prometheus é exportador de MÉTRICAS (metricReaders). Traces vão ao
+  // collector OTLP apenas quando OTEL_EXPORTER_OTLP_TRACES_ENDPOINT (ou
+  // OTEL_EXPORTER_OTLP_ENDPOINT) está definido.
   metricReaders: [prometheusExporter],
+  ...(traceExporter ? { traceExporter } : {}),
   instrumentations: [
     getNodeAutoInstrumentations({
       '@opentelemetry/instrumentation-http': {
@@ -58,9 +82,9 @@ if (otelStarted) {
       console.log('OpenTelemetry shutdown completed');
     } catch (err) {
       console.error('Error shutting down OpenTelemetry', err);
-    } finally {
-      process.exit(0);
     }
+    // Sem process.exit aqui: quem encerra o processo é o cli.ts (fecha o
+    // Fastify antes). Dois handlers com exit disputariam a corrida.
   };
 
   // Graceful shutdown

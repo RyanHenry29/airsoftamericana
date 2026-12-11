@@ -200,6 +200,8 @@ async function validateFinancialEvent(
     payment: typeof schema.payments.$inferSelect;
     /** Origem do evento (v4): `false` = assinatura não verificada — rejeita. */
     signatureValid?: boolean;
+    /** Linha persistida em `payment_events` (recuperação/reentrega/polling). */
+    eventRowId?: string;
   },
 ): Promise<{ ok: true } | { ok: false; reason: string; detail: unknown }> {
   const { event, payment } = input;
@@ -246,9 +248,19 @@ async function validateFinancialEvent(
 
   // ORIGEM (v4): assinatura NÃO verificada rejeita sem exceção — a aprovação
   // do caminho "nenhum dos lados informa conta" nunca substitui autenticação.
-  // Comparação explícita com `=== true`: `undefined` = verificação não
-  // asserida (chamadas diretas internas); `false` rejeita.
-  if (input.signatureValid === false) {
+  // `false` rejeita sempre. `undefined` (verificação não asserida pelo
+  // chamador) rejeita quando o evento veio de linha persistida
+  // (`eventRowId` presente: recuperação no boot, reentrega e polling do
+  // checkout via applyPendingEventsForPayment) — esses caminhos SEMPRE
+  // afirmam `signatureValid` explicitamente (`row.signatureValid === true`,
+  // logo linha legada NULL vira `false`); omitir aí é reaplicar um evento
+  // persistido sem a prova de origem que a linha já carrega. Chamadas
+  // diretas SEM `eventRowId` (testes que montam o evento em memória, sem
+  // linha) mantêm o comportamento histórico — grep no repo confirma que
+  // nenhum caminho de produção aplica evento financeiro sem afirmar
+  // `signatureValid` (rota: 401 antes + `true`; recuperação/polling:
+  // `row.signatureValid === true`).
+  if (input.signatureValid === false || (input.signatureValid === undefined && input.eventRowId)) {
     return { ok: false, reason: "event_not_authenticated", detail: { guidance: "assinatura do webhook não verificada — evento não pode aprovar pagamento" } };
   }
 
@@ -348,6 +360,12 @@ async function validateFinancialEvent(
   if (effectiveAmount != null && effectiveAmount !== payment.amountCents) {
     return { ok: false, reason: "amount_mismatch", detail: { event: effectiveAmount, charged: payment.amountCents } };
   }
+  // Aprovação sem valor conferido (evento sem amount e adapter sem
+  // queryPayment — MP/PagBank podem omitir) NUNCA aprova: sem valor no
+  // evento nem no gateway, não há como provar que o pago é o cobrado.
+  if (effectiveAmount == null && event.type === "payment.approved") {
+    return { ok: false, reason: "gateway_query_unavailable", detail: { provider: input.provider, cause: "amount_unavailable" } };
+  }
 
   return { ok: true };
 }
@@ -367,7 +385,10 @@ export async function applyPaymentEvent(
      * verificada — evento rejeitado (`event_not_authenticated`), SEM
      * exceção. Em produção a rota de webhook responde 401 antes de aplicar;
      * o campo torna a exigência estrutural também fora da rota (recuperação,
-     * reparo). `undefined` = verificação não asserida (uso direto interno).
+     * reparo). `undefined` = verificação não asserida: rejeita quando há
+     * `eventRowId` (linha persistida/recuperação); sem `eventRowId` (uso
+     * direto interno/teste em memória) vale o comportamento histórico —
+     * nenhum caminho de produção aplica evento financeiro sem afirmar.
      */
     signatureValid?: boolean;
     /**
@@ -898,7 +919,7 @@ export async function applyPendingEventsForPayment(
       event,
       payment: input.payment,
       eventRowId: row.id,
-      signatureValid: row.signatureValid ?? undefined,
+      signatureValid: row.signatureValid === true,
     });
   }
   return last;
@@ -1158,8 +1179,9 @@ export async function recoverPendingEvents(
         }
         continue;
       }
-      if (row.signatureValid === false) {
-        // Origem não autenticada: a disputa NUNCA é aplicada por esse caminho.
+      if (row.signatureValid !== true) {
+        // Origem não autenticada (`false` ou legada NULL): a disputa NUNCA
+        // é aplicada por esse caminho — mesmo critério de validateFinancialEvent.
         rejected++;
         if (claim.attempts >= maxAttempts) {
           if (await deadLetterEvent(db, row, "max_attempts_event_not_authenticated", claim.leaseToken, undefined)) deadLettered++;
@@ -1215,7 +1237,7 @@ export async function recoverPendingEvents(
         payment,
         actorLabel: "recovery:boot",
         eventRowId: row.id,
-        signatureValid: row.signatureValid ?? undefined,
+        signatureValid: row.signatureValid === true,
         leaseToken: claim.leaseToken,
       });
     } catch (err) {

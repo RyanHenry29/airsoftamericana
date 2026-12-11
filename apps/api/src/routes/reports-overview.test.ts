@@ -212,6 +212,55 @@ describe("relatório operacional (overview)", () => {
     expect(Array.isArray(body.stock.deadStock)).toBe(true);
     expect(typeof body.content.noImage).toBe("number");
     expect(Array.isArray(body.content.sample)).toBe(true);
+    expect(typeof body.abandonedCarts.count).toBe("number");
+    expect(typeof body.abandonedCarts.valueCents).toBe("number");
+    expect(Array.isArray(body.abandonedCarts.recent)).toBe(true);
+    await app.close();
+  });
+
+  it("carrinho parado há 2h com itens entra no bloco de abandonados (delta exato)", async () => {
+    const app = await buildApp();
+    const sa = await makeAuthed("superadmin");
+    const url = `/api/admin/reports/overview?from=${DAY}&to=${DAY}`;
+    const get = async () => {
+      const res = await app.inject({ method: "GET", url, cookies: { aa_session: sa.token } });
+      expect(res.statusCode, res.body).toBe(200);
+      return res.json();
+    };
+    const before = await get();
+
+    const suffix = Math.random().toString(36).slice(2, 8);
+    const [cat] = await db
+      .insert(schema.categories)
+      .values({ name: `Cat Relatório ${suffix}`, slug: `cat-rel-${RUN}-${suffix}`, ageRestricted: false, active: true })
+      .returning();
+    const [prod] = await db
+      .insert(schema.products)
+      .values({ name: "Produto Relatório", slug: `prod-rel-${RUN}-${suffix}`, categoryId: cat.id, published: true, condicao: "novo" } as any)
+      .returning();
+    const [variant] = await db
+      .insert(schema.productVariants)
+      .values({ productId: prod.id, sku: `REL-${RUN}-${suffix}`, name: "Unico", priceCents: 5000, active: true })
+      .returning();
+    const email = `abandono-${RUN}-${suffix}@t.local`;
+    const [customer] = await db.insert(schema.customers).values({ name: "Cliente Abandono", email } as any).returning();
+    const [cart] = await db
+      .insert(schema.carts)
+      .values({ customerId: customer.id, updatedAt: new Date(Date.now() - 2 * 3600_000) } as any)
+      .returning();
+    await db.insert(schema.cartItems).values({ cartId: cart.id, variantId: variant.id, quantity: 2 });
+
+    const after = await get();
+    expect(after.abandonedCarts.count - before.abandonedCarts.count).toBe(1);
+    expect(after.abandonedCarts.valueCents - before.abandonedCarts.valueCents).toBe(10000);
+    const mine = after.abandonedCarts.recent.find((c: any) => c.customerEmail === email);
+    expect(mine).toBeTruthy();
+    expect(mine.totalCents).toBe(10000);
+    expect(mine.itemsCount).toBe(2);
+    expect(mine.reminder1hAt).toBeNull();
+    // Não vazar cart_items para os cleanups das outras suítes (FK RESTRICT em variants).
+    await db.execute(`DELETE FROM "cart_items" WHERE "cart_id" = '${cart.id}'`);
+    await db.execute(`DELETE FROM "carts" WHERE "id" = '${cart.id}'`);
     await app.close();
   });
 });

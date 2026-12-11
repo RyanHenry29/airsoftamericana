@@ -1,12 +1,11 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { and, asc, desc, eq, gte, inArray, lt, or, sql } from "drizzle-orm";
 import { appendProductHistory, canSeeCost } from "../services/product-history.js";
-import { moderateQuestion } from "../services/questions.js";
-import { uploadProductImageToStorage } from "../services/supabase-connect.js";
 import { createHash, randomUUID } from "node:crypto";
 import type { Db } from "../db/index.js";
 import { schema } from "../db/index.js";
 import { authMiddleware } from "../middleware/auth.js";
+import { authRateLimit } from "../middleware/authRateLimit.js";
 import { adminGuard, normalizeRole, type Role } from "../lib/rbac.js";
 import { csrfTokenFor, csrfGuard } from "../lib/csrf.js";
 import { listActiveSessions, revokeAllUserSessions, revokeSession } from "../services/sessions.js";
@@ -18,8 +17,12 @@ import { refundPayment, RefundError } from "../services/payments/refund.js";
 import { parseImageSize } from "../lib/image-dims.js";
 import { listAudit } from "../lib/audit.js";
 import { validateAndPreview, confirmAndApply } from "../services/catalog-import.js";
-import { encryptCredentials, decryptCredentials, clearCredentialFailure } from "../services/payments/types.js";
+import { encryptCredentials, decryptCredentials, clearCredentialFailure, listAdapters, getCredentialFailure } from "../services/payments/types.js";
+import { config } from "../config.js";
+import { mailConfigured } from "../services/password-reset.js";
 import { initAdapters } from "../services/payments/index.js";
+import { GenericGatewayConfigSchema } from "../services/payments/gateway-config-schema.js";
+import { moderateQuestion } from "../services/questions.js";
 import { listChargebacks, getChargebackWithEvidence, updateChargebackStatus, addEvidence, exportEvidencePdf } from "../services/chargebacks.js";
 import { transitionOrder, transitionOrderInTx } from "../services/orders.js";
 import { getDashboard } from "../services/dashboard.js";
@@ -27,12 +30,28 @@ import { canTransition, decodeHtmlEntities, maskCpf, maskPhone, ORDER_TRANSITION
 import { sniffImageMime } from "../services/ai-assistant.js";
 import { badRequest } from "../lib/errors.js";
 import { bannerCompat, bannerSelectCols } from "../lib/banner-columns.js";
+import { uploadRateLimitRule } from "./upload.js";
 
 /** Extrai o userId da sessão anexada pelo authMiddleware. */
 function userIdOf(request: FastifyRequest): string {
   const user = (request as any).user as { sub?: string } | undefined;
   if (!user?.sub) throw badRequest("no_user", "Sessão sem usuário.");
   return user.sub;
+}
+
+/**
+ * Erro de dominio (status/statusCode 4xx numerico + code proprio, ex.:
+ * AppError, convites e variante): seguro para expor ao cliente. Qualquer
+ * outro (Drizzle/PG) pode vazar SQL/params na message — nesses casos a rota
+ * responde 500 generico, sem details, e loga o erro internamente.
+ */
+function domainError(err: unknown): { status: number; code: string; message: string } | null {
+  if (!(err instanceof Error)) return null;
+  const e = err as Error & { status?: unknown; statusCode?: unknown; code?: unknown };
+  const status = typeof e.status === "number" ? e.status : typeof e.statusCode === "number" ? e.statusCode : null;
+  if (status === null || status < 400 || status >= 500) return null;
+  if (typeof e.code !== "string" || !e.code) return null;
+  return { status, code: e.code, message: e.message };
 }
 
 /** Request com o payload do JWT anexado pelo authMiddleware. */
@@ -62,9 +81,10 @@ type BannerInput = {
   imageHeight?: number | null;
 };
 
-/** Link de banner: só caminho interno ou URL https — nada de javascript:/data:. */
+/** Link de banner: só caminho interno (sem // protocol-relative) ou URL https — nada de javascript:/data:. */
 function bannerLinkOk(link: string): boolean {
-  return link.startsWith("/") || link.startsWith("https://") || link.startsWith("http://");
+  const internal = link.startsWith("/") && !link.startsWith("//") && !link.startsWith("/\\");
+  return internal || link.startsWith("https://") || link.startsWith("http://");
 }
 
 /**
@@ -356,7 +376,12 @@ export function registerAdminRoutes(app: FastifyInstance, db: Db): void {
       // token cru retornado uma única vez
       reply.status(201).send({ invite: { id: invite.id, email, role, expiresAt: invite.expiresAt, token: invite.token } });
     } catch (e: any) {
-      reply.status(e?.status ?? 400).send({ error: { code: e?.code ?? "invalid_input", message: e?.message || "Falha ao criar convite" } });
+      const domain = domainError(e);
+      if (domain) {
+        return reply.status(domain.status).send({ error: { code: domain.code, message: domain.message || "Falha ao criar convite" } });
+      }
+      request.log.error({ err: e }, "erro nao-dominio sanitizado");
+      return reply.status(500).send({ error: { code: "internal_error", message: "Erro interno" } });
     }
   });
 
@@ -544,7 +569,7 @@ export function registerAdminRoutes(app: FastifyInstance, db: Db): void {
   // ---------------------------------------------------------------- Banner image upload (admin)
   // POST /api/admin/banners/upload — base64 image → validates magic bytes/size → stores in banner_images
   // Returns { uploadId, mime, sizeBytes } for the admin UI to link to a banner.
-  app.post("/api/admin/banners/upload", { bodyLimit: 4 * 1024 * 1024, preHandler: [A, csrfGuard, adminGuard("banners","create")] }, async (request, reply) => {
+  app.post("/api/admin/banners/upload", { bodyLimit: 4 * 1024 * 1024, preHandler: [A, csrfGuard, adminGuard("banners","create"), authRateLimit(uploadRateLimitRule)] }, async (request, reply) => {
     const userId = userIdOf(request);
     const body = request.body as { image: string };
     if (!body?.image) {
@@ -598,7 +623,7 @@ export function registerAdminRoutes(app: FastifyInstance, db: Db): void {
   // Upload de foto de produto (mesmo armazenamento de banner_images):
   // quem cadastra produto (papel estoque) nem sempre pode mexer em banners,
   // então o guard aqui é products:create, não banners:create.
-  app.post("/api/admin/products/images/upload", { bodyLimit: 4 * 1024 * 1024, preHandler: [A, csrfGuard, adminGuard("products","create")] }, async (request, reply) => {
+  app.post("/api/admin/products/images/upload", { bodyLimit: 4 * 1024 * 1024, preHandler: [A, csrfGuard, adminGuard("products","create"), authRateLimit(uploadRateLimitRule)] }, async (request, reply) => {
     const userId = userIdOf(request);
     void userId;
     const body = request.body as { image: string };
@@ -642,65 +667,19 @@ export function registerAdminRoutes(app: FastifyInstance, db: Db): void {
     reply.send({ uploadId: row?.id, mime: row?.mime, sizeBytes: row?.sizeBytes });
   });
 
-  // Upload de foto de produto DIRETO ao Supabase Storage (bucket `produtos`):
-  // credencial curta via Vercel Connect (connector supabase/airsoft-americana)
-  // com fallback para SUPABASE_SERVICE_ROLE_KEY em dev. Devolve a URL pública
-  // pronta para gravar em product_images — sem passar pela tabela de blobs.
-  app.post("/api/admin/products/images/storage-upload", { bodyLimit: 4 * 1024 * 1024, preHandler: [A, csrfGuard, adminGuard("products","create")] }, async (request, reply) => {
-    const body = request.body as { image: string };
-    if (!body?.image) {
-      reply.status(400);
-      reply.send({ error: { code: "invalid_input", message: "Campo 'image' (base64) é obrigatório" } });
-      return;
-    }
-    const MAX_BYTES = 1024 * 1024;
-    const b64 = body.image.startsWith("data:") ? body.image.slice(body.image.indexOf(",") + 1) : body.image;
-    if (!b64 || b64.length > Math.ceil((MAX_BYTES * 4) / 3) + 1024) {
-      reply.status(400);
-      reply.send({ error: { code: "image_too_large", message: "Imagem excede 1 MB. Comprima antes de enviar." } });
-      return;
-    }
-    let buf: Buffer;
-    try {
-      buf = Buffer.from(b64, "base64");
-    } catch {
-      reply.status(400);
-      reply.send({ error: { code: "image_invalid", message: "Imagem em base64 inválida." } });
-      return;
-    }
-    if (buf.length === 0 || buf.length > MAX_BYTES) {
-      reply.status(400);
-      reply.send({ error: { code: "image_too_large", message: "Imagem excede 1 MB." } });
-      return;
-    }
-    const mime = sniffImageMime(buf);
-    if (!mime) {
-      reply.status(400);
-      reply.send({ error: { code: "image_type", message: "Formato não suportado: envie JPEG, PNG ou WebP." } });
-      return;
-    }
-    try {
-      const stored = await uploadProductImageToStorage({ buf, mime, userId: userIdOf(request) });
-      await audit(request, "product.image.storage_uploaded", "products", stored.path);
-      reply.status(201);
-      reply.send({ url: stored.url, path: stored.path, mime, sizeBytes: buf.length, via: stored.via });
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      if (msg.startsWith("storage_not_configured")) {
-        reply.status(503);
-        reply.send({ error: { code: "storage_not_configured", message: "Armazenamento não configurado (Connect ou chave de serviço ausentes)." } });
-        return;
-      }
-      request.log.error({ err }, "storage upload falhou");
-      reply.status(502);
-      reply.send({ error: { code: "storage_upload_failed", message: "Falha ao enviar a imagem ao armazenamento." } });
-    }
-  });
-
   // Arte pública do banner: a loja carrega /api/banners/image/:id direto.
   // Serve SOMENTE upload vinculado a um banner (desktop ou celular), com
   // mime da lista permitida — upload órfão, id inválido e SVG viram 404.
-  app.get("/api/banners/image/:id", async (request, reply) => {
+  // Rate limit leve por IP: endpoint pǧblico que serve bytes do DB.
+  const bannerImageRateLimit = authRateLimit({
+    scope: "store.bannerImage",
+    max: 120,
+    windowMs: 60_000,
+    blockMs: 60_000,
+    message: "Muitas requisições de imagem em pouco tempo. Aguarde um momento e tente de novo.",
+  });
+
+  app.get("/api/banners/image/:id", { preHandler: bannerImageRateLimit }, async (request, reply) => {
     const { id } = request.params as { id: string };
     const notFound = () => {
       reply.status(404);
@@ -916,6 +895,38 @@ export function registerAdminRoutes(app: FastifyInstance, db: Db): void {
     }
     await audit(request, "category.updated", "categories", id);
     reply.send({ category: row });
+  });
+
+  // CAT-12: prévia do impacto de mudar 18+ na categoria (antes de salvar).
+  app.get("/api/admin/categories/:id/age-impact", { preHandler: [A, adminGuard("categories","read")] }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const q = request.query as Record<string, string | undefined>;
+    const next = q.next === "true";
+    const [cat] = await db.select({ id: schema.categories.id, name: schema.categories.name, ageRestricted: schema.categories.ageRestricted }).from(schema.categories).where(eq(schema.categories.id, id)).limit(1);
+    if (!cat) { reply.status(404).send({ error: { code: "not_found", message: "Categoria não encontrada" } }); return; }
+    // Regra efetiva hoje: produto.ageRestricted OR categoria.ageRestricted.
+    // O toggle da categoria só muda o resultado dos produtos que NÃO são 18+ por si.
+    const rows = await db
+      .select({ id: schema.products.id, name: schema.products.name, slug: schema.products.slug, productAgeRestricted: schema.products.ageRestricted })
+      .from(schema.products)
+      .where(eq(schema.products.categoryId, id));
+    const affected = rows.filter((p) => !p.productAgeRestricted);
+    const beforeRestricted = cat.ageRestricted;
+    const willChange = beforeRestricted !== next;
+    const sample = affected.slice(0, 12).map((p) => ({ id: p.id, name: p.name, slug: p.slug }));
+    reply.send({
+      category: { id: cat.id, name: cat.name, ageRestricted: cat.ageRestricted },
+      next,
+      totalProducts: rows.length,
+      affectedCount: willChange ? affected.length : 0,
+      unaffectedOwnFlagCount: rows.length - affected.length,
+      sample,
+      message: !willChange
+        ? "Nenhuma mudança: o valor escolhido já é o atual."
+        : next
+          ? affected.length + " produto(s) desta categoria passarão a exigir 18+ (além de " + (rows.length - affected.length) + " que já exigem por flag própria)."
+          : affected.length + " produto(s) desta categoria deixarão de exigir 18+ por herança da categoria (" + (rows.length - affected.length) + " continuam exigindo por flag própria).",
+    });
   });
 
   // Avaliações (PDP-04): fila de moderação — nasce pendente, só aprovado é público.
@@ -1503,8 +1514,12 @@ await db.delete(schema.categories).where(eq(schema.categories.id, id));
       });
       reply.send(result);
     } catch (err: any) {
-      const status = err?.statusCode || 400;
-      return reply.status(status).send({ error: { code: err?.code || "invalid_input", message: err?.message || "Falha ao atualizar variante." } });
+      const domain = domainError(err);
+      if (domain) {
+        return reply.status(domain.status).send({ error: { code: domain.code, message: domain.message || "Falha ao atualizar variante." } });
+      }
+      request.log.error({ err }, "erro nao-dominio sanitizado");
+      return reply.status(500).send({ error: { code: "internal_error", message: "Erro interno" } });
     }
   });
 
@@ -1572,9 +1587,15 @@ await db.delete(schema.categories).where(eq(schema.categories.id, id));
         return created;
       });
     } catch (err: any) {
-      const status = err?.status ?? err?.statusCode ?? 400;
-      reply.status(status);
-      reply.send({ error: { code: err?.code ?? "invalid_transition", message: err?.message || "Falha ao registrar a expedição." } });
+      const domain = domainError(err);
+      if (domain) {
+        reply.status(domain.status);
+        reply.send({ error: { code: domain.code, message: domain.message || "Falha ao registrar a expedição." } });
+        return;
+      }
+      request.log.error({ err }, "erro nao-dominio sanitizado");
+      reply.status(500);
+      reply.send({ error: { code: "internal_error", message: "Erro interno" } });
       return;
     }
     await audit(request, "shipment.created", "shipments", shipment?.id);
@@ -1816,10 +1837,57 @@ await db.delete(schema.categories).where(eq(schema.categories.id, id));
     });
   });
 
+  // Saúde das integrações (ADM-06): gateway, e-mail e frete num relance —
+  // o endpoint só respondeu porque o banco está de pé; o resto é diagnóstico.
+  app.get("/api/admin/integrations/health", { preHandler: [A, adminGuard("settings", "read")] }, async (_request, reply) => {
+    const enabledRows = await db
+      .select({ provider: schema.gatewayConfigs.provider })
+      .from(schema.gatewayConfigs)
+      .where(eq(schema.gatewayConfigs.enabled, true));
+    const enabledProviders = enabledRows.map((r) => r.provider);
+    const credentialFailures = enabledProviders
+      .map((provider) => ({ provider, reason: getCredentialFailure(provider) }))
+      .filter((f): f is { provider: string; reason: string } => Boolean(f.reason));
+    const emailOk = mailConfigured(config);
+    const shippingTokenConfigured = Boolean(config.MELHOR_ENVIO_TOKEN?.trim());
+    reply.send({
+      generatedAt: new Date().toISOString(),
+      integrations: {
+        database: { status: "ok", detail: "Banco respondendo a esta requisição" },
+        gateway: {
+          status: credentialFailures.length > 0 ? "unhealthy" : "ok",
+          detail:
+            credentialFailures.length > 0
+              ? `${credentialFailures.length} provedor(es) com credencial ilegível`
+              : enabledProviders.length > 0
+                ? "Provedores habilitados carregados"
+                : "Nenhum provedor habilitado",
+          enabledProviders,
+          registeredAdapters: listAdapters().map((a) => a.provider),
+          credentialFailures,
+        },
+        email: {
+          status: emailOk ? "ok" : "unhealthy",
+          detail: emailOk ? "Resend configurado" : "RESEND_API_KEY ausente — e-mails transacionais não saem",
+        },
+        shipping: {
+          status: shippingTokenConfigured ? "ok" : "degraded",
+          detail: shippingTokenConfigured ? "Melhor Envio configurado" : "Sem token do Melhor Envio — tabela interna de frete",
+        },
+      },
+    });
+  });
+
   app.put("/api/admin/gateways/:provider", { preHandler: [A, adminGuard("settings", "update")] }, async (request, reply) => {
     const { provider } = request.params as { provider: string };
     const allowed = new Set(["mercadopago", "pagbank", "cielo"]);
-    if (!allowed.has(provider)) {
+    // PAG-01: gateway genérico (qualquer outro provedor HTTP configurado pelo
+    // lojista) entra pelo mesmo caminho — credenciais cifradas em
+    // credentialsEncrypted, carregado como GenericPaymentAdapter no boot.
+    // "sandbox" nunca é criável pelo painel (só existe na suíte de testes).
+    const isGenericProvider =
+      provider !== "sandbox" && /^[a-z][a-z0-9_-]{1,30}$/.test(provider);
+    if (!allowed.has(provider) && !isGenericProvider) {
       return reply.status(400).send({ error: { code: "invalid_provider", message: "Provedor inválido." } });
     }
     const body = (request.body ?? {}) as Record<string, unknown>;
@@ -1834,16 +1902,70 @@ await db.delete(schema.categories).where(eq(schema.categories.id, id));
     if (body.require3ds !== undefined) patch.require3ds = Boolean(body.require3ds);
     if (body.pixDiscountPercent !== undefined) patch.pixDiscountPercent = normalizePixPercent(body.pixDiscountPercent);
 
+    // Credenciais: strings são aparadas; número/booleano viram texto e
+    // objeto/array (mapeamentos do gateway genérico) são serializados em
+    // JSON — o loader lê tudo como Record<string,string> após decifrar.
+    let cleanedCreds: Record<string, string> | null = null;
     if (body.credentials && typeof body.credentials === "object" && !Array.isArray(body.credentials)) {
-      const creds = body.credentials as Record<string, string>;
       const cleaned: Record<string, string> = {};
-      for (const [k, v] of Object.entries(creds)) {
+      for (const [k, v] of Object.entries(body.credentials as Record<string, unknown>)) {
         if (typeof v === "string" && v.trim()) cleaned[k] = v.trim();
+        else if (typeof v === "number" || typeof v === "boolean") cleaned[k] = String(v);
+        else if (v && typeof v === "object") {
+          const serialized = JSON.stringify(v);
+          if (serialized.length <= 10000) cleaned[k] = serialized;
+        }
       }
-      if (Object.keys(cleaned).length > 0) {
-        patch.credentialsEncrypted = encryptCredentials(cleaned);
-        clearCredentialFailure(provider);
+      if (Object.keys(cleaned).length > 0) cleanedCreds = cleaned;
+    }
+
+    // Gateway genérico: habilitar (ou gravar credenciais) exige o essencial
+    // válido — baseUrl bem-formada, apiKey e métodos conhecidos (PAG-01).
+    // Sem isso o loader nem registra o adapter; melhor recusar na escrita.
+    if (!allowed.has(provider)) {
+      let effectiveCreds: Record<string, string> = cleanedCreds ?? {};
+      if (!cleanedCreds && prev?.credentialsEncrypted) {
+        try {
+          effectiveCreds = decryptCredentials(prev as never);
+        } catch {
+          effectiveCreds = {};
+        }
       }
+      const willBeEnabled = Boolean(patch.enabled ?? prev?.enabled ?? false);
+      if (willBeEnabled || Object.keys(effectiveCreds).length > 0) {
+        const rawMethods = (patch.methods ?? prev?.methods ?? ["pix", "cartao", "boleto"]) as unknown;
+        const methods = Array.isArray(rawMethods)
+          ? rawMethods.map(String).filter((m) => m === "pix" || m === "cartao" || m === "boleto")
+          : [];
+        const parsed = GenericGatewayConfigSchema.safeParse({
+          provider,
+          baseUrl: effectiveCreds.baseUrl ?? "",
+          apiKey: effectiveCreds.apiKey ?? effectiveCreds.token ?? "",
+          accountId: effectiveCreds.accountId,
+          webhookSecret: effectiveCreds.webhookSecret,
+          webhookSignatureHeader: effectiveCreds.webhookSignatureHeader,
+          createPaymentPath: effectiveCreds.createPaymentPath,
+          capturePath: effectiveCreds.capturePath,
+          refundPath: effectiveCreds.refundPath,
+          queryPath: effectiveCreds.queryPath,
+          queryByOrderPath: effectiveCreds.queryByOrderPath,
+          methods,
+        });
+        if (!parsed.success) {
+          return reply.status(400).send({
+            error: {
+              code: "invalid_gateway_config",
+              message: "Configuração do gateway genérico inválida (baseUrl, apiKey e métodos são obrigatórios para habilitar).",
+              details: parsed.error.flatten(),
+            },
+          });
+        }
+      }
+    }
+
+    if (cleanedCreds) {
+      patch.credentialsEncrypted = encryptCredentials(cleanedCreds);
+      clearCredentialFailure(provider);
     }
 
     // Se este virar default, remove default dos outros
@@ -2044,7 +2166,7 @@ await db.delete(schema.categories).where(eq(schema.categories.id, id));
       lt(schema.orders.createdAt, toExclusive),
     );
 
-    const [paidOrders, refundRows, topProductRows, outOfStockRow, lowStockRow, deadCount, deadList, publishedRows, marginRows] =
+    const [paidOrders, refundRows, topProductRows, outOfStockRow, lowStockRow, deadCount, deadList, publishedRows, marginRows, abandonedAgg, abandonedList] =
       await Promise.all([
         db
           .select({
@@ -2129,6 +2251,44 @@ await db.delete(schema.categories).where(eq(schema.categories.id, id));
           LEFT JOIN product_variants pv ON pv.id = oi.variant_id
           LEFT JOIN products p ON p.id = pv.product_id
           WHERE o.status IN (${sql.raw(PAID_SQL)}) AND o.created_at >= ${from.toISOString()}::timestamptz AND o.created_at < ${toExclusive.toISOString()}::timestamptz`),
+        // Carrinhos abandonados (ADM-03/CAR-06): cliente com itens, parado há
+        // 1h+ e sem pedido depois — mesmo recorte do job de lembrete, sem a
+        // exigência de newsletter (relatório interno não envia nada).
+        db.execute(sql`
+          SELECT count(*)::int AS n,
+                 coalesce(sum(s.total_cents), 0)::int AS value_cents,
+                 count(*) FILTER (WHERE s.reminder_1h_at IS NOT NULL)::int AS reminded_1h,
+                 count(*) FILTER (WHERE s.reminder_24h_at IS NOT NULL)::int AS reminded_24h
+          FROM (
+            SELECT c.id, c.reminder_1h_at, c.reminder_24h_at,
+                   coalesce(sum(coalesce(pv.promo_price_cents, pv.price_cents) * ci.quantity), 0)::int AS total_cents
+            FROM carts c
+            JOIN cart_items ci ON ci.cart_id = c.id
+            JOIN product_variants pv ON pv.id = ci.variant_id
+            WHERE c.customer_id IS NOT NULL
+              AND c.updated_at <= now() - interval '1 hour'
+              AND NOT EXISTS (
+                SELECT 1 FROM orders o WHERE o.customer_id = c.customer_id AND o.created_at >= c.updated_at
+              )
+            GROUP BY c.id
+          ) s`),
+        db.execute(sql`
+          SELECT c.id AS cart_id, c.updated_at, c.reminder_1h_at, c.reminder_24h_at,
+                 cu.name AS customer_name, cu.email AS customer_email,
+                 coalesce(sum(ci.quantity), 0)::int AS items_count,
+                 coalesce(sum(coalesce(pv.promo_price_cents, pv.price_cents) * ci.quantity), 0)::int AS total_cents
+          FROM carts c
+          JOIN customers cu ON cu.id = c.customer_id
+          JOIN cart_items ci ON ci.cart_id = c.id
+          JOIN product_variants pv ON pv.id = ci.variant_id
+          WHERE c.customer_id IS NOT NULL
+            AND c.updated_at <= now() - interval '1 hour'
+            AND NOT EXISTS (
+              SELECT 1 FROM orders o WHERE o.customer_id = c.customer_id AND o.created_at >= c.updated_at
+            )
+          GROUP BY c.id, cu.id
+          ORDER BY c.updated_at DESC
+          LIMIT 20`),
       ]);
 
     const rowsOf = (result: unknown): Array<Record<string, unknown>> =>
@@ -2238,6 +2398,22 @@ await db.delete(schema.categories).where(eq(schema.categories.id, id));
       },
       content,
       margin,
+      abandonedCarts: {
+        count: num(rowsOf(abandonedAgg)[0]?.n),
+        valueCents: num(rowsOf(abandonedAgg)[0]?.value_cents),
+        reminded1h: num(rowsOf(abandonedAgg)[0]?.reminded_1h),
+        reminded24h: num(rowsOf(abandonedAgg)[0]?.reminded_24h),
+        recent: rowsOf(abandonedList).map((r) => ({
+          cartId: String(r.cart_id),
+          customerName: String(r.customer_name),
+          customerEmail: String(r.customer_email),
+          itemsCount: num(r.items_count),
+          totalCents: num(r.total_cents),
+          updatedAt: r.updated_at ? new Date(String(r.updated_at)).toISOString() : null,
+          reminder1hAt: r.reminder_1h_at ? new Date(String(r.reminder_1h_at)).toISOString() : null,
+          reminder24hAt: r.reminder_24h_at ? new Date(String(r.reminder_24h_at)).toISOString() : null,
+        })),
+      },
     });
   });
 
@@ -2331,7 +2507,9 @@ await db.delete(schema.categories).where(eq(schema.categories.id, id));
             });
             orderTransition = { attempted: true, to, ok: true };
           } catch (e) {
-            orderTransition = { attempted: true, to, ok: false, reason: e instanceof Error ? e.message : "falha" };
+            const domain = domainError(e);
+            if (!domain) request.log.error({ err: e }, "erro nao-dominio sanitizado");
+            orderTransition = { attempted: true, to, ok: false, reason: domain?.message || "falha" };
           }
         } else if (to && orderTransition.ok !== false) {
           orderTransition = { attempted: true, to, ok: false, reason: `transição inválida de ${order.status} para ${to}` };
@@ -2433,8 +2611,12 @@ await db.delete(schema.categories).where(eq(schema.categories.id, id));
       const detail = await getChargebackWithEvidence(db, id);
       reply.send(detail);
     } catch (e) {
-      const err = e as { status?: number; code?: string; message?: string };
-      return reply.status(err?.status ?? 404).send({ error: { code: err?.code ?? "not_found", message: err?.message ?? "Chargeback não encontrado" } });
+      const domain = domainError(e);
+      if (domain) {
+        return reply.status(domain.status).send({ error: { code: domain.code, message: domain.message || "Chargeback não encontrado" } });
+      }
+      request.log.error({ err: e }, "erro nao-dominio sanitizado");
+      return reply.status(500).send({ error: { code: "internal_error", message: "Erro interno" } });
     }
   });
 
@@ -2455,8 +2637,12 @@ await db.delete(schema.categories).where(eq(schema.categories.id, id));
       const detail = await getChargebackWithEvidence(db, id);
       reply.send(detail);
     } catch (e) {
-      const err = e as { status?: number; code?: string; message?: string };
-      return reply.status(err?.status ?? 400).send({ error: { code: err?.code ?? "bad_request", message: err?.message ?? "Falha ao atualizar chargeback" } });
+      const domain = domainError(e);
+      if (domain) {
+        return reply.status(domain.status).send({ error: { code: domain.code, message: domain.message || "Falha ao atualizar chargeback" } });
+      }
+      request.log.error({ err: e }, "erro nao-dominio sanitizado");
+      return reply.status(500).send({ error: { code: "internal_error", message: "Erro interno" } });
     }
   });
 
@@ -2486,8 +2672,12 @@ await db.delete(schema.categories).where(eq(schema.categories.id, id));
       reply.header("Content-Disposition", `attachment; filename="chargeback-${id}.pdf"`);
       return reply.send(pdf);
     } catch (e) {
-      const err = e as { status?: number; code?: string; message?: string };
-      return reply.status(err?.status ?? 404).send({ error: { code: err?.code ?? "not_found", message: err?.message ?? "Falha ao exportar evidências" } });
+      const domain = domainError(e);
+      if (domain) {
+        return reply.status(domain.status).send({ error: { code: domain.code, message: domain.message || "Falha ao exportar evidências" } });
+      }
+      request.log.error({ err: e }, "erro nao-dominio sanitizado");
+      return reply.status(500).send({ error: { code: "internal_error", message: "Erro interno" } });
     }
   });
 

@@ -16,6 +16,7 @@ import type { Db } from "../db/index.js";
 import { blogPosts } from "../db/schema.js";
 import { authMiddleware } from "../middleware/auth.js";
 import { adminGuard } from "../lib/rbac.js";
+import { authRateLimit } from "../middleware/authRateLimit.js";
 
 const postInputSchema = z.object({
   title: z.string().trim().min(4).max(200),
@@ -39,6 +40,20 @@ const postInputSchema = z.object({
 });
 
 const postPatchSchema = postInputSchema.partial();
+
+// Limite leve para leituras públicas (anti-scraping/DoS). Não altera contratos.
+const publicReadRateLimitRule = {
+  scope: "store.publicRead",
+  max: 180,
+  windowMs: 60_000,
+  blockMs: 60_000,
+  message: "Muitas requisições em pouco tempo. Aguarde um minuto e tente de novo.",
+} as const;
+
+/** Escapa curingas do LIKE/ILIKE: termo "50%" vira busca literal, não coringa. Espelha escapeLike de services/catalog.ts. */
+function escapeLike(value: string): string {
+  return value.replace(/[\\%_]/g, (ch) => `\\${ch}`);
+}
 
 function slugify(value: string): string {
   return value
@@ -75,19 +90,19 @@ function toView(row: typeof blogPosts.$inferSelect) {
 
 export function registerBlogRoutes(app: FastifyInstance, db: Db): void {
   // --------------------------------------------------------------- Publicação
-  app.get("/api/store/blog", async (request, reply) => {
+  app.get("/api/store/blog", { preHandler: authRateLimit(publicReadRateLimitRule) }, async (request, reply) => {
     const q = request.query as Record<string, string | undefined>;
     const page = Math.max(1, Number(q.page ?? 1) || 1);
     const limit = Math.min(50, Math.max(1, Number(q.limit ?? 12) || 12));
-    const search = q.q?.trim();
-    const category = q.category?.trim();
-    const tag = q.tag?.trim();
+    const search = q.q?.trim().slice(0, 120);
+    const category = q.category?.trim().slice(0, 120);
+    const tag = q.tag?.trim().slice(0, 120);
 
     const where: SQL[] = [eq(blogPosts.published, true)];
     if (category) where.push(eq(blogPosts.category, category));
-    if (tag) where.push(ilike(blogPosts.tags, `%${tag}%`));
+    if (tag) where.push(ilike(blogPosts.tags, `%${escapeLike(tag)}%`));
     if (search) {
-      const term = `%${search}%`;
+      const term = `%${escapeLike(search)}%`;
       where.push(or(ilike(blogPosts.title, term), ilike(blogPosts.excerpt, term))!);
     }
     const filter = and(...where);
@@ -113,7 +128,7 @@ export function registerBlogRoutes(app: FastifyInstance, db: Db): void {
     });
   });
 
-  app.get("/api/store/blog/categories", async (request, reply) => {
+  app.get("/api/store/blog/categories", { preHandler: authRateLimit(publicReadRateLimitRule) }, async (request, reply) => {
     const rows = await db
       .select({ category: blogPosts.category, total: count() })
       .from(blogPosts)
@@ -123,8 +138,9 @@ export function registerBlogRoutes(app: FastifyInstance, db: Db): void {
     reply.send({ categories: rows.map((r) => ({ name: r.category, total: r.total })) });
   });
 
-  app.get("/api/store/blog/:slug", async (request, reply) => {
-    const { slug } = request.params as { slug: string };
+  app.get("/api/store/blog/:slug", { preHandler: authRateLimit(publicReadRateLimitRule) }, async (request, reply) => {
+    const { slug: rawSlug } = request.params as { slug: string };
+    const slug = (rawSlug ?? "").slice(0, 120);
     const found = await db
       .select()
       .from(blogPosts)
@@ -161,7 +177,7 @@ export function registerBlogRoutes(app: FastifyInstance, db: Db): void {
 
     const where: SQL[] = [];
     if (search) {
-      const term = `%${search}%`;
+      const term = `%${escapeLike(search)}%`;
       where.push(or(ilike(blogPosts.title, term), ilike(blogPosts.slug, term))!);
     }
     if (status === "published") where.push(eq(blogPosts.published, true));
@@ -314,7 +330,7 @@ export function registerBlogRoutes(app: FastifyInstance, db: Db): void {
     const found = await db
       .select({ slug: blogPosts.slug })
       .from(blogPosts)
-      .where(ilike(blogPosts.slug, `${base}%`));
+      .where(ilike(blogPosts.slug, `${escapeLike(base)}%`));
     const taken = new Set(found.map((f) => f.slug));
     let candidate = base;
     let n = 2;

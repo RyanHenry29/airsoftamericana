@@ -525,7 +525,7 @@ describe("recuperação e idempotência (revisão PR #1, ponto 8)", () => {
     await db.update(schema.payments).set({ status: "aprovado" }).where(eq(schema.payments.id, pay.id));
 
     // Reentrega do MESMO evento: idempotente (already_applied) e marca processedAt.
-    const first = await applyPaymentEvent(db, { provider: "sandbox", event, payment: pay, eventRowId: (inserted[0] as { id: string }).id });
+    const first = await applyPaymentEvent(db, { provider: "sandbox", event, payment: pay, eventRowId: (inserted[0] as { id: string }).id, signatureValid: true });
     expect(first.reason).toBe("already_applied");
     const [evtAfterApply] = await db.select().from(schema.paymentEvents).where(eq(schema.paymentEvents.eventId, event.eventId));
     expect(evtAfterApply!.processedAt).toBeTruthy();
@@ -693,8 +693,8 @@ describe("recuperação e idempotência (revisão PR #1, ponto 8)", () => {
 
     // Duas instâncias processam o MESMO evento (mesma linha) em paralelo.
     const [a, b] = await Promise.all([
-      applyPaymentEvent(db, { provider: "sandbox", event, payment: pay, eventRowId }),
-      applyPaymentEvent(db, { provider: "sandbox", event, payment: pay, eventRowId }),
+      applyPaymentEvent(db, { provider: "sandbox", event, payment: pay, eventRowId, signatureValid: true }),
+      applyPaymentEvent(db, { provider: "sandbox", event, payment: pay, eventRowId, signatureValid: true }),
     ]);
 
     const transitions = [a.orderTransitioned, b.orderTransitioned].filter(Boolean);
@@ -1489,6 +1489,42 @@ describe("vinculação da conta do estabelecimento (revisão v3, ponto D)", () =
     expect(order!.status).toBe("aguardando_pagamento");
     const [payAfter] = await db.select().from(schema.payments).where(eq(schema.payments.orderId, result.orderId));
     expect(payAfter!.status).toBe("pendente");
+  });
+
+  it("signatureValid OMITIDO com eventRowId (linha persistida/recuperação) → event_not_authenticated, nada aprova", async () => {
+    const customerId = await getCustomerId();
+    const variant = await getVariant();
+    await seedSandboxGateway();
+
+    const result = await checkout(db, customerId, variant.id);
+    const [pay] = await db.select().from(schema.payments).where(eq(schema.payments.orderId, result.orderId));
+
+    const event = approvedEvent(pay, 99);
+    const [evtRow] = await db.insert(schema.paymentEvents).values({
+      provider: "sandbox",
+      eventId: event.eventId,
+      type: "payment.approved",
+      payload: JSON.parse(JSON.stringify(event.raw)),
+      signatureValid: true,
+      processedAt: null,
+    }).returning();
+
+    // Evento vindo de linha persistida SEM afirmar a origem: rejeita —
+    // reaplicar evento gravado sem a prova de assinatura que a linha carrega
+    // aprovaria pagamento sem autenticação.
+    const outcome = await applyPaymentEvent(db, {
+      provider: "sandbox",
+      event,
+      payment: pay,
+      eventRowId: evtRow!.id,
+    });
+
+    expect(outcome.applied).toBe(false);
+    expect(outcome.reason).toBe("event_not_authenticated");
+    const [payAfter] = await db.select().from(schema.payments).where(eq(schema.payments.id, pay.id));
+    expect(payAfter!.status).toBe("pendente");
+    const [order] = await db.select().from(schema.orders).where(eq(schema.orders.id, result.orderId));
+    expect(order!.status).toBe("aguardando_pagamento");
   });
 
   it("accountId DIVERGENTE do configurado → account_mismatch", async () => {

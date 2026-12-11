@@ -15,6 +15,8 @@ import { initAdapters } from "./payments/index.js";
 import { applyPendingEventsForPayment } from "./payments/webhook-events.js";
 import { sha256, CredentialDecryptionError } from "../lib/crypto.js";
 import { audit } from "../lib/audit.js";
+import type { Config } from "../config.js";
+import { notifyCustomerOrderStatus } from "./customer-notifications.js";
 import type { CheckoutInput, OrderStatus, PaymentMethod, PaymentStatus } from "@airsoft/shared";
 
 export interface CheckoutResult {
@@ -32,6 +34,7 @@ export interface CheckoutResult {
 }
 
 const checkoutCache = new Map<string, { orderId: string; expiresAt: number }>();
+const CHECKOUT_CACHE_MAX = 2000;
 
 /** Reproduz a resposta de um checkout já processado (idempotência). */
 async function replayCheckout(
@@ -79,6 +82,8 @@ export async function handleCheckout(
     customerId: string;
     ip?: string;
     correlationId?: string;
+    /** Presente só na rota HTTP: habilita o e-mail "pedido recebido" (RAS-03). */
+    config?: Config;
     /** Header Idempotency-Key da requisição (opcional; o fingerprint cobre retry). */
     idempotencyKey?: string;
   },
@@ -98,9 +103,16 @@ export async function handleCheckout(
     }
     if (existingGuest) {
       customerId = existingGuest.id;
+      // Reuso de guest existente só PREENCHE vazios — nunca sobrescreve
+      // nome/CPF/telefone já gravados (e-mail conhecido não pode plantar
+      // dados na ficha de quem já comprou como visitante).
       await db
         .update(schema.customers)
-        .set({ name: guest.name, cpf: guest.cpf ?? existingGuest.cpf, phone: guest.phone ?? existingGuest.phone })
+        .set({
+          name: existingGuest.name?.trim() ? existingGuest.name : guest.name,
+          cpf: existingGuest.cpf ?? guest.cpf ?? null,
+          phone: existingGuest.phone ?? guest.phone ?? null,
+        })
         .where(eq(schema.customers.id, existingGuest.id));
     } else {
       try {
@@ -166,8 +178,13 @@ export async function handleCheckout(
     }
   }
   const cached = checkoutCache.get(fingerprint);
-  if (cached && cached.expiresAt > Date.now()) {
-    return replayCheckout(db, cached.orderId, input);
+  if (cached) {
+    if (cached.expiresAt > Date.now()) {
+      return replayCheckout(db, cached.orderId, input);
+    }
+    // Expirado: expurga na leitura (a canônica é o banco; o cache só
+    // deduplica o retry imediato) — sem isto o Map cresce sem limite.
+    checkoutCache.delete(fingerprint);
   }
 
   // ---- Gateway ANTES de qualquer escrita (AUD-01): sem gateway válido o
@@ -202,7 +219,25 @@ export async function handleCheckout(
     );
   }
 
-  const variantIds = input.items.map((i) => i.variantId);
+  // Agregação explícita por variante ANTES de preço/estoque: linhas
+  // duplicadas [{X,6},{X,6}] viram UMA linha de 12 no pedido e na reserva.
+  // Sem agregar, a checagem de existência caía em 404 por acidente
+  // (variants.length !== itens brutos) e o reserveStock idempotente por
+  // (pedido, variante) ignoraria silenciosamente a 2ª linha.
+  const aggregatedItems: { variantId: string; quantity: number }[] = [];
+  const aggregatedByVariant = new Map<string, { variantId: string; quantity: number }>();
+  for (const item of input.items) {
+    const existing = aggregatedByVariant.get(item.variantId);
+    if (existing) {
+      existing.quantity += item.quantity;
+    } else {
+      const aggregated = { variantId: item.variantId, quantity: item.quantity };
+      aggregatedByVariant.set(item.variantId, aggregated);
+      aggregatedItems.push(aggregated);
+    }
+  }
+
+  const variantIds = aggregatedItems.map((i) => i.variantId);
   const variants = await db.select().from(schema.productVariants).where(sql`${schema.productVariants.id} IN (${sql.join(variantIds.map((id) => sql`${id}`), sql`, `)})`);
   if (variants.length !== variantIds.length) throw notFound("Uma ou mais variantes não existem");
 
@@ -219,7 +254,7 @@ export async function handleCheckout(
   let requiresAgeGate = false;
   const snapshots: { variantId: string; sku: string; name: string; unitPriceCents: number; quantity: number }[] = [];
 
-  for (const item of input.items) {
+  for (const item of aggregatedItems) {
     const variant = variants.find((v) => v.id === item.variantId)!;
     const product = productMap.get(variant.productId)!;
     if (!product || !product.published) throw badRequest("product_unavailable", `Produto indisponível: ${product?.name ?? variant.name}`);
@@ -279,7 +314,9 @@ export async function handleCheckout(
     const commercial = await getCommercialSettings(db);
     const pct = Math.max(0, Math.min(100, Math.round(Number(commercial.pix_discount_percent) || 0)));
     if (pct > 0) {
-      const pixDiscount = Math.floor((subtotalCents * pct) / 100);
+      // Base PÓS-cupom: PIX sobre o subtotal cheio empilhava com cupom forte
+      // e podia passar de 100% do subtotal (total zerado com frete grátis).
+      const pixDiscount = Math.floor(((subtotalCents - discountCents) * pct) / 100);
       amountCents = subtotalCents - discountCents - pixDiscount + shippingCents;
     }
   }
@@ -289,7 +326,7 @@ export async function handleCheckout(
   if (!volumeCheck.allowed) {
     throw conflict("volume_exceeded", volumeCheck.reason ?? "Cota diária de pedidos excedida");
   }
-  const requiresReview = volumeCheck.requiresReview;
+  let requiresReview = volumeCheck.requiresReview;
 
   const orderId = crypto.randomUUID();
   const orderNumber = await nextOrderNumber(db);
@@ -359,6 +396,16 @@ export async function handleCheckout(
         throw e;
       }
 
+      // Volume rechecado DENTRO da transação, logo antes do insert do
+      // pedido: a leitura do início do checkout é TOCTOU contra o teto
+      // global (outro checkout pode ter consumido a cota no intervalo).
+      // Excedeu → mesmo conflict de antes, rollback total da transação.
+      const volumeRecheck = await checkOrderVolume(tx as unknown as Db, { customerId, totalCents: amountCents });
+      if (!volumeRecheck.allowed) {
+        throw conflict("volume_exceeded", volumeRecheck.reason ?? "Cota diária de pedidos excedida");
+      }
+      requiresReview = volumeRecheck.requiresReview;
+
       await tx.insert(schema.orders).values({
         id: orderId,
         number: orderNumber,
@@ -386,7 +433,9 @@ export async function handleCheckout(
         updatedAt: new Date(),
       });
 
-      for (const snap of snapshots) {
+      // Locks de estoque em ordem estável de variantId: dois checkouts com
+      // os mesmos itens em ordens inversas não deadlockam entre si.
+      for (const snap of [...snapshots].sort((a, b) => a.variantId.localeCompare(b.variantId))) {
         await tx.insert(schema.orderItems).values({
           id: crypto.randomUUID(),
           orderId,
@@ -445,6 +494,18 @@ export async function handleCheckout(
       throw conflict("checkout_duplicate", "Checkout idêntico já em processamento");
     }
     throw e;
+  }
+
+  // RAS-03: "pedido recebido" — só no caminho novo (replays retornaram antes).
+  if (context.config) {
+    try {
+      await notifyCustomerOrderStatus(db, context.config, {
+        order: { id: orderId, number: orderNumber, customerId, status: "aguardando_pagamento", totalCents: amountCents },
+        toStatus: "aguardando_pagamento",
+      });
+    } catch (err) {
+      console.error("[checkout] alerta de pedido recebido falhou:", err);
+    }
   }
 
   const priorOrdersLast24h = (
@@ -816,6 +877,13 @@ export async function handleCheckout(
   }
 
   checkoutCache.set(fingerprint, { orderId, expiresAt: Date.now() + 5 * 60 * 1000 });
+  // Teto do cache em memória: acima do limite, remove as entradas mais
+  // antigas (ordem de inserção do Map) até voltar ao teto.
+  while (checkoutCache.size > CHECKOUT_CACHE_MAX) {
+    const oldest = checkoutCache.keys().next().value as string | undefined;
+    if (oldest === undefined) break;
+    checkoutCache.delete(oldest);
+  }
 
   await audit(db, {
     action: "order.created",

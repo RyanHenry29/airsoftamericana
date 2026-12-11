@@ -176,6 +176,129 @@ export const trackRateLimitRule: AuthRateLimitRule = {
 };
 
 /**
+ * Busca pública (sugestões/autocomplete). Sem limite vira vetor de scraping
+ * e carga desnecessária no banco.
+ */
+export const searchRateLimitRule: AuthRateLimitRule = {
+  scope: "store.search",
+  max: 60,
+  windowMs: 60_000,
+  blockMs: 60_000,
+  message: "Muitas buscas em pouco tempo. Aguarde um minuto e tente de novo.",
+};
+
+/**
+ * Aplicação/validação de cupom. Limita tentativa de adivinhar códigos.
+ */
+export const couponRateLimitRule: AuthRateLimitRule = {
+  scope: "store.coupon",
+  max: 20,
+  windowMs: 60_000,
+  blockMs: 5 * 60_000,
+  message: "Muitas tentativas de cupom em pouco tempo. Aguarde alguns minutos e tente de novo.",
+};
+
+/**
+ * Chamados de atendimento (público). Limita spam/flood de tickets e notificações.
+ */
+export const ticketRateLimitRule: AuthRateLimitRule = {
+  scope: "store.ticket",
+  max: 5,
+  windowMs: 10 * 60_000,
+  blockMs: 15 * 60_000,
+  message: "Muitos chamados em pouco tempo. Aguarde alguns minutos e tente de novo.",
+};
+
+/**
+ * Newsletter (público). Limita abuso de inscrição.
+ */
+export const newsletterRateLimitRule: AuthRateLimitRule = {
+  scope: "store.newsletter",
+  max: 10,
+  windowMs: 10 * 60_000,
+  blockMs: 10 * 60_000,
+  message: "Muitas inscrições em pouco tempo. Aguarde alguns minutos e tente de novo.",
+};
+
+/**
+ * Cota��o de frete (p�blico). Limita abuso/scraping de cota��o.
+ */
+export const shippingQuoteRateLimitRule: AuthRateLimitRule = {
+  scope: "store.shippingQuote",
+  max: 30,
+  windowMs: 60_000,
+  blockMs: 5 * 60_000,
+  message: "Muitas cota��es de frete em pouco tempo. Aguarde alguns minutos e tente de novo.",
+};
+
+/**
+ * Checkout (p�blico/autenticado). Limita tentativas de finaliza��o.
+ */
+export const checkoutRateLimitRule: AuthRateLimitRule = {
+  scope: "store.checkout",
+  max: 10,
+  windowMs: 60_000,
+  blockMs: 5 * 60_000,
+  message: "Muitas tentativas de finaliza��o em pouco tempo. Aguarde alguns minutos e tente de novo.",
+};
+
+/**
+ * Redefini��o de senha (consumo do token). Limita for�a bruta contra tokens.
+ */
+export const resetPasswordRateLimitRule: AuthRateLimitRule = {
+  scope: "auth.reset",
+  max: 10,
+  windowMs: 15 * 60_000,
+  blockMs: 15 * 60_000,
+  message: "Muitas tentativas de redefini��o de senha em pouco tempo. Aguarde alguns minutos e tente de novo.",
+};
+
+/**
+ * Muta��es de carrinho (leitura/escrita). Limita abuso automatizado.
+ */
+export const cartMutationRateLimitRule: AuthRateLimitRule = {
+  scope: "store.cart",
+  max: 120,
+  windowMs: 60_000,
+  blockMs: 2 * 60_000,
+  message: "Muitas requisi��es de carrinho em pouco tempo. Aguarde um momento e tente de novo.",
+};
+/**
+ * Endpoints autenticados de conta do cliente (pedidos, perfil, endereços, avatar).
+ * Limita abuso/DoS em rotas que exigem sessão.
+ */
+export const customerAccountRateLimitRule: AuthRateLimitRule = {
+  scope: "store.account",
+  max: 120,
+  windowMs: 60_000,
+  blockMs: 2 * 60_000,
+  message: "Muitas requisições da conta em pouco tempo. Aguarde um momento e tente de novo.",
+};
+
+/**
+ * Upload de avatar do cliente (payload pesado, base64 até 4MB no body).
+ * Mais restrito que as demais rotas de conta.
+ */
+export const avatarUploadRateLimitRule: AuthRateLimitRule = {
+  scope: "store.avatarUpload",
+  max: 10,
+  windowMs: 10 * 60_000,
+  blockMs: 10 * 60_000,
+  message: "Muitos envios de foto em pouco tempo. Aguarde alguns minutos e tente de novo.",
+};
+
+/**
+ * Avalia��es e perguntas de produto. Limita spam.
+ */
+export const reviewQuestionRateLimitRule: AuthRateLimitRule = {
+  scope: "store.reviewQuestion",
+  max: 10,
+  windowMs: 10 * 60_000,
+  blockMs: 10 * 60_000,
+  message: "Muitas publica��es em pouco tempo. Aguarde alguns minutos e tente de novo.",
+};
+
+/**
  * Login do painel. Escopo próprio: as tentativas no admin não competem com
  * o balde do cliente nem com a guarda global de requisições.
  */

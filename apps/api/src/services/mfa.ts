@@ -1,6 +1,6 @@
 // language: TS, file: apps/api/src/services/mfa.ts, target: Fastify 5
 import crypto from "node:crypto";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, lt, or } from "drizzle-orm";
 import * as OTPAuth from "otpauth";
 import type { Db } from "../db/index.js";
 import { schema } from "../db/index.js";
@@ -49,10 +49,22 @@ export function verifyTotp(encryptedSecret: string, token: string): { ok: boolea
 export async function verifyTotpWithReplayGuard(db: Db, userId: string, encryptedSecret: string, token: string): Promise<boolean> {
   const v = verifyTotp(encryptedSecret, token);
   if (!v.ok || v.step === undefined) return false;
-  const [row] = await db.select({ last: schema.users.totpLastUsedStep }).from(schema.users).where(eq(schema.users.id, userId)).limit(1);
-  if (row && row.last !== null && row.last !== undefined && row.last >= v.step) return false; // replay
-  await db.update(schema.users).set({ totpLastUsedStep: v.step }).where(eq(schema.users.id, userId));
-  return true;
+  const step = v.step;
+  // Atômico: um único UPDATE condicional só avança o step quando o gravado é
+  // menor (ou nulo). Corrida com o mesmo código: o Postgres serializa pelo
+  // lock da linha e os perdedores reavaliam o WHERE já com o step novo —
+  // 0 linhas retornadas = replay (ou usuário inexistente).
+  const updated = await db
+    .update(schema.users)
+    .set({ totpLastUsedStep: step })
+    .where(
+      and(
+        eq(schema.users.id, userId),
+        or(isNull(schema.users.totpLastUsedStep), lt(schema.users.totpLastUsedStep, step)),
+      ),
+    )
+    .returning();
+  return updated.length > 0;
 }
 
 export function generateRecoveryCodes(count = 10): { plain: string[]; hashes: string[] } {

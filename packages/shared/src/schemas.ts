@@ -14,10 +14,13 @@ export const emailSchema = z
   .toLowerCase()
   .email("E-mail inválido — confere o formato")
   .max(254, "E-mail longo demais");
+/** Senha de criação/redefinição: 8–128 com letra e número (sem exigir maiúscula/símbolo). */
 export const passwordSchema = z
   .string()
   .min(8, "Mínimo de 8 caracteres")
-  .max(128, "Máximo de 128 caracteres");
+  .max(128, "Máximo de 128 caracteres")
+  .regex(/[A-Za-z]/, "A senha precisa ter pelo menos 1 letra")
+  .regex(/\d/, "A senha precisa ter pelo menos 1 número");
 
 /** No login basta a senha existir — a política de senha vale na criação. */
 export const loginSchema = z.object({
@@ -28,7 +31,13 @@ export const loginSchema = z.object({
 });
 
 export const registerSchema = z.object({
-  name: z.string().trim().min(2, "Coloque seu nome completo").max(120, "Nome longo demais"),
+  name: z
+    .string()
+    .trim()
+    .min(2, "Coloque seu nome completo")
+    .max(120, "Nome longo demais")
+    .transform((v) => v.replace(/\s+/g, " "))
+    .refine((v) => v.split(" ").filter(Boolean).length >= 2, "Digite nome e sobrenome"),
   email: emailSchema,
   password: passwordSchema,
   cpf: z
@@ -83,7 +92,7 @@ export const couponSchema = z.object({
  * são SEMPRE recalculados no servidor.
  */
 export const checkoutSchema = z.object({
-  items: z.array(cartItemSchema).min(1),
+  items: z.array(cartItemSchema).min(1).max(100),
   address: addressSchema,
   paymentMethod: z.enum(PAYMENT_METHODS),
   /** Serviço de frete escolhido pelo cliente (PAC, SEDEX, local). Recalculado no servidor. */

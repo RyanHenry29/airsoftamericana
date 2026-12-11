@@ -4,8 +4,9 @@
 import { and, desc, eq, sql } from "drizzle-orm";
 import type { Db } from "../db/index.js";
 import { schema } from "../db/index.js";
-import { badRequest, conflict, forbidden } from "../lib/errors.js";
+import { badRequest, conflict, forbidden, notFound } from "../lib/errors.js";
 import { decodeHtmlEntities } from "@airsoft/shared";
+import { notifyNewReview } from "./notifications.js";
 
 export interface PublicReview {
   id: string;
@@ -13,6 +14,7 @@ export interface PublicReview {
   title: string | null;
   body: string;
   customerName: string;
+  customerId: string;
   createdAt: Date;
 }
 
@@ -29,6 +31,7 @@ export async function listApprovedReviews(db: Db, productId: string): Promise<Pu
       body: schema.productReviews.body,
       createdAt: schema.productReviews.createdAt,
       customerName: schema.customers.name,
+      customerId: schema.productReviews.customerId,
     })
     .from(schema.productReviews)
     .innerJoin(schema.customers, eq(schema.customers.id, schema.productReviews.customerId))
@@ -41,6 +44,7 @@ export async function listApprovedReviews(db: Db, productId: string): Promise<Pu
     title: r.title ? decodeHtmlEntities(r.title) : null,
     body: decodeHtmlEntities(r.body),
     customerName: firstName(r.customerName),
+    customerId: r.customerId,
     createdAt: r.createdAt,
   }));
 }
@@ -103,4 +107,55 @@ export async function createReview(
     throw conflict("already_reviewed", "Você já avaliou este produto. Uma avaliação por cliente.");
   }
   return created;
+}
+
+export interface ModerateReviewInput {
+  id: string;
+  status: "aprovado" | "rejeitado";
+  adminUserId: string;
+}
+
+/**
+ * Aprova ou rejeita uma avaliação pendente. Dispara notificação quando aprovada.
+ */
+export async function moderateReview(db: Db, input: ModerateReviewInput): Promise<void> {
+  if (input.status !== "aprovado" && input.status !== "rejeitado") {
+    throw badRequest("status_invalid", "Status deve ser 'aprovado' ou 'rejeitado'.");
+  }
+
+  const [updated] = await db
+    .update(schema.productReviews)
+    .set({
+      status: input.status,
+      moderatedAt: new Date(),
+      moderatedBy: input.adminUserId,
+    })
+    .where(eq(schema.productReviews.id, input.id))
+    .returning();
+
+  if (!updated) {
+    throw notFound("Avaliação não encontrada");
+  }
+
+  // Notificar admin quando avaliação é aprovada
+  if (input.status === "aprovado") {
+    const [prodRow] = await db
+      .select({ name: schema.products.name })
+      .from(schema.products)
+      .where(eq(schema.products.id, updated.productId))
+      .limit(1);
+
+    const [custRow] = await db
+      .select({ name: schema.customers.name })
+      .from(schema.customers)
+      .where(eq(schema.customers.id, updated.customerId))
+      .limit(1);
+
+    await notifyNewReview(
+      db,
+      prodRow?.name ?? "Produto",
+      updated.rating,
+      firstName(custRow?.name ?? "Cliente"),
+    );
+  }
 }

@@ -14,6 +14,7 @@ import { migrate } from "../db/migrate.js";
 import { hashPassword } from "../lib/crypto.js";
 import { csrfTokenFor } from "../lib/csrf.js";
 import { createSession, ADMIN_SESSION_COOKIE } from "../services/sessions.js";
+import { refundPayment } from "../services/payments/refund.js";
 
 const RUN = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 
@@ -191,5 +192,70 @@ describe("estorno pelo painel (PAG-04)", () => {
       payload: { reason: "Teste RBAC" },
     });
     expect(res.statusCode, res.body).toBe(403);
+  });
+
+  it("corrida: dois estornos totais simultâneos — só um chama o provedor, o outro é rejeitado na reserva", async () => {
+    const { payment } = await seedPaidPayment("aprovado", 10000);
+    let calls = 0;
+    const slowAdapter = {
+      refund: async () => {
+        calls += 1;
+        await new Promise((r) => setTimeout(r, 80));
+        return { providerRefundId: `slow-${calls}`, status: "estornado" as const };
+      },
+    } as any;
+
+    const input = { paymentId: payment.id, amountCents: 10000, reason: "Corrida de estorno", actorUserId: admin.userId };
+    const results = await Promise.allSettled([
+      refundPayment(db, input, { adapter: slowAdapter }),
+      refundPayment(db, input, { adapter: slowAdapter }),
+    ]);
+
+    const fulfilled = results.filter((r) => r.status === "fulfilled");
+    const rejected = results.filter((r) => r.status === "rejected");
+    expect(fulfilled).toHaveLength(1);
+    expect(rejected).toHaveLength(1);
+    expect((rejected[0] as PromiseRejectedResult).reason).toMatchObject({ code: "invalid_amount" });
+    // A reserva pendente do primeiro bloqueou o segundo ANTES do provedor:
+    // exatamente uma chamada, um único registro concluído.
+    expect(calls).toBe(1);
+
+    const rows = await db.select().from(schema.refunds).where(eq(schema.refunds.paymentId, payment.id));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.providerRefundId).toBeTruthy();
+    const [payRow] = await db.select().from(schema.payments).where(eq(schema.payments.id, payment.id));
+    expect(payRow!.status).toBe("estornado");
+  });
+
+  it("provedor falha: reserva pendente é compensada (apagada) e o restante segue estornável", async () => {
+    const { payment } = await seedPaidPayment("aprovado", 10000);
+    const failing = {
+      refund: async () => {
+        throw new Error("gateway fora do ar");
+      },
+    } as any;
+
+    await expect(
+      refundPayment(db, { paymentId: payment.id, amountCents: 4000, reason: "Falha do provedor", actorUserId: admin.userId }, { adapter: failing }),
+    ).rejects.toMatchObject({ code: "gateway_refund_failed", status: 502 });
+
+    // Nada gravado: a reserva foi apagada, o pagamento segue aprovado e o
+    // valor continua disponível para uma nova tentativa.
+    const afterFail = await db.select().from(schema.refunds).where(eq(schema.refunds.paymentId, payment.id));
+    expect(afterFail).toHaveLength(0);
+    const [payAfter] = await db.select().from(schema.payments).where(eq(schema.payments.id, payment.id));
+    expect(payAfter!.status).toBe("aprovado");
+
+    const okAdapter = { refund: async () => ({ providerRefundId: "retry-1", status: "estornado" as const }) } as any;
+    const retry = await refundPayment(
+      db,
+      { paymentId: payment.id, amountCents: 10000, reason: "Nova tentativa de estorno", actorUserId: admin.userId },
+      { adapter: okAdapter },
+    );
+    expect(retry.paymentStatus).toBe("estornado");
+    expect(retry.refundedCents).toBe(10000);
+    const rows = await db.select().from(schema.refunds).where(eq(schema.refunds.paymentId, payment.id));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.providerRefundId).toBe("retry-1");
   });
 });

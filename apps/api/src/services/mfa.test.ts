@@ -70,6 +70,27 @@ describe("B.2 — MFA TOTP", () => {
     // replay do mesmo código/timestep
     expect(await verifyTotpWithReplayGuard(db, userId, row.totpSecret!, code)).toBe(false);
   });
+
+  it("sob concorrência, o mesmo código só passa uma vez (UPDATE condicional atômico)", async () => {
+    await db.update(schema.users).set({ totpLastUsedStep: null }).where(eq(schema.users.id, userId));
+    const [row] = await db.select().from(schema.users).where(eq(schema.users.id, userId)).limit(1);
+    const code = currentTotp(row.totpSecret!);
+    const results = await Promise.all(
+      Array.from({ length: 10 }, () => verifyTotpWithReplayGuard(db, userId, row.totpSecret!, code)),
+    );
+    expect(results.filter(Boolean)).toHaveLength(1);
+    expect(results.filter((r) => !r)).toHaveLength(9);
+    // sequencial após a corrida continua rejeitado
+    expect(await verifyTotpWithReplayGuard(db, userId, row.totpSecret!, code)).toBe(false);
+  });
+
+  it("usuário inexistente nunca é válido (nenhuma linha atualizada)", async () => {
+    const [row] = await db.select().from(schema.users).where(eq(schema.users.id, userId)).limit(1);
+    const code = currentTotp(row.totpSecret!);
+    expect(
+      await verifyTotpWithReplayGuard(db, "00000000-0000-0000-0000-000000000000", row.totpSecret!, code),
+    ).toBe(false);
+  });
 });
 
 describe("B.2 — códigos de recuperação", () => {

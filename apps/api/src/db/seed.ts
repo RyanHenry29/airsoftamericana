@@ -4,7 +4,7 @@ import bcrypt from "bcryptjs";
 import { pathToFileURL } from "node:url";
 import {
   users, customers, categories, brands, products, productVariants,
-  productSpecs, inventory, homepageSections,
+  productSpecs, productImages, inventory, homepageSections,
   fraudRules, orderVolumeLimits, gatewayConfigs, systemSettings, notifications, dailyMetrics,
 } from "./schema.js";
 import { seedGatewayTemplates } from "./gateway-templates.js";
@@ -82,6 +82,8 @@ export async function seed(db: Db) {
             .insert(productVariants)
             .values({ productId: prod.id, sku: p.sku, name: p.name, priceCents: p.priceCents, promoPriceCents: null, weightGrams: 500, active: true })
             .returning();
+          // CAT-02: sem foto o demo não aparece na vitrine — usa asset real da loja.
+          await db.insert(productImages).values({ productId: prod.id, url: "/produtos/01ff9c9dffb84154.webp", alt: p.name, kind: "image", position: 0 });
           if (variant) {
             await db.insert(inventory).values({ variantId: variant.id, physical: p.stock, reserved: 0, minQuantity: 1 });
             await db.insert(productSpecs).values([

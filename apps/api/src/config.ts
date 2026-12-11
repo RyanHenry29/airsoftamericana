@@ -128,6 +128,43 @@ export function runtimeDatabaseUrl(env: NodeJS.ProcessEnv): string {
 }
 
 /**
+ * Segredo JWT forte o bastante para assinar tokens (e derivar a chave de
+ * cifragem de gateway em dev — lib/crypto.ts). Função pura, como
+ * assertProductionEnv: devolve os problemas e quem chama decide (exit no boot).
+ *
+ * Fail-closed em TODO ambiente exceto "test": segredo ausente, padrão de
+ * desenvolvimento ou curto (< 32 caracteres) recusa o arranque. Antes, fora
+ * de produção o default conhecido era aceito em silêncio — qualquer deploy
+ * esquecido de configurar JWT_SECRET subia com segredo público.
+ */
+export function assertJwtSecretEnv(env: NodeJS.ProcessEnv): EnvProblem[] {
+  const problems: EnvProblem[] = [];
+  const jwt = (env.JWT_SECRET ?? "").trim();
+
+  if (!jwt) {
+    problems.push({
+      variable: "JWT_SECRET",
+      message:
+        "JWT_SECRET ausente — a API não sobe sem segredo de assinatura (fora de teste). Gere com: node -e \"console.log(require('crypto').randomBytes(48).toString('base64url'))\"",
+    });
+  } else if (jwt === DefaultJwtSecret) {
+    problems.push({
+      variable: "JWT_SECRET",
+      message:
+        "JWT_SECRET ainda é o valor padrão de desenvolvimento (conhecido publicamente no código) — troque por um segredo gerado aleatoriamente.",
+    });
+  } else if (jwt.length < 32) {
+    problems.push({
+      variable: "JWT_SECRET",
+      message:
+        `JWT_SECRET fraco — ${jwt.length} caractere(s); o mínimo é 32 caracteres de segredo gerado aleatoriamente. Gere com: node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"`,
+    });
+  }
+
+  return problems;
+}
+
+/**
  * Checklist de arranque em produção.
  *
  * Função pura: recebe o ambiente e devolve a lista de problemas. Quem chama
@@ -136,20 +173,7 @@ export function runtimeDatabaseUrl(env: NodeJS.ProcessEnv): string {
 export function assertProductionEnv(env: NodeJS.ProcessEnv): EnvProblem[] {
   const problems: EnvProblem[] = [];
 
-  const jwt = (env.JWT_SECRET ?? "").trim();
-  if (!jwt) {
-    problems.push({
-      variable: "JWT_SECRET",
-      message:
-        "JWT_SECRET ausente — a API não sobe sem segredo de assinatura. Gere com: node -e \"console.log(require('crypto').randomBytes(48).toString('base64url'))\"",
-    });
-  } else if (jwt === DefaultJwtSecret) {
-    problems.push({
-      variable: "JWT_SECRET",
-      message:
-        "JWT_SECRET ainda é o valor padrão de desenvolvimento — troque por um segredo gerado antes de subir em produção.",
-    });
-  }
+  problems.push(...assertJwtSecretEnv(env));
 
   const key = (env.GATEWAY_SECRETS_KEY ?? "").trim();
   if (!key) {
@@ -243,6 +267,19 @@ if (parsed.data.NODE_ENV === "production") {
   if (problems.length > 0) {
     console.error(
       `A API recusou subir em produção (${problems.length} problema(s) de configuração):\n` +
+        problems.map((p) => `  - [${p.variable}] ${p.message}`).join("\n"),
+    );
+    process.exit(1);
+  }
+} else if (parsed.data.NODE_ENV !== "test") {
+  // Fail-closed do JWT também fora de produção: sem segredo forte, nem o dev
+  // sobe. GATEWAY_SECRETS_KEY NÃO é exigida aqui de propósito — em dev ela é
+  // derivada do JWT_SECRET (lib/crypto.ts), e este gate garante que esse JWT
+  // é forte. Produção continua exigindo a chave própria (assertProductionEnv).
+  const problems = assertJwtSecretEnv(process.env);
+  if (problems.length > 0) {
+    console.error(
+      `A API recusou subir (${problems.length} problema(s) de configuração do segredo JWT):\n` +
         problems.map((p) => `  - [${p.variable}] ${p.message}`).join("\n"),
     );
     process.exit(1);

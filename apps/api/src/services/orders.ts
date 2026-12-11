@@ -7,6 +7,9 @@ import { badRequest, conflict, notFound } from "../lib/errors.js";
 import { audit } from "../lib/audit.js";
 import { releaseStock, consumeStock } from "./inventory.js";
 import { notifyCustomerOrderStatus, CUSTOMER_ALERT_STATUSES } from "./customer-notifications.js";
+import { decrementCouponUsage } from "./coupons.js";
+import { createNotification } from "./notifications.js";
+import type { NotificationKind } from "./notifications.js";
 
 function today(): string {
   return new Date().toISOString().slice(0, 10);
@@ -168,6 +171,26 @@ export async function transitionOrderInTx(
         reason: `Pedido ${input.to}`,
       });
     }
+
+    // Estorno do cupom no cancelamento por recusa (checkout → recusado →
+    // cancelado, webhook, expiração): o incremento do checkout aconteceu,
+    // mas o pedido nunca foi pago — o uso é devolvido UMA vez, nesta mesma
+    // transação (a transição só executa uma vez: repetir o cancelamento
+    // cai no retorno idempotente acima). Cancelamento administrativo
+    // (actorUserId presente — painel) e pedido sem cupom NÃO estornam:
+    // pedido antigo sem couponCode não tem uso a devolver.
+    if (input.to === "cancelado" && !input.actorUserId && order.couponCode?.trim()) {
+      const normalizedCode = order.couponCode.trim().toUpperCase();
+      const couponRows = await tx
+        .select({ id: schema.coupons.id })
+        .from(schema.coupons)
+        .where(sql`upper(${schema.coupons.code}) = ${normalizedCode}`)
+        .limit(1);
+      const coupon = couponRows[0];
+      if (coupon) {
+        await decrementCouponUsage(tx as unknown as Db, coupon.id);
+      }
+    }
   }
 
   // Envio é o momento em que a mercadoria sai de fato do estoque: baixa o
@@ -247,7 +270,58 @@ export async function transitionOrder(db: Db, input: TransitionInput): Promise<b
     ip: input.ip,
   });
 
+  // Notificar admin sobre mudanças importantes de status
+  if (["aguardando_pagamento", "pagamento_aprovado", "cancelado", "enviado", "entregue"].includes(input.to)) {
+    const [orderRow] = await db
+      .select()
+      .from(schema.orders)
+      .where(eq(schema.orders.id, input.orderId))
+      .limit(1);
+    if (orderRow) {
+      // Buscar nome do cliente
+      const [cust] = await db.select({ name: schema.customers.name }).from(schema.customers).where(eq(schema.customers.id, orderRow.customerId)).limit(1);
+      await notifyAdminOnStatusChange(db, {
+        id: orderRow.id,
+        number: orderRow.number,
+        customerId: orderRow.customerId,
+        totalCents: orderRow.totalCents,
+        status: orderRow.status,
+        customerName: cust?.name,
+      }, input.to);
+    }
+  }
+
   return true;
+}
+
+// Helper para criar notificação admin após transição de pedido
+async function notifyAdminOnStatusChange(db: Db, order: { id: string; number: string; customerId: string; totalCents: number; status: string; customerName?: string }, toStatus: string) {
+  const orderNum = order.number;
+  const customerName = order.customerName ?? "Cliente";
+  const totalFormatado = (order.totalCents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+  if (toStatus === "aguardando_pagamento") {
+    await createNotification(db, {
+      kind: "order_created",
+      title: "Novo pedido recebido",
+      body: `Pedido #${orderNum} de ${customerName} — ${totalFormatado}`,
+      severity: "info",
+    });
+  } else if (toStatus === "pagamento_aprovado") {
+    await createNotification(db, {
+      kind: "order_paid",
+      title: "Pagamento aprovado",
+      body: `Pedido #${orderNum} de ${customerName} aprovado — ${totalFormatado}`,
+      severity: "info",
+    });
+  } else if (toStatus === "cancelado") {
+    await createNotification(db, {
+      kind: "order_cancelled",
+      title: "Pedido cancelado",
+      body: `Pedido #${orderNum} de ${customerName} foi cancelado`,
+      severity: "warning",
+    });
+  }
 }
 
 export interface VolumeUsage {

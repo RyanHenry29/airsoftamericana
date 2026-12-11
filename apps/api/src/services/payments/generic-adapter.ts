@@ -243,9 +243,13 @@ export class GenericPaymentAdapter implements PaymentAdapter {
   }
 
   verifyWebhookSignature(rawBody: string, signature: string | undefined, context?: WebhookSignatureContext): boolean {
-    if (!signature) return this.config.disableWebhookSignature ?? false;
-    
-    const secret = this.config.webhookSecret ?? this.config.apiKey ?? '';
+    // Fail-closed: sem assinatura nunca confere — não existe flag para
+    // desligar a verificação. Segredo é só o de webhook; apiKey NÃO serve
+    // como fallback (credenciais distintas, vazamento de uma não pode
+    // forjar a outra).
+    if (!signature) return false;
+
+    const secret = this.config.webhookSecret ?? '';
     if (!secret) return false;
 
     const expectedSignature = crypto
@@ -419,7 +423,6 @@ export interface GenericGatewayConfig {
   webhookSignatureHeader?: string;
   webhookSecret?: string;
   webhookEventTypeField?: string;
-  disableWebhookSignature?: boolean;
   webhookEchoesAccountId?: boolean;
   
   // Campos específicos

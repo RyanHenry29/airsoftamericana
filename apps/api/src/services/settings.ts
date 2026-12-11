@@ -16,6 +16,8 @@ export type CommercialSettings = {
   installment_interest_free: boolean;
   min_installment_cents: number;
   free_shipping_from_cents: number;
+  /** Prazo de manuseio/postagem em dias úteis somado ao prazo da transportadora (FRE-01/FRE-08). */
+  handling_days?: number;
   shipping_carriers: string[];
   whatsapp: string;
   email: string;
@@ -31,6 +33,7 @@ export const DEFAULT_COMMERCIAL: CommercialSettings = {
   installment_interest_free: false,
   min_installment_cents: 0,
   free_shipping_from_cents: 0,
+  handling_days: 0,
   shipping_carriers: [],
   whatsapp: "",
   email: "",

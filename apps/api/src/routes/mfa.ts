@@ -1,5 +1,5 @@
 // language: TS, file: apps/api/src/routes/mfa.ts, target: Fastify 5
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { and, eq, isNull } from "drizzle-orm";
 import {
   generateRegistrationOptions,
@@ -44,6 +44,31 @@ export function registerMfaRoutes(app: FastifyInstance, db: Db): void {
   const rpID = rpIdFromUrl(config.ADMIN_URL || config.STORE_URL || "http://localhost:3001");
   const origin = config.ADMIN_URL || `http://localhost:3001`;
 
+  // Step-up para ações que trocam o fator de autenticação: sessão verificada
+  // há <5min OU TOTP atual. Sem isto, sessão sequestrada re-matricula o
+  // autenticador do atacante e ganha persistência (setup sobrescrevia o
+  // segredo sem reautenticar).
+  async function requireStepUp(
+    request: FastifyRequest,
+    reply: FastifyReply,
+    userSub: string,
+    mfaVerifiedAt: Date | null | undefined,
+  ): Promise<boolean> {
+    const recent = mfaVerifiedAt && Date.now() - new Date(mfaVerifiedAt).getTime() < 5 * 60 * 1000;
+    if (recent) return true;
+    const body = (request.body ?? {}) as { totpCode?: string };
+    if (!body.totpCode) {
+      reply.status(403).send({ error: { code: "reauth_required", message: "Reautenticação necessária para trocar o autenticador" } });
+      return false;
+    }
+    const [row] = await db.select().from(schema.users).where(eq(schema.users.id, userSub)).limit(1);
+    if (!row?.totpSecret || !(await verifyTotpWithReplayGuard(db, userSub, row.totpSecret, String(body.totpCode)))) {
+      reply.status(401).send({ error: { code: "mfa_invalid", message: "Código de reautenticação inválido" } });
+      return false;
+    }
+    return true;
+  }
+
   // Status (permitido durante gate)
   app.get("/api/admin/mfa/status", { preHandler: [A] }, async (request, reply) => {
     const user = (request as any).user as { sub: string; mfaEnabled: boolean };
@@ -61,6 +86,10 @@ export function registerMfaRoutes(app: FastifyInstance, db: Db): void {
   // ---- TOTP setup (gera segredo + URI; não habilita até confirmar)
   app.post("/api/admin/mfa/totp/setup", { preHandler: [A] }, async (request, reply) => {
     const user = (request as any).user as { sub: string; email: string };
+    const session = (request as any).session as { mfaVerifiedAt: Date | null };
+    // Já tem MFA ativo: trocar o autenticador exige step-up (recente ou TOTP atual).
+    const [existing] = await db.select().from(schema.users).where(eq(schema.users.id, user.sub)).limit(1);
+    if (existing?.mfaEnabled && !(await requireStepUp(request, reply, user.sub, session?.mfaVerifiedAt))) return;
     const setup = generateTotpSetup(user.email);
     // guarda segredo cifrado temporariamente no próprio user.totpSecret mas mantém mfaEnabled false
     // (substitui a cada setup; só vira "ativo" no confirm)
@@ -163,7 +192,10 @@ export function registerMfaRoutes(app: FastifyInstance, db: Db): void {
   // ---- WebAuthn register verify
   app.post("/api/admin/mfa/webauthn/register/verify", { preHandler: [A] }, async (request, reply) => {
     const user = (request as any).user as { sub: string };
-    const session = (request as any).session as { id: string; mfaChallenge?: string | null };
+    const session = (request as any).session as { id: string; mfaChallenge?: string | null; mfaVerifiedAt?: Date | null };
+    // Passkey nova sobre conta já com MFA: step-up antes de registrar.
+    const [existingUser] = await db.select().from(schema.users).where(eq(schema.users.id, user.sub)).limit(1);
+    if (existingUser?.mfaEnabled && !(await requireStepUp(request, reply, user.sub, session?.mfaVerifiedAt))) return;
     const [sess] = await db.select().from(schema.sessions).where(eq(schema.sessions.id, session.id)).limit(1);
     const expectedChallenge = sess?.mfaChallenge;
     if (!expectedChallenge) return reply.status(400).send({ error: { code: "mfa_challenge_missing", message: "Desafio ausente — inicie o registro novamente" } });

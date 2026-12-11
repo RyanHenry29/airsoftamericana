@@ -8,7 +8,7 @@ import { getCompanyData } from "../services/settings.js";
 import { registerBlogRoutes } from "./blog.js";
 import { decodeHtmlEntities, orderStatusLabel, shipmentEventLabel } from "@airsoft/shared";
 import { trackingUrlFor } from "../services/shipping.js";
-import { authRateLimit, trackRateLimitRule } from "../middleware/authRateLimit.js";
+import { authRateLimit, trackRateLimitRule, searchRateLimitRule, ticketRateLimitRule } from "../middleware/authRateLimit.js";
 import {
   childrenOf,
   countProductsByCategory,
@@ -26,6 +26,15 @@ const SORTS: SortKey[] = [
   "bestsellers",
 ];
 
+// Limite leve para leituras públicas (anti-scraping/DoS). Não altera contratos.
+const publicReadRateLimitRule = {
+  scope: "store.publicRead",
+  max: 180,
+  windowMs: 60_000,
+  blockMs: 60_000,
+  message: "Muitas requisições em pouco tempo. Aguarde um minuto e tente de novo.",
+} as const;
+
 function intParam(value: string | undefined): number | undefined {
   if (value == null || value === "") return undefined;
   const parsed = Number.parseInt(value, 10);
@@ -38,7 +47,7 @@ function intParam(value: string | undefined): number | undefined {
  */
 export function registerStorefrontRoutes(app: FastifyInstance, db: Db): void {
   // ---------------------------------------------------------------- Home
-  app.get("/api/store/home", async (_request, reply) => {
+  app.get("/api/store/home", { preHandler: authRateLimit(publicReadRateLimitRule) }, async (_request, reply) => {
     reply.send(await buildHome(db));
   });
 
@@ -49,20 +58,25 @@ export function registerStorefrontRoutes(app: FastifyInstance, db: Db): void {
     const limit = Math.min(60, Math.max(1, intParam(q.limit) ?? 24));
     const sort = (SORTS.includes(q.sort as SortKey) ? q.sort : "featured_first") as SortKey;
 
-    const condRaw = (q.condicao ?? q.condition ?? "").trim();
+    const category = (q.categoria ?? q.category ?? "").trim().slice(0, 120) || undefined;
+    const brand = (q.brand ?? "").trim().slice(0, 120) || undefined;
+    const search = (q.q ?? "").trim().slice(0, 120) || undefined;
+    const specKey = (q.specKey ?? "").trim().slice(0, 80) || undefined;
+    const specValue = (q.specValue ?? "").trim().slice(0, 120) || undefined;
+    const condRaw = (q.condicao ?? q.condition ?? "").trim().slice(0, 20);
     const condicao = condRaw === "novo" || condRaw === "usado" || condRaw === "seminovo" ? condRaw : undefined;
     const result = await listProducts(db, {
-      category: q.categoria ?? q.category,
-      brand: q.brand,
-      q: q.q,
+      category,
+      brand,
+      q: search,
       sort,
       page,
       limit,
       minPriceCents: intParam(q.minPrice),
       maxPriceCents: intParam(q.maxPrice),
       onlyAvailable: q.disponivel === "1" || q.disponivel === "true",
-      specKey: q.specKey,
-      specValue: q.specValue,
+      specKey,
+      specValue,
       condicao,
     });
 
@@ -77,8 +91,9 @@ export function registerStorefrontRoutes(app: FastifyInstance, db: Db): void {
   });
 
   // ---------------------------------------------------------------- Produto
-  app.get("/api/store/products/:slug", async (request, reply) => {
-    const { slug } = request.params as { slug: string };
+  app.get("/api/store/products/:slug", { preHandler: authRateLimit(publicReadRateLimitRule) }, async (request, reply) => {
+    const { slug: rawSlug } = request.params as { slug: string };
+    const slug = (rawSlug ?? "").slice(0, 160);
     const found = await getProductBySlug(db, slug);
     if (!found) {
       reply.status(404);
@@ -87,12 +102,19 @@ export function registerStorefrontRoutes(app: FastifyInstance, db: Db): void {
     }
 
     // Relacionados/compatíveis completos (preço, foto, estoque) para vitrine.
+    // Sem relação curada, cai para a mesma categoria (comportamento do
+    // WooCommerce do site real): PDP de produto novo não nasce sem relacionados.
     const relatedIds = found.related.map((r) => r.id);
     const compatibleIds = (found.compatibleIds ?? []) as string[];
-    const [relatedFull, compatibleFull] = await Promise.all([
+    const [relatedInit, compatibleFull] = await Promise.all([
       relatedIds.length ? (await listProducts(db, { ids: relatedIds, page: 1, limit: relatedIds.length })).products : Promise.resolve([]),
       compatibleIds.length ? (await listProducts(db, { ids: compatibleIds, page: 1, limit: compatibleIds.length })).products : Promise.resolve([]),
     ]);
+    let relatedFull = relatedInit;
+    if (!relatedFull.length && found.product.categorySlug) {
+      const fb = await listProducts(db, { category: found.product.categorySlug, sort: "featured_first", page: 1, limit: 5 });
+      relatedFull = fb.products.filter((p) => p.slug !== slug).slice(0, 4);
+    }
     const orderR = new Map(relatedIds.map((id, index) => [id, index]));
     relatedFull.sort((a, b) => (orderR.get(a.id) ?? 0) - (orderR.get(b.id) ?? 0));
     const orderC = new Map(compatibleIds.map((id, index) => [id, index]));
@@ -102,7 +124,7 @@ export function registerStorefrontRoutes(app: FastifyInstance, db: Db): void {
   });
 
   // ---------------------------------------------------------------- Taxonomia
-  app.get("/api/store/categories", async (_request, reply) => {
+  app.get("/api/store/categories", { preHandler: authRateLimit(publicReadRateLimitRule) }, async (_request, reply) => {
     const rows = await db
       .select()
       .from(schema.categories)
@@ -138,7 +160,7 @@ export function registerStorefrontRoutes(app: FastifyInstance, db: Db): void {
     reply.send(tree);
   });
 
-  app.get("/api/store/brands", async (_request, reply) => {
+  app.get("/api/store/brands", { preHandler: authRateLimit(publicReadRateLimitRule) }, async (_request, reply) => {
     const rows = await db
       .select()
       .from(schema.brands)
@@ -171,8 +193,9 @@ export function registerStorefrontRoutes(app: FastifyInstance, db: Db): void {
   // O menu navega por departamento, categoria E subcategoria (o slug é
   // hierárquico). A rota resolve qualquer nível e devolve a subárvore
   // inteira — resolver só a raiz dava 404 em todo link de subcategoria.
-  app.get("/api/store/departments/:slug", async (request, reply) => {
-    const { slug } = request.params as { slug: string };
+  app.get("/api/store/departments/:slug", { preHandler: authRateLimit(publicReadRateLimitRule) }, async (request, reply) => {
+    const { slug: rawSlug } = request.params as { slug: string };
+    const slug = (rawSlug ?? "").slice(0, 160);
     const nodes = await loadTaxonomy(db);
     const node = findBySlug(nodes, slug);
     if (!node) {
@@ -226,13 +249,86 @@ export function registerStorefrontRoutes(app: FastifyInstance, db: Db): void {
   });
 
   // ---------------------------------------------------------------- Condições comerciais
-  app.get("/api/store/settings", async (_request, reply) => {
+  app.get("/api/store/settings", { preHandler: authRateLimit(publicReadRateLimitRule) }, async (_request, reply) => {
     reply.send(await getCommercialSettings(db));
   });
 
   // ---------------------------------------------------------------- Dados da empresa (CNPJ do rodapé)
-  app.get("/api/store/company", async (_request, reply) => {
+  app.get("/api/store/company", { preHandler: authRateLimit(publicReadRateLimitRule) }, async (_request, reply) => {
     reply.send({ company: await getCompanyData(db) });
+  });
+
+  // ---------------------------------------------------------- Perfil público do cliente
+  // Foto + avaliações públicas de quem avaliou. NUNCA: e-mail, CPF, telefone,
+  // endereço ou lista de compras — compras são privadas da conta; o perfil
+  // mostra só estatísticas (total de avaliações aprovadas) e as avaliações
+  // que já são públicas nas PDPs.
+  app.get("/api/store/customers/:id/profile", { preHandler: authRateLimit(publicReadRateLimitRule) }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const [customer] = await db
+      .select({ id: schema.customers.id, name: schema.customers.name, createdAt: schema.customers.createdAt })
+      .from(schema.customers)
+      .where(eq(schema.customers.id, id))
+      .limit(1);
+    if (!customer) {
+      reply.status(404);
+      reply.send({ error: { code: "not_found", message: "Cliente não encontrado" } });
+      return;
+    }
+    const reviewRows = await db
+      .select({
+        id: schema.productReviews.id,
+        rating: schema.productReviews.rating,
+        title: schema.productReviews.title,
+        body: schema.productReviews.body,
+        createdAt: schema.productReviews.createdAt,
+        productName: schema.products.name,
+        productSlug: schema.products.slug,
+      })
+      .from(schema.productReviews)
+      .innerJoin(schema.products, eq(schema.products.id, schema.productReviews.productId))
+      .where(and(eq(schema.productReviews.customerId, id), eq(schema.productReviews.status, "aprovado")))
+      .orderBy(sql`${schema.productReviews.createdAt} DESC`)
+      .limit(20);
+    const [countRow] = await db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(schema.productReviews)
+      .where(and(eq(schema.productReviews.customerId, id), eq(schema.productReviews.status, "aprovado")));
+    reply.send({
+      id: customer.id,
+      firstName: decodeHtmlEntities(customer.name).trim().split(/\s+/)[0] ?? "Cliente",
+      memberSince: customer.createdAt,
+      reviewCount: Number(countRow?.n ?? 0),
+      reviews: reviewRows.map((r) => ({
+        id: r.id,
+        rating: r.rating,
+        title: r.title ? decodeHtmlEntities(r.title) : null,
+        body: decodeHtmlEntities(r.body),
+        createdAt: r.createdAt,
+        productName: r.productName,
+        productSlug: r.productSlug,
+      })),
+    });
+  });
+
+  // Foto pública do perfil (a mesma bytes da conta): sem foto = 404 e a UI
+  // cai para as iniciais. Cache público curto — trocar a foto muda a URL via
+  // parâmetro ?v= na UI da vitrine.
+  app.get("/api/store/customers/:id/avatar", { preHandler: authRateLimit(publicReadRateLimitRule) }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const [row] = await db
+      .select({ mime: schema.customerAvatars.mime, bytes: schema.customerAvatars.bytes })
+      .from(schema.customerAvatars)
+      .where(eq(schema.customerAvatars.customerId, id))
+      .limit(1);
+    if (!row) {
+      reply.status(404);
+      reply.send({ error: { code: "not_found", message: "Sem foto de perfil" } });
+      return;
+    }
+    reply.header("cache-control", "public, max-age=3600");
+    reply.type(row.mime);
+    reply.send(row.bytes);
   });
 
   // ---------------------------------------------------------------- Rastreamento de pedido
@@ -360,7 +456,7 @@ export function registerStorefrontRoutes(app: FastifyInstance, db: Db): void {
   });
 
   // ---------------------------------------------------------------- Chamado de atendimento
-  app.post("/api/store/tickets", async (request, reply) => {
+  app.post("/api/store/tickets", { preHandler: authRateLimit(ticketRateLimitRule) }, async (request, reply) => {
     const body = request.body as {
       name?: string;
       email?: string;
@@ -385,7 +481,7 @@ export function registerStorefrontRoutes(app: FastifyInstance, db: Db): void {
 
     const [ticket] = await db
       .insert(schema.supportTickets)
-      .values({ name: name.slice(0, 120), email: email.slice(0, 254), subject: subject.slice(0, 160), message })
+      .values({ name: name.slice(0, 120), email: email.slice(0, 254), subject: subject.slice(0, 160), message: message.slice(0, 4000) })
       .returning();
     await db.insert(schema.notifications).values({
       kind: "support_ticket",
@@ -398,9 +494,10 @@ export function registerStorefrontRoutes(app: FastifyInstance, db: Db): void {
   });
 
   // ---------------------------------------------------------------- Sugestões de busca
-  app.get("/api/store/search/suggestions", async (request, reply) => {
+  app.get("/api/store/search/suggestions", { preHandler: authRateLimit(searchRateLimitRule) }, async (request, reply) => {
     const q = request.query as Record<string, string | undefined>;
-    reply.send(await searchSuggestions(db, q.q ?? ""));
+    const term = (q.q ?? "").trim().slice(0, 80);
+    reply.send(await searchSuggestions(db, term));
   });
 
   // ---------------------------------------------------------------- Blog editorial
