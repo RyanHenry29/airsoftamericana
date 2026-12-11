@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { AdminNav } from "../AdminNav";
+import { AdminSearch } from "../AdminSearch";
 
 /**
  * Shell do painel autenticado: sidebar + conteúdo.
@@ -36,7 +37,10 @@ export default function PanelLayout({
           Painel interno da loja. Toda alteração fica registrada em “O que mudou e por quê”.
         </p>
       </aside>
-      <div className="admin-main">{children}</div>
+      <div className="admin-main">
+        <AdminSearch />
+        {children}
+      </div>
     </div>
   );
 }
