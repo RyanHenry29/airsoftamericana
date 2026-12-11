@@ -1,5 +1,13 @@
 {
   "skills": {
+    "binary-analysis-patterns": {
+      "commit": "31c8c6b062bfdd68486c5af0792d050ea0157213",
+      "computedHash": "e98053146672025b0223db2a594682cd2fb3775b825c619b34634702aef58d36",
+      "installMode": "copy",
+      "skillPath": "plugins/reverse-engineering/skills/binary-analysis-patterns/SKILL.md",
+      "source": "wshobson/agents",
+      "sourceType": "github"
+    },
     "codebase-design": {
       "commit": "de544d8daf3a6da0c6e55fee8b0c136bef0b1b8e",
       "computedHash": "d40f025dc1b0f2020663260f38f2bcb8d6ed3523afb11e5fda624b01238677e8",
@@ -16,12 +24,36 @@
       "source": "mattpocock/skills",
       "sourceType": "github"
     },
+    "ghidra-headless": {
+      "commit": "6d05be4889017b06fb15069f371afd220daffb62",
+      "computedHash": "9951c00f460861615925b8985a6046218abb51fa4d6f588f1f63aba99716131e",
+      "installMode": "copy",
+      "skillPath": "plugins/ghidra-headless/skills/ghidra-headless/SKILL.md",
+      "source": "trailofbits/skills-curated",
+      "sourceType": "github"
+    },
+    "supabase-postgres-best-practices": {
+      "commit": "c9be0e931b7930f7d02126d04774d904c381e7d7",
+      "computedHash": "3eb972c2d7c818e544e35cc33ea8d7147d4d78ae08142ef40037b0fbac7a2505",
+      "installMode": "copy",
+      "skillPath": "skills/supabase-postgres-best-practices/SKILL.md",
+      "source": "supabase/agent-skills",
+      "sourceType": "github"
+    },
     "tdd": {
       "commit": "de544d8daf3a6da0c6e55fee8b0c136bef0b1b8e",
       "computedHash": "e3e0f78ff1c2d52ffefa0378baa1e80e129d359288cf9a56f4e59afcd2aac86c",
       "installMode": "copy",
       "skillPath": "skills/engineering/tdd/SKILL.md",
       "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "vercel-composition-patterns": {
+      "commit": "5a37a6329fbad3666c3207392a6a7c0110e92efb",
+      "computedHash": "f711ed8b16162eaa712abbcdbbae6c926f86c57e60127735fecc3ad0dd85b3fa",
+      "installMode": "copy",
+      "skillPath": "skills/composition-patterns/SKILL.md",
+      "source": "vercel-labs/agent-skills",
       "sourceType": "github"
     },
     "vercel-react-best-practices": {
@@ -38,6 +70,14 @@
       "installMode": "copy",
       "skillPath": "skills/web-design-guidelines/SKILL.md",
       "source": "vercel-labs/agent-skills",
+      "sourceType": "github"
+    },
+    "writing-plans": {
+      "commit": "22f0b463e7a5e579904dd6211a520321035526f7",
+      "computedHash": "ef082ddb5354d736059397133b3682e8a0c85c57906affe47c9da354cbb7c91e",
+      "installMode": "copy",
+      "skillPath": "skills/writing-plans/SKILL.md",
+      "source": "obra/superpowers",
       "sourceType": "github"
     }
   },

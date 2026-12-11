@@ -1,0 +1,73 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  // Modelo padrão do projeto (OpenCode Infinite) — o global já aponta pra ele;
+  // repetido aqui para o projeto ser autocontido em qualquer máquina.
+  "model": "opencode/muse-ember-1.1-free",
+  "default_agent": "build",
+
+  // Ordem importa: a última regra que casa vence. Leitura/teste liberados,
+  // destrutivo (push, migration, remoção) pede confirmação no Rune.
+  "permissions": [
+    { "action": "shell", "resource": "git status*", "effect": "allow" },
+    { "action": "shell", "resource": "git diff*", "effect": "allow" },
+    { "action": "shell", "resource": "git log*", "effect": "allow" },
+    { "action": "shell", "resource": "npx tsc*", "effect": "allow" },
+    { "action": "shell", "resource": "npx vitest*", "effect": "allow" },
+    { "action": "shell", "resource": "npm test*", "effect": "allow" },
+    { "action": "shell", "resource": "curl*", "effect": "allow" },
+    { "action": "shell", "resource": "git push*", "effect": "ask" },
+    { "action": "shell", "resource": "*db:migrate*", "effect": "ask" },
+    { "action": "shell", "resource": "*db:bootstrap*", "effect": "ask" },
+    { "action": "shell", "resource": "Remove-Item*", "effect": "ask" },
+    { "action": "edit", "resource": "*", "effect": "allow" },
+    { "action": "skill", "resource": "*", "effect": "allow" }
+  ],
+
+  // AGENTS.md já é descoberto automaticamente; declarado para ficar explícito.
+  "instructions": ["AGENTS.md"],
+
+  // Dev servers geram .next/ e PGlite gera arquivos a todo instante — sem
+  // ignorar, o watcher do Rune recarrega à toa (foi o que travou a loja).
+  "watcher": {
+    "ignore": [
+      "**/.next/**",
+      "**/data/**",
+      "**/data-test/**",
+      "**/data-test-root/**",
+      "logs/**",
+      "test-results/**"
+    ]
+  },
+
+  // Comandos do projeto (menu / no Rune).
+  "commands": {
+    "verify": {
+      "description": "Typecheck + suíte completa da raiz",
+      "template": "Rode o typecheck dos projetos afetados e a suíte da raiz (npx vitest run --config vitest/config.mts). Reporte a saída real; corrija e re-rode até ficar verde."
+    },
+    "smoke": {
+      "description": "Saúde da loja, admin e API",
+      "template": "Verifique http://localhost:3000/, http://localhost:3001/ e http://localhost:4000/api/store/settings com curl e reporte os códigos HTTP."
+    },
+    "bug": {
+      "description": "Diagnosticar bug com loop de feedback",
+      "template": "Carregue a skill diagnosing-bugs e diagnostique o problema que o usuário descrever na mensagem seguinte, sem hipotetizar antes do loop vermelho."
+    }
+  },
+
+  // Responsively App via MCP: prévia multi-device dos fronts (loja/admin)
+  // no app desktop instalado via winget (Responsively.ResponsivelyApp).
+  // Requer restart do OpenCode para registrar o servidor.
+  "mcp": {
+    "responsively": {
+      "type": "local",
+      "command": ["npx", "-y", "@responsively/mcp"],
+      "enabled": true
+    }
+  },
+
+  "experimental": {
+    // Ferramenta de tarefas longas (todowrite) para sessões multi-etapas.
+    "todo": true
+  }
+}

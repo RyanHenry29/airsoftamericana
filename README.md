@@ -29,17 +29,41 @@ airsoftamericana-saas/
 - **Gateway escolhido pelo lojista**: adaptadores plugáveis (sandbox, Mercado Pago, PagBank, Cielo)
   configuráveis em Admin → Pagamentos, credenciais cifradas AES-256-GCM.
 
-## Subir o ambiente
+## Subir o ambiente (dev local)
+
+Pré-requisitos: **Node >= 22** (`engines` do `package.json` raiz; não há `.nvmrc` na raiz) e npm (vem com o Node). Nenhum servidor de banco é necessário em dev.
 
 ```powershell
 npm install
-npm run db:seed        # cria schema + dados iniciais (admin impresso no console)
-npm run dev:api        # API em :4000 (PGlite local em data/ — sem servidor externo)
-npm run dev:store      # loja em :3000
-npm run dev:admin      # admin em :3001
 ```
 
-Produção: defina `DATABASE_URL` (Postgres), `JWT_SECRET`, `GATEWAY_SECRETS_KEY` — ver `.env.example`.
+Variável obrigatória: `JWT_SECRET` forte — mínimo de 32 caracteres, gerado aleatoriamente. Ausente, fraca ou com o valor padrão de desenvolvimento, a API **recusa subir** (fail-closed em todo ambiente fora de `NODE_ENV=test`). Gere um valor:
+
+```powershell
+node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
+```
+
+e grave em `apps/api/.env.local` (não versionar):
+
+```
+JWT_SECRET=<valor-gerado>
+```
+
+A API carrega `apps/api/.env.local` (depois `.env`) automaticamente na subida, antes de avaliar a config. O `db:seed`, porém, roda fora do servidor e não passa por esse carregador — exporte o mesmo valor na sessão atual antes de rodar o seed:
+
+```powershell
+$env:JWT_SECRET = "<valor-gerado>"
+npm run db:seed        # cria schema + dados iniciais no PGlite local
+npm run dev:api        # API em :4000
+npm run dev:store      # loja em :3000
+npm run dev:admin      # painel em :3001
+```
+
+Banco em dev: sem `DATABASE_URL` (ou vazia), a API usa **PGlite local** em `apps/api/data/airsoft.db` — nenhum Postgres externo. Para usar outro diretório, defina `PGLITE_DIR`.
+
+Admin local do seed: `admin@airsoftamericana.com.br` / `Admin123!` (só dev). O usuário nasce sem MFA: no primeiro login o painel redireciona para ativar o segundo fator (`/mfa/setup`, TOTP/passkey) — o cadastro funciona em `localhost` (o RP ID sai do hostname de `ADMIN_URL`) e, depois de ativado, todo login pede o código.
+
+Produção **nunca** usa `db:seed` (catálogo/dados `[DEMO]` e senha fixa de dev). Produção usa o bootstrap de produção (`apps/api/src/cli/bootstrap-prod.ts`, via `npm run db:bootstrap -w @airsoft/api`), que migra o Postgres, semeia só dados reais de operação e gera a senha do admin uma única vez (impressa no console). Env obrigatórias em produção: `DATABASE_URL`, `DATABASE_URL_RUNTIME` (pooler Supabase em transaction mode, porta 6543), `JWT_SECRET`, `GATEWAY_SECRETS_KEY` (32 bytes em base64) e `STORE_URL`/`ADMIN_URL` HTTPS públicas — ver `.env.example`; sem qualquer uma, a API recusa subir.
 
 Windows (atalhos): `iniciar.bat` sobe API + loja + admin e abre o navegador;
 `scripts\windows\fechar.bat` encerra as três portas.
@@ -69,6 +93,7 @@ convites): sempre banco novo + seed antes de rodar (o `e2e-full.cmd` faz isso).
 ## Docs
 
 - `docs/API.md` — contrato REST
+- `docs/OTIMIZACAO.md` — guia de otimização de performance e ferramentas
 
 ## Skills (carregadas pelo OpenCode em `.opencode/skills/`)
 

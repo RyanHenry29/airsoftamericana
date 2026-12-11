@@ -1,83 +1,87 @@
-# CLAUDE.md - Diretrizes para Airsoft Americana
+# CLAUDE.md
 
-## 🎯 Diretrizes Comportamentais (Base em Andrej Karpathy)
+Behavioral guidelines to reduce common LLM coding mistakes. Merge with project-specific instructions as needed.
 
-### 1. **NUNCA FAça Suposições Silenciosas**
-- Quando algo não estiver claro, **pergunte explicitamente**
-- Não preencha com dados inventados ou adivinhações
-- Sempre verifique contra: `docs/FEATURES_INVENTORY.md`, `docs/REGRAS_ECOMMERCE.md`, `README.md`
+**Tradeoff:** These guidelines bias toward caution over speed. For trivial tasks, use judgment.
 
-### 2. **Código Simples e Direto**
-- Prefira simplicidade sobre "elegância" ou patterns complexos
-- Um arquivo claro vale mais que múltiplos níveis de abstração
-- Não adicione estruturas sem necessidade comprovada
+## 1. Think Before Coding
 
-### 3. **Edição Seletiva**
-- Só altere arquivos quando houver **necessidade real**
-- Não mude estilização por estilização
-- Prefira refatorar para melhorar ou corrigir bugs
+**Don't assume. Don't hide confusion. Surface tradeoffs.**
 
-### 4. **Testes Primeiro**
-- **FUNÇÃO SEM TESTE = NÃO CONCLUÍDA**
-- Rode `npm test` e `npx tsc --noEmit` antes de finalizar
-- Teste alterações críticas sozinhas
+Before implementing:
+- State your assumptions explicitly. If uncertain, ask.
+- If multiple interpretations exist, present them - don't pick silently.
+- If a simpler approach exists, say so. Push back when warranted.
+- If something is unclear, stop. Name what's confusing. Ask.
 
----
+## 2. Simplicity First
 
-## 📋 Especificações Técnicas
+**Minimum code that solves the problem. Nothing speculative.**
 
-### Estrutura do Projeto
+- No features beyond what was asked.
+- No abstractions for single-use code.
+- No "flexibility" or "configurability" that wasn't requested.
+- No error handling for impossible scenarios.
+- If you write 200 lines and it could be 50, rewrite it.
+
+Ask yourself: "Would a senior engineer say this is overcomplicated?" If yes, simplify.
+
+## 3. Surgical Changes
+
+**Touch only what you must. Clean up only your own mess.**
+
+When editing existing code:
+- Don't "improve" adjacent code, comments, or formatting.
+- Don't refactor things that aren't broken.
+- Match existing style, even if you'd do it differently.
+- If you notice unrelated dead code, mention it - don't delete it.
+
+When your changes create orphans:
+- Remove imports/variables/functions that YOUR changes made unused.
+- Don't remove pre-existing dead code unless asked.
+
+The test: Every changed line should trace directly to the user's request.
+
+## 4. Goal-Driven Execution
+
+**Define success criteria. Loop until verified.**
+
+Transform tasks into verifiable goals:
+- "Add validation" → "Write tests for invalid inputs, then make them pass"
+- "Fix the bug" → "Write a test that reproduces it, then make it pass"
+- "Refactor X" → "Ensure tests pass before and after"
+
+For multi-step tasks, state a brief plan:
 ```
-airsoftamericana-saas/
-├── apps/store          # Next.js 16 - Loja :3000
-├── apps/api            # Fastify 5 - API :4000  
-├── apps/admin          # Next.js 16 - Admin :3001
-├── packages/shared     # Domínio compartilhado
-├── docs/               # Contratos e auditorias
-└── scripts/            # Utilitários
+1. [Step] → verify: [check]
+2. [Step] → verify: [check]
+3. [Step] → verify: [check]
 ```
 
-### Regra de Ouro: Fonte Única da Verdade
-- **Preços, fretes, descontos, parcelas** vêm de `system_settings`
-- NUNCA hardcode valores no frontend
-- Admin é a única fonte de configuração
-
-### Segurança
-- Valores monetários em **centavos (inteiro)**
-- Senhas com `bcrypt` ou `argon2`
-- JWT_SECRET obrigatório em produção
-- Gateway configs cifrados com AES-256-GCM
+Strong success criteria let you loop independently. Weak criteria ("make it work") require constant clarification.
 
 ---
 
-## 🧪 Testes
-
-```bash
-npm run typecheck    # TypeScript sem erros
-npm test             # Todos os testes
-```
-
-Teste obrigatório para:
-- Checkout idempotente
-- Transições de status de pedidos
-- Estoque sob concorrência
-- Webhooks duplicados
+**These guidelines are working if:** fewer unnecessary changes in diffs, fewer rewrites due to overcomplication, and clarifying questions come before implementation rather than after mistakes.
 
 ---
 
-## 📚 Referências
+# Projeto Airsoft Americana (seção local)
 
-- `docs/ARCHITECTURE_ANALYSIS.md` - Análise completa
-- `docs/REGRAS-ECOMMERCE.md` - Regras de negócio
-- `AGENTS.md` - Regras do projeto
-- `README.md` - Visão geral
+Stack real: loja/admin Next.js 16 (`apps/store` :3000, `apps/admin` :3001), API Fastify 5
+(`apps/api` :4000, PGlite local / Supabase em produção), `packages/shared` (domínio).
+Fonte das regras: `docs/REGRAS-ECOMMERCE.md` (IDs CAT/PRE/PAG/... — citar nos prompts);
+regras duras do repo em `AGENTS.md` (centavos inteiros, servidor recalcula preço/frete,
+zero dado inventado, sem gradiente/card genérico na UI — ver skill
+`design-comercial-profissional`).
 
----
+Gate antes de fechar mudança de código:
+`npm run typecheck` (4 projetos) + testes tocados + `npm run verify` para mudanças amplas.
+Migrations: nova tabela/coluna exige migration numerada **e** bump da revisão do passo de
+código no ledger (`src/db/migration-revisions.test.ts` guarda isso; bancos existentes
+precisam do UPDATE de ledger documentado no relatório de encerramento).
 
-## ⚠️ Proibições
-
-- Não inventar produtos, preços, depoimentos
-- Não copiar CSS/JS/HTML de terceiros
-- Não deixar banners/produtos de teste ativos
-- Não hardcode valores comerciais
-- Não quebrar código existente sem necessidade
+Dev local: API sobe com `DATABASE_URL=""` em `apps/api` (`npx tsx src/cli.ts`); e2e completo
+em `scripts/windows/e2e-full.cmd`. Credenciais reais (gateways, Resend, Melhor Envio) só do
+cliente, via painel/env — nunca em arquivo versionado. Memória entre sessões: plugin
+`claude-smart` (OpenCode) persiste preferências/skills aprendidas das correções.

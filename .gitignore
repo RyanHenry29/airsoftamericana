@@ -41,3 +41,16 @@ temp_base/
 
 .vercel
 .env*
+.admin-local-recovery.txt
+
+# === Ferramentas locais clonadas (OpenReview etc. - nunca versionar) ===
+.tools/
+
+# === Artefatos temporarios locais (saida de teste / scripts / dados quebrados) ===
+output.txt
+test-results.txt
+apps/api/data-broken-*/
+.env.prod.local
+apps/api/_*.mjs
+apps/api/_*.ts
+apps/api/src/cli/_*.ts

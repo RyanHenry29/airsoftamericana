@@ -1,0 +1,47 @@
+# PR-Agent (github.com/The-PR-Agent/pr-agent) — snippet oficial atual do README/docs:
+# https://docs.pr-agent.ai/installation/github/#run-as-a-github-action
+# Acao atual documentada: the-pr-agent/pr-agent@main (NAO mais qodo-ai/pr-agent).
+#
+# SEGREDO OBRIGATORIO (dono deve cadastrar, nenhum valor real neste arquivo):
+#   Settings > Secrets and variables > Actions > New repository secret
+#     Name = OPENAI_KEY   (nome padrao do projeto; ex.: sua chave OpenAI)
+#     Secret = <sua chave OpenAI>
+# GITHUB_TOKEN e automatico do GitHub (so repassado via env abaixo).
+# Sem OPENAI_KEY os comandos automaticos/manual (/describe /review /improve)
+# falham com "OPENAI_KEY not set". Para outro provedor (Claude/Gemini/etc.),
+# troque o secret e defina config.model (ver secao comentada no fim do env).
+name: PR Agent
+
+on:
+  pull_request:
+    # PR-Agent skips synchronize by default; por isso synchronize tambem entra
+    # em github_action_config.pr_actions abaixo (ver docs oficiais).
+    types: [opened, reopened, synchronize]
+  # Comentarios manuais no PR: /describe, /review, /improve (e /ask ...)
+  issue_comment:
+
+jobs:
+  pr_agent_job:
+    if: ${{ github.event.sender.type != 'Bot' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    name: Run pr agent on every pull request, respond to user comments
+    steps:
+      - name: PR Agent action step
+        id: pragent
+        uses: the-pr-agent/pr-agent@main
+        env:
+          # --- Segredo do dono: cadastrar em Settings > Secrets (ver topo) ---
+          OPENAI_KEY: ${{ secrets.OPENAI_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Modelo: padrao OpenAI do projeto. Para trocar, descomente e ajuste
+          # (ex.: config.model: "gpt-4o" + config.fallback_models: '[]').
+          # config.model: "<provider>/<model>"
+          # Comandos automaticos ao abrir/reabrir/atualizar o PR:
+          github_action_config.auto_describe: "true"
+          github_action_config.auto_review: "true"
+          github_action_config.auto_improve: "true"
+          github_action_config.pr_actions: '["opened", "reopened", "synchronize"]'
