@@ -54,7 +54,8 @@ export default async function RastreamentoPage() {
 
       <section className="track">
         <span className="sec-kicker">Acompanhar pedido</span>
-        <h1 className="inst-hero__title">Rastreamento</h1>
+        {/* Split após "Rastr": o cluster "Re" em Barlow Condensed 800 some na pintura do Chrome (confirmado em prod). */}
+        <h1 className="inst-hero__title">Rastr<span>eamento</span></h1>
         <p className="inst-hero__lead">
           Informe o número do pedido e o e-mail usado na compra. O status e o código de rastreio aparecem na hora.
         </p>

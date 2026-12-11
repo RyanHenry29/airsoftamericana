@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import { Barcode, CheckCircle2, CreditCard, ShieldCheck, Truck, Zap } from "lucide-react";
 import { fetchViaCep, formatCep, isCompleteCep, mergeCepLookup } from "../lib/viacep";
 import { formatBRL } from "../lib/store";
+import { trackEvent } from "../lib/analytics";
 
 const API_URL = "";
 
@@ -36,6 +37,8 @@ export function CheckoutForm() {
   const [cartAgeRestricted, setCartAgeRestricted] = useState(false);
   const [subtotalCents, setSubtotalCents] = useState(0);
   const [needLogin, setNeedLogin] = useState(false);
+  const [guestEmail, setGuestEmail] = useState("");
+  const [birthDate, setBirthDate] = useState("");
   const [data, setData] = useState({
     recipient: "",
     zip: "",
@@ -122,6 +125,9 @@ export function CheckoutForm() {
         setCartItems(json.items ?? []);
         setCartAgeRestricted(Boolean(json.ageRestricted));
         setSubtotalCents(json.subtotalCents ?? 0);
+        if ((json.items ?? []).length > 0) {
+          trackEvent("begin_checkout", { subtotal_cents: json.subtotalCents ?? 0 });
+        }
       } catch { /* offline */ }
       try {
         const me = await fetch(`${API_URL}/api/auth/me`, { credentials: "include" });
@@ -162,6 +168,8 @@ export function CheckoutForm() {
               }));
             }
           } catch { /* sem endereço salvo: o cliente preenche à mão */ }
+          // Sem endereço salvo, ao menos o nome da conta pré-preenche o destinatário.
+          setData((d) => ({ ...d, recipient: d.recipient || ((meJson.customer as { name?: string } | undefined)?.name ?? "") }));
         }
       } catch { setNeedLogin(true); }
     }
@@ -224,6 +232,24 @@ export function CheckoutForm() {
     }
     if (!data.terms) { setError("Aceite os termos de compra para continuar."); return; }
     if (cartAgeRestricted && !data.ageConfirmed) { setError("Confirme que você tem 18 anos ou mais para comprar itens com restrição etária."); return; }
+    if (needLogin && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(guestEmail.trim())) {
+      setError("Informe um e-mail válido para finalizar como visitante.");
+      document.getElementById("guest-email")?.focus();
+      return;
+    }
+    if (cartAgeRestricted) {
+      const born = new Date(`${birthDate}T12:00:00`);
+      const now = new Date();
+      let age = now.getFullYear() - born.getFullYear();
+      const m = now.getMonth() - born.getMonth();
+      if (m < 0 || (m === 0 && now.getDate() < born.getDate())) age--;
+      if (!birthDate || Number.isNaN(born.getTime())) {
+        setError("Informe sua data de nascimento para comprar itens com restrição etária.");
+        document.getElementById("birth-date")?.focus();
+        return;
+      }
+      if (age < 18) { setError("Compra de itens com restrição etária é apenas para maiores de 18 anos."); return; }
+    }
     if (cartItems.length === 0) { setError("Seu carrinho está vazio. Adicione um item antes de finalizar."); return; }
     setBusy(true);
     try {
@@ -250,6 +276,10 @@ export function CheckoutForm() {
           customerNotes: data.notes.trim() || undefined,
           acceptedTerms: true,
           ...(cartAgeRestricted ? { ageConfirmed: true } : {}),
+          ...(birthDate ? { birthDate } : {}),
+          ...(needLogin && guestEmail.trim()
+            ? { guest: { name: data.recipient.trim(), email: guestEmail.trim().toLowerCase() } }
+            : {}),
         }),
       });
       const json = (await res.json().catch(() => ({}))) as {
@@ -259,10 +289,11 @@ export function CheckoutForm() {
         payment?: { status?: string };
       };
       if (!res.ok) {
-        if (res.status === 401) { setNeedLogin(true); setError("Você precisa entrar na conta para finalizar a compra."); return; }
+        if (res.status === 401) { setNeedLogin(true); setError(guestEmail.trim() ? "Não foi possível finalizar como visitante. Confira nome, e-mail e data de nascimento." : "Entre na conta ou informe seu e-mail para finalizar como visitante."); return; }
         setError(json.error?.message ?? "Falha ao finalizar. Tente de novo.");
         return;
       }
+      trackEvent("purchase", { order_number: json.orderNumber ?? "", value_cents: totalEst, method: pay });
       setSuccess({ number: json.orderNumber ?? "", status: json.payment?.status ?? json.status ?? "pendente", method: pay });
       router.refresh();
     } catch { setError("Erro de conexão com a API."); }
@@ -283,6 +314,7 @@ export function CheckoutForm() {
             : success.method === "boleto"
               ? "O boleto fica no detalhe do pedido, em Minha conta → Pedidos."
               : "A análise do cartão pode levar alguns minutos; o status aparece em Minha conta → Pedidos."}
+            {needLogin && <> Guarde o número do pedido para acompanhar em Rastreamento com número + e-mail.</>}
         </p>
         <div className="checkout-alert__actions">
           <Link href="/conta/pedidos" className="btn-primary">Ver meus pedidos</Link>
@@ -297,8 +329,8 @@ export function CheckoutForm() {
       <div className="checkout-form__main">
         {needLogin && (
           <div className="checkout-alert">
-            <p className="checkout-alert__title">Entre pra finalizar</p>
-            <p className="checkout-alert__text">O checkout exige conta para criar o pedido e reservar o estoque.</p>
+            <p className="checkout-alert__title">Finalize como visitante</p>
+            <p className="checkout-alert__text">Sem conta você compra com nome, e-mail e endereço — guarde o número do pedido para rastrear. Com conta, tudo fica em Minha conta.</p>
             <div className="checkout-alert__actions">
               <Link href="/entrar" className="btn-primary">ENTRAR</Link>
               <Link href="/cadastro" className="btn-ghost">Criar conta</Link>
@@ -309,6 +341,18 @@ export function CheckoutForm() {
         <section className="checkout-section" aria-labelledby="endereco-title">
           <h2 id="endereco-title" className="checkout-section__title">Endereço de entrega</h2>
           <div className="checkout-grid">
+            {needLogin && (
+              <div className="checkout-field">
+                <label htmlFor="guest-email" className="checkout-label">Seu e-mail</label>
+                <input id="guest-email" type="email" className="checkout-input" autoComplete="email" inputMode="email" spellCheck={false} value={guestEmail} onChange={(e) => setGuestEmail(e.target.value)} required />
+              </div>
+            )}
+            {cartAgeRestricted && (
+              <div className="checkout-field">
+                <label htmlFor="birth-date" className="checkout-label">Data de nascimento</label>
+                <input id="birth-date" type="date" className="checkout-input" autoComplete="bday" max={new Date().toISOString().slice(0, 10)} value={birthDate} onChange={(e) => setBirthDate(e.target.value)} required />
+              </div>
+            )}
             <div className="checkout-field">
               <label htmlFor="recipient" className="checkout-label">Quem vai receber</label>
               <input id="recipient" type="text" className="checkout-input" autoComplete="name" value={data.recipient} onChange={set("recipient")} required />
@@ -387,7 +431,7 @@ export function CheckoutForm() {
                     <span className="checkout-pay-ico" aria-hidden="true"><Truck size={20} /></span>
                     <span className="checkout-pay-text">
                       <span className="checkout-pay-name">{o.carrier} — {o.service}</span>
-                      <span className="checkout-pay-desc">{o.days} {o.days === 1 ? "dia útil" : "dias úteis"}</span>
+                      <span className="checkout-pay-desc">{o.service === "Retirar na loja" ? "retire na loja" : `${o.days} ${o.days === 1 ? "dia útil" : "dias úteis"}`}</span>
                     </span>
                     <span className="checkout-ship-price">{o.free ? "Grátis" : formatBRL(o.priceCents)}</span>
                     <span className="checkout-pay-radio" aria-hidden="true" />

@@ -33,6 +33,8 @@ export default function EditProductPage() {
   const [meRole, setMeRole] = useState<string | null>(null);
   const [p, setP] = useState<Product | null>(null);
   const [variants, setVariants] = useState<Variant[]>([]);
+  const [priceDraft, setPriceDraft] = useState<Record<string, string>>({});
+  const [promoDraft, setPromoDraft] = useState<Record<string, string>>({});
   const [images, setImages] = useState<Img[]>([]);
   const [related, setRelated] = useState<Rel[]>([]);
   const [compatible, setCompatible] = useState<Rel[]>([]);
@@ -55,6 +57,8 @@ export default function EditProductPage() {
         adminJson<any>(`/api/admin/products/${id}/history`).catch(() => ({ items: [] })),
       ]);
       setP(detail.product); setVariants(detail.variants || []); setImages(detail.images || []); setRelated(detail.related || []); setCompatible(detail.compatible || []);
+      setPriceDraft(Object.fromEntries((detail.variants || []).map((v: Variant) => [v.id, (v.priceCents / 100).toFixed(2)])));
+      setPromoDraft(Object.fromEntries((detail.variants || []).map((v: Variant) => [v.id, v.promoPriceCents != null ? (v.promoPriceCents / 100).toFixed(2) : ""])));
       setMeRole(me?.user?.role ?? null);
       setHistory(hist.items || []);
     } catch (e) { setFailure(e); setErr(messageOf(e, "Falha ao carregar produto.")); }
@@ -110,6 +114,29 @@ export default function EditProductPage() {
     const order = images.map(i => i.id); const t = order[idx]!; order[idx] = order[j]!; order[j] = t;
     setSaving(true);
     try { await adminJson(`/api/admin/products/${id}/images/reorder`, { method: "POST", body: JSON.stringify({ order }) }); await load(); } catch (e) { setErr(messageOf(e, "Falha ao reordenar.")); } finally { setSaving(false); }
+  }
+
+  async function saveVariantPrices() {
+    setSaving(true); setErr(""); setMsg("");
+    const failures: string[] = [];
+    for (const v of variants) {
+      const priceRaw = (priceDraft[v.id] ?? "").replace(",", ".");
+      const promoRaw = (promoDraft[v.id] ?? "").replace(",", ".");
+      const priceCents = Math.round(Number(priceRaw) * 100);
+      if (!Number.isFinite(priceCents) || priceCents <= 0) { failures.push(`${v.sku}: preço inválido`); continue; }
+      let promoPriceCents: number | null = null;
+      if (promoRaw.trim() !== "") {
+        promoPriceCents = Math.round(Number(promoRaw) * 100);
+        if (!Number.isFinite(promoPriceCents) || promoPriceCents < 0 || promoPriceCents > priceCents) { failures.push(`${v.sku}: promo precisa ser ≤ preço`); continue; }
+      }
+      try {
+        await adminJson(`/api/admin/variants/${v.id}`, { method: "PATCH", body: JSON.stringify({ priceCents, promoPriceCents }) });
+      } catch (e) { setFailure(e); failures.push(`${v.sku}: ${messageOf(e, "falha")}`); }
+    }
+    setSaving(false);
+    await load();
+    if (failures.length) setErr(`Preços: ${failures.join(" · ")}`);
+    else setMsg("Preços das variantes salvos.");
   }
 
   async function addRelated() { if (!relId.trim()) return; setSaving(true); try { await adminJson(`/api/admin/products/${id}/related`, { method: "POST", body: JSON.stringify({ relatedProductId: relId.trim() }) }); setRelId(""); await load(); } catch (e) { setErr(messageOf(e, "Falha.")); } finally { setSaving(false); } }
@@ -242,9 +269,15 @@ export default function EditProductPage() {
           <p className="text-[#666] font-mono text-[0.75rem]">Preço/estoque residem em variantes e inventário. Edição abaixo reflete a variante principal; movimentações de estoque usam o endpoint de inventário (auditado/RBAC).</p>
           {variants.length===0 ? <p className="text-[#666] font-mono text-xs">Nenhuma variante.</p> : (
             <div className="overflow-x-auto"><table><thead><tr><th>SKU</th><th>Preço</th><th>Promo</th><th>Físico</th><th>Reservado</th><th>Disponível</th><th>Mín.</th></tr></thead>
-              <tbody>{variants.map(v=>{ const inv=v.inventory; const avail=inv?(inv.physical-inv.reserved):null; return <tr key={v.id}><td className="font-mono text-xs">{v.sku}</td><td>{brl(v.priceCents)}</td><td>{v.promoPriceCents!=null?brl(v.promoPriceCents):"—"}</td><td>{inv?.physical ?? "—"}</td><td>{inv?.reserved ?? "—"}</td><td>{avail ?? "—"}</td><td>{inv?.minQuantity ?? "—"}</td></tr>; })}</tbody>
+              <tbody>{variants.map(v=>{ const inv=v.inventory; const avail=inv?(inv.physical-inv.reserved):null; return <tr key={v.id}><td className="font-mono text-xs">{v.sku}</td><td><input className="input w-24 font-mono text-xs" inputMode="decimal" aria-label={`Preço ${v.sku}`} value={priceDraft[v.id] ?? ""} disabled={saving} onChange={(e) => setPriceDraft((prev) => ({ ...prev, [v.id]: e.target.value }))} /></td><td><input className="input w-24 font-mono text-xs" inputMode="decimal" aria-label={`Promo ${v.sku}`} placeholder="—" value={promoDraft[v.id] ?? ""} disabled={saving} onChange={(e) => setPromoDraft((prev) => ({ ...prev, [v.id]: e.target.value }))} /></td><td>{inv?.physical ?? "—"}</td><td>{inv?.reserved ?? "—"}</td><td>{avail ?? "—"}</td><td>{inv?.minQuantity ?? "—"}</td></tr>; })}</tbody>
             </table></div>
           )}
+          {variants.length > 0 ? (
+            <div className="flex items-center gap-3">
+              <button type="button" className="btn-primary px-4 py-2" disabled={saving} onClick={() => void saveVariantPrices()}>Salvar preços</button>
+              <span className="font-mono text-[0.75rem] text-[#666]">Promo vazia = sem promoção. Promo nunca acima do preço.</span>
+            </div>
+          ) : null}
         </section>
 
         <section className="border border-[#111] bg-[#0a0a0a] p-6 grid gap-4">

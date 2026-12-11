@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { getDb, closeDb } from "../db/index.js";
 import { migrate } from "../db/migrate.js";
 import { schema } from "../db/index.js";
-import { hashPassword, decryptSecret } from "../lib/crypto.js";
+import { hashPassword, decryptSecret, encryptSecret } from "../lib/crypto.js";
 import { generateTotpSetup, replaceRecoveryCodes } from "../services/mfa.js";
 import { createInvite } from "../services/invites.js";
 import { randomUUID } from "node:crypto";
@@ -131,7 +131,22 @@ async function main() {
     await db.insert(schema.inventory).values({ variantId: vid, physical: 10, reserved: 0, minQuantity: 2 } as any).onConflictDoNothing({ target: schema.inventory.variantId } as any);
     // CAT-02: sem foto o produto demo não aparece na vitrine pública (o spec
     // de ESPIAR/QuickView depende dele no catálogo).
-    await db.insert(schema.productImages).values({ productId: pid, url: "https://example.invalid/demo-e2e-produto.jpg", alt: "[DEMO] E2E Produto", position: 0 } as any);
+    await db.insert(schema.productImages).values({ productId: pid, url: "https://placehold.co/600x600/png?text=DEMO", alt: "[DEMO] E2E Produto", position: 0 } as any);
+  }
+
+  // Gateway sandbox habilitado: o resolvedor exige linha habilitada no banco
+  // (em teste o SandboxAdapter é registrado pelo initAdapters, mas sem a
+  // linha o checkout responde 503 "nenhum gateway habilitado").
+  const [gwExistente] = await db.select({ id: schema.gatewayConfigs.id }).from(schema.gatewayConfigs).where(eq(schema.gatewayConfigs.provider, "sandbox")).limit(1);
+  if (!gwExistente) {
+    await db.insert(schema.gatewayConfigs).values({
+      provider: "sandbox",
+      enabled: true,
+      isDefault: true,
+      methods: ["pix", "cartao", "boleto"],
+      pixDiscountPercent: 0,
+      credentialsEncrypted: encryptSecret(JSON.stringify({ accountId: "loja-e2e" })),
+    } as any);
   }
 
   // imprime APENAS identificadores/tokens de convite e secrets de TOTP de TESTE (ambiente isolado E2E)

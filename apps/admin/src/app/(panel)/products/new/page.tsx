@@ -16,6 +16,7 @@ export default function NewProductPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [fotoUploadId, setFotoUploadId] = useState("");
+  const [fotoBusy, setFotoBusy] = useState(false);
   const [fotoUrl, setFotoUrl] = useState("");
   const [meRole, setMeRole] = useState<string|null>(null);
   const [data, setData] = useState({
@@ -102,7 +103,7 @@ export default function NewProductPage() {
         return;
       }
       const productId = json.product?.id ?? json.id;
-      const imageUrl = fotoUploadId ? `/api/banners/image/${fotoUploadId}` : fotoUrl.trim();
+      const imageUrl = fotoUploadId ? (fotoUploadId.startsWith("http") ? fotoUploadId : `/api/banners/image/${fotoUploadId}`) : fotoUrl.trim();
       if (productId && imageUrl) {
         const imgRes = await adminFetch(`/api/admin/products/${productId}/images`, {
           method: "POST",
@@ -128,14 +129,14 @@ export default function NewProductPage() {
         <h1 className="font-display font-black text-3xl md:text-4xl uppercase leading-none tracking-tighter text-white">
           Novo produto
         </h1>
-        <p className="font-mono text-[0.75rem] uppercase tracking-widest text-[#666] mt-2">
+        <p className="font-mono text-[0.75rem] uppercase tracking-widest text-muted-foreground mt-2">
           Variação única com SKU + estoque inicial
         </p>
         <div className="mt-4">
           <Link href="/assistente" className="btn-outline px-6 py-3">
             Preencher com IA
           </Link>
-          <p className="font-mono text-[0.75rem] text-[#666] mt-2">
+          <p className="font-mono text-[0.75rem] text-muted-foreground mt-2">
             Tem a foto e as informações do produto? O assistente monta o rascunho para você conferir aqui antes de salvar.
           </p>
         </div>
@@ -170,14 +171,14 @@ export default function NewProductPage() {
           <div className="field">
             <label htmlFor="sku">Código do produto (SKU)</label>
             <input id="sku" className="input" required value={data.sku} onChange={(e) => setData({ ...data, sku: e.target.value })} placeholder="Ex.: LEG-1234" />
-            <p className="font-mono text-[0.75rem] text-[#666] mt-1">Código único da etiqueta e do estoque. Não pode repetir.</p>
+            <p className="font-mono text-[0.75rem] text-muted-foreground mt-1">Código único da etiqueta e do estoque. Não pode repetir.</p>
           </div>
           <div className="field">
             <label htmlFor="condicao">Condição</label>
             <select id="condicao" className="select" value={data.condicao} onChange={e=>setData({...data,condicao:e.target.value})}><option value="novo">Novo</option><option value="usado">Usado</option><option value="seminovo">Seminovo</option></select>
             {data.condicao !== "novo" ? (
               <>
-                <label htmlFor="conserv" className="mt-3 block">Estado de conservação <span className="text-[#dc2626]">*</span></label>
+                <label htmlFor="conserv" className="mt-3 block">Estado de conservação <span className="text-destructive">*</span></label>
                 <input id="conserv" className="input" value={data.estadoConservacao} onChange={e=>setData({...data,estadoConservacao:e.target.value})} placeholder="Ex.: usado 3 meses, perfeito" />
               </>
             ) : null}
@@ -189,7 +190,7 @@ export default function NewProductPage() {
         </div>
         <label className="flex items-center gap-3 text-sm font-bold">
           <input type="checkbox" checked={data.ageRestricted} onChange={(e) => setData({ ...data, ageRestricted: e.target.checked })} className="accent-[#8bcf16]" /> Só maior de 18 anos
-          <span className="font-mono text-[0.75rem] text-[#666] font-normal">réplicas e itens com restrição de idade</span>
+          <span className="font-mono text-[0.75rem] text-muted-foreground font-normal">réplicas e itens com restrição de idade</span>
         </label>
 
         <h2 className="font-display font-black text-xl text-white uppercase mt-2">2 · Preço e estoque</h2>
@@ -197,24 +198,24 @@ export default function NewProductPage() {
           <div className="field">
             <label htmlFor="price">Preço de venda (R$)</label>
             <input id="price" className="input" inputMode="decimal" required value={data.price} onChange={(e) => setData({ ...data, price: e.target.value })} placeholder="299.90" />
-            <p className="font-mono text-[0.75rem] text-[#666] mt-1">Preço que o cliente paga na loja.</p>
+            <p className="font-mono text-[0.75rem] text-muted-foreground mt-1">Preço que o cliente paga na loja.</p>
           </div>
           <div className="field">
             <label htmlFor="promo">Preço promocional (R$, opcional)</label>
             <input id="promo" className="input" inputMode="decimal" value={data.promo} onChange={(e) => setData({ ...data, promo: e.target.value })} placeholder="279.90" />
-            <p className="font-mono text-[0.75rem] text-[#666] mt-1">Se preencher, aparece como preço riscado na loja.</p>
+            <p className="font-mono text-[0.75rem] text-muted-foreground mt-1">Se preencher, aparece como preço riscado na loja.</p>
           </div>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div className="field">
             <label htmlFor="stock">Estoque inicial</label>
             <input id="stock" className="input" inputMode="numeric" value={data.stock} onChange={(e) => setData({ ...data, stock: e.target.value })} />
-            <p className="font-mono text-[0.75rem] text-[#666] mt-1">Quantos você tem para vender agora.</p>
+            <p className="font-mono text-[0.75rem] text-muted-foreground mt-1">Quantos você tem para vender agora.</p>
           </div>
           <div className="field">
             <label htmlFor="min">Estoque mínimo</label>
             <input id="min" className="input" inputMode="numeric" value={data.min} onChange={(e) => setData({ ...data, min: e.target.value })} />
-            <p className="font-mono text-[0.75rem] text-[#666] mt-1">Abaixo disso, o produto aparece em “Estoque baixo” no início.</p>
+            <p className="font-mono text-[0.75rem] text-muted-foreground mt-1">Abaixo disso, o produto aparece em “Estoque baixo” no início.</p>
           </div>
         </div>
         <div className="flex flex-wrap gap-6 text-sm font-bold">
@@ -225,7 +226,7 @@ export default function NewProductPage() {
             <input type="checkbox" checked={data.featured} onChange={(e) => setData({ ...data, featured: e.target.checked })} className="accent-[#8bcf16]" /> Destacar na página inicial
           </label>
         </div>
-        <p className="font-mono text-[0.75rem] text-[#666] -mt-3">
+        <p className="font-mono text-[0.75rem] text-muted-foreground -mt-3">
           Sem publicar, o produto fica em rascunho (só aparece no painel). Destacar coloca na vitrine da página inicial.
         </p>
 
@@ -235,16 +236,18 @@ export default function NewProductPage() {
           <ImagePicker
             ratio={1}
             uploadPath="/api/admin/products/images/upload"
+            storagePath="/api/admin/products/images/storage-upload"
             hint="JPEG, PNG ou WebP · foto quadrada · WebP 82%"
             label="Enviar foto do produto"
             currentUploadId={fotoUploadId || null}
             onUpload={(uploadId: string) => { setFotoUploadId(uploadId); setFotoUrl(""); }}
+            onBusyChange={setFotoBusy}
             onRemove={() => setFotoUploadId("")}
           />
-          <p className="font-mono text-[0.75rem] text-[#666] mt-1">A foto entra junto quando você clicar em Cadastrar produto. Depois dá para trocar na página do produto.</p>
+          <p className="font-mono text-[0.75rem] text-muted-foreground mt-1">A foto entra junto quando você clicar em Cadastrar produto. Depois dá para trocar na página do produto.</p>
         </div>
         <details>
-          <summary className="font-mono text-[0.75rem] uppercase tracking-widest text-[#666] cursor-pointer py-1">
+          <summary className="font-mono text-[0.75rem] uppercase tracking-widest text-muted-foreground cursor-pointer py-1">
             Ou colar o endereço de uma foto já hospedada
           </summary>
           <div className="field mt-2">
@@ -253,7 +256,7 @@ export default function NewProductPage() {
           </div>
         </details>
         <details>
-          <summary className="font-mono text-[0.75rem] uppercase tracking-widest text-[#666] cursor-pointer py-1">
+          <summary className="font-mono text-[0.75rem] uppercase tracking-widest text-muted-foreground cursor-pointer py-1">
             Mais detalhes (opcional)
           </summary>
           <div className="grid grid-cols-1 gap-6 mt-4">
@@ -265,7 +268,7 @@ export default function NewProductPage() {
         <div className="field"><label htmlFor="acess">Acessórios incluídos</label><input id="acess" className="input" value={data.acessoriosIncluidos} onChange={e=>setData({...data,acessoriosIncluidos:e.target.value})} /></div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div className="field"><label htmlFor="tags">Tags (v?rgula)</label><input id="tags" className="input" value={data.tags} onChange={e=>setData({...data,tags:e.target.value})} /></div>
-          {canCost ? <div className="field"><label htmlFor="cost">Custo interno (R$)</label><input id="cost" className="input" inputMode="decimal" value={data.costCents} onChange={e=>setData({...data,costCents:e.target.value})} /><p className="font-mono text-[0.75rem] text-[#666] mt-1">Apenas pap?is autorizados; nunca p?blico.</p></div> : <p className="font-mono text-[0.75rem] text-[#666] self-end">Custo interno oculto (papel sem permiss?o).</p>}
+          {canCost ? <div className="field"><label htmlFor="cost">Custo interno (R$)</label><input id="cost" className="input" inputMode="decimal" value={data.costCents} onChange={e=>setData({...data,costCents:e.target.value})} /><p className="font-mono text-[0.75rem] text-muted-foreground mt-1">Apenas pap?is autorizados; nunca p?blico.</p></div> : <p className="font-mono text-[0.75rem] text-muted-foreground self-end">Custo interno oculto (papel sem permiss?o).</p>}
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div className="field"><label htmlFor="seot">Título para o Google</label><input id="seot" className="input" value={data.seoTitle} onChange={e=>setData({...data,seoTitle:e.target.value})} /></div>
@@ -274,13 +277,13 @@ export default function NewProductPage() {
           </div>
         </details>
         {error && (
-          <p role="alert" className="text-[#dc2626] font-mono text-xs font-bold mb-4">{error}</p>
+          <p role="alert" className="text-destructive font-mono text-xs font-bold mb-4">{error}</p>
         )}
         <div className="flex gap-4">
-          <button type="submit" className="btn-primary px-8 py-3" disabled={busy}>
+          <button type="submit" className="btn-primary px-8 py-3" disabled={busy || fotoBusy}>
             {busy ? "Cadastrando..." : "Cadastrar produto"}
           </button>
-          <Link href="/products" className="font-mono text-[0.75rem] uppercase tracking-widest text-[#666] hover:text-[#8bcf16] transition-colors underline underline-offset-4">
+          <Link href="/products" className="font-mono text-[0.75rem] uppercase tracking-widest text-muted-foreground hover:text-[#8bcf16] transition-colors underline underline-offset-4">
             Cancelar
           </Link>
         </div>
