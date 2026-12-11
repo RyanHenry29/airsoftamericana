@@ -141,6 +141,9 @@
   }
   /* Sem texto próprio do banner, nada de degradê sobre a arte. */
   .hero-carousel__head--bare { background: transparent; padding: 0; }
+  /* Com a faixa de controles (44px) em fluxo abaixo do palco, a campanha
+     volta a ancorar na base do palco — senão o CTA desceria sobre a faixa. */
+  .hero-carousel--with-controls .hero-carousel__head { bottom: 44px; }
   .hero-carousel__campaign {
     margin: 0;
     font-family: var(--font-display);
@@ -166,9 +169,70 @@
   /* Arte 4:5 já traz o texto: nada de repetir campanha e CTA por cima. */
   .hero-carousel--art-only .hero-carousel__head { display: none; }
 }
-/* Sem setas nem indicadores: a troca é automática e contínua (arrasto no toque). */
+/* Controles do carrossel em faixa própria ABAIXO do palco (a decisão de não
+   ter indicadores fica revogada pela descoberta no celular): sobrepor o
+   palco cobriria o CTA e o texto da campanha, que no celular ocupam a base
+   inteira, e a arte, que no desktop traz o texto. A faixa fica no fluxo,
+   sobre o fundo preto da section, e o palco não muda de altura. O alvo é
+   sempre 44px de altura; a barra visual tem 3px dentro do botão. */
+.hero-carousel__controls {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 0.5rem 0 1rem;
+  background: #000;
+}
+.hero-carousel__indicators {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.hero-carousel__dot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 1 44px;
+  min-width: 24px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 4px;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.hero-carousel__dot-bar {
+  display: block;
+  width: 100%;
+  height: 3px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.35);
+  transition: background 0.2s ease;
+}
+.hero-carousel__dot:hover .hero-carousel__dot-bar { background: rgb(255 255 255 / 0.65); }
+.hero-carousel__dot.is-active .hero-carousel__dot-bar { background: var(--primary); }
+.hero-carousel__pause {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: #fff;
+  cursor: pointer;
+}
+.hero-carousel__pause:hover { color: var(--primary); }
 @media (prefers-reduced-motion: reduce) {
   .hero-carousel__track { transition: none; }
+  .hero-carousel__dot-bar { transition: none; }
 }
 
 /* ————— Grade de marcas ————— */
@@ -233,68 +297,14 @@
   .product-grid, .product-grid--dense { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 460px) {
-  .product-grid, .product-grid--dense { grid-template-columns: 1fr; }
+  /* Duas colunas até o fim da faixa (390px incluso): um card por tela
+     desperdiçava a largura. minmax(0,1fr) impede a trilha de estourar com
+     conteúdo longo; o gap é o da faixa (sem regra nova). */
+  .product-grid, .product-grid--dense { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pcard-title { overflow-wrap: anywhere; }
 }
 
-/* ————— Card de produto ————— */
-.pcard-item { display: flex; flex-direction: column; height: 100%; }
-.pcard-img {
-  position: relative;
-  display: block;
-  aspect-ratio: 1 / 1;
-  overflow: hidden;
-  background: #ffffff;
-  border: 1px solid var(--line);
-  transition: border-color 0.2s ease;
-}
-.pcard-img:hover { border-color: var(--primary); }
-.pcard-img__el { object-fit: contain; transition: transform 0.5s var(--ease-out); }
-.pcard-img:hover .pcard-img__el { transform: scale(1.03); }
-.pcard-img__fallback {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  font-family: var(--font-display);
-  font-weight: 800;
-  font-size: 2.25rem;
-  color: #3d443d;
-  text-transform: uppercase;
-}
-.pcard-tags {
-  position: absolute;
-  top: 0.55rem;
-  left: 0.55rem;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.3rem;
-}
-.pcard-tag {
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  padding: 0.2rem 0.45rem;
-  background: #000;
-  color: #f4f5f2;
-  border: 1px solid var(--line);
-}
-.pcard-tag--off { background: var(--primary); color: #000; border-color: var(--primary); }
-.pcard-tag--out { background: #000; color: #929890; }
-.pcard-tag--age { border-color: rgb(139 207 22 / 0.55); color: var(--primary); }
-.pcard-brand {
-  position: absolute;
-  left: 0.55rem;
-  bottom: 0.55rem;
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  text-transform: uppercase;
-  letter-spacing: 0.14em;
-  color: #c8cbc8;
-  background: rgb(0 0 0 / 0.72);
-  padding: 0.15rem 0.4rem;
-}
+/* Card de produto: definicao canonica em layout.css (.pcard-*). Nao duplicar aqui. */
 .pcard-info {
   display: flex;
   flex-direction: column;
@@ -320,7 +330,9 @@
 .pcard-was {
   font-family: var(--font-mono);
   font-size: 0.75rem;
-  color: #6f766f;
+  /* A cor fixa #6f766f dava 3,56:1 sobre o cartão escuro (abaixo de 4,5:1).
+     O token --muted-foreground é 7:1 no escuro e 7,5:1 no claro. */
+  color: var(--muted-foreground);
   text-decoration: line-through;
 }
 .pcard-prices { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.5rem; }
@@ -335,7 +347,7 @@
 .pcard-pix {
   font-family: var(--font-mono);
   font-size: 0.75rem;
-  color: var(--primary);
+  color: var(--primary-dark);
 }
 .pcard-inst {
   font-family: var(--font-mono);
@@ -347,5 +359,5 @@
   font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.12em;
-  color: #6f766f;
+  color: var(--muted-foreground);
 }

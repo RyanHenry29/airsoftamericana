@@ -18,6 +18,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { API_URL, fetchWithTimeout } from "../lib/store";
+import { AUTH_MESSAGES, validateAuthField } from "../lib/authValidation";
 import { fetchViaCep, formatCep as maskCep, isCompleteCep, mergeCepLookup } from "../lib/viacep";
 import { fileToAvatarDataUrl, isAvatarSource } from "../lib/avatar";
 import { AvatarFace, ContaShell } from "./ContaShell";
@@ -113,6 +114,27 @@ function validateAddress(v: AddressForm) {
   return errors;
 }
 
+type PasswordForm = { currentPassword: string; newPassword: string; confirmPassword: string };
+
+/** Validação da troca de senha — nova senha segue a régua de authValidation (8–128, letra+número). */
+function validatePasswordForm(v: PasswordForm) {
+  const errors: Partial<Record<keyof PasswordForm, string>> = {};
+  if (!v.currentPassword) errors.currentPassword = "Digite sua senha atual.";
+  const newPasswordError = validateAuthField("password", v.newPassword);
+  if (newPasswordError) {
+    errors.newPassword = newPasswordError;
+  } else if (v.currentPassword && v.newPassword === v.currentPassword) {
+    errors.newPassword = "A nova senha precisa ser diferente da senha atual.";
+  }
+  const confirmError = validateAuthField("confirm", v.confirmPassword);
+  if (confirmError) {
+    errors.confirmPassword = confirmError;
+  } else if (v.confirmPassword !== v.newPassword) {
+    errors.confirmPassword = AUTH_MESSAGES.confirmMismatch;
+  }
+  return errors;
+}
+
 /** Campo de formulário da conta: erro só após tocar no campo (validação reativa). */
 function FormField(props: {
   id: string;
@@ -122,14 +144,18 @@ function FormField(props: {
   onBlur: () => void;
   error?: string;
   touched?: boolean;
+  type?: "text" | "password";
   inputMode?: "text" | "numeric" | "tel";
   autoComplete?: string;
   maxLength?: number;
   full?: boolean;
   placeholder?: string;
   hint?: React.ReactNode;
+  disabled?: boolean;
+  style?: React.CSSProperties;
 }) {
   const invalid = Boolean(props.touched && props.error);
+  const describedBy = invalid ? `${props.id}-err` : props.hint ? `${props.id}-hint` : undefined;
   return (
     <div className={`conta-form-field ${props.full ? "conta-form-field--full" : ""}`}>
       <label className="conta-form-label" htmlFor={props.id}>
@@ -137,6 +163,7 @@ function FormField(props: {
       </label>
       <input
         id={props.id}
+        type={props.type ?? "text"}
         className="conta-input"
         value={props.value}
         onChange={(e) => props.onChange(e.target.value)}
@@ -145,8 +172,10 @@ function FormField(props: {
         autoComplete={props.autoComplete}
         maxLength={props.maxLength}
         placeholder={props.placeholder}
+        disabled={props.disabled}
+        style={props.style}
         aria-invalid={invalid || undefined}
-        aria-describedby={invalid ? `${props.id}-err` : undefined}
+        aria-describedby={describedBy}
       />
       {invalid ? (
         <span className="conta-err" id={`${props.id}-err`}>
@@ -208,6 +237,13 @@ export function ContaArea() {
   const [afBusy, setAfBusy] = useState(false);
   const [afMsg, setAfMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+
+  // Segurança: troca de senha
+  const [pw, setPw] = useState<PasswordForm>({ currentPassword: "", newPassword: "", confirmPassword: "" });
+  const [pwErrors, setPwErrors] = useState<Partial<Record<keyof PasswordForm, string>>>({});
+  const [pwTouched, setPwTouched] = useState<Partial<Record<keyof PasswordForm, boolean>>>({});
+  const [pwBusy, setPwBusy] = useState(false);
+  const [pwMsg, setPwMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   async function loadAddresses() {
     setAddrLoading(true);
@@ -364,6 +400,44 @@ export function ContaArea() {
       setPfMsg({ ok: false, text: "Sem conexão com a loja — tente de novo." });
     } finally {
       setPfBusy(false);
+    }
+  }
+
+  function onPwChange(key: keyof PasswordForm, value: string) {
+    const next = { ...pw, [key]: value };
+    setPw(next);
+    // validações cruzadas (nova ≠ atual, confirmação = nova): revalida tudo que já foi tocado
+    if (Object.values(pwTouched).some(Boolean)) setPwErrors(validatePasswordForm(next));
+  }
+
+  async function changePassword(e: React.FormEvent) {
+    e.preventDefault();
+    setPwMsg(null);
+    setPwTouched({ currentPassword: true, newPassword: true, confirmPassword: true });
+    const errors = validatePasswordForm(pw);
+    setPwErrors(errors);
+    if (Object.keys(errors).length > 0) return;
+    setPwBusy(true);
+    try {
+      const res = await fetchWithTimeout(`${API_URL}/api/auth/change-password`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ currentPassword: pw.currentPassword, newPassword: pw.newPassword }),
+      });
+      const json = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
+      if (res.ok) {
+        setPw({ currentPassword: "", newPassword: "", confirmPassword: "" });
+        setPwErrors({});
+        setPwTouched({});
+        setPwMsg({ ok: true, text: "Senha alterada com sucesso." });
+      } else {
+        setPwMsg({ ok: false, text: json.error?.message ?? "Não foi possível alterar a senha. Tente de novo." });
+      }
+    } catch {
+      setPwMsg({ ok: false, text: "Sem conexão com a loja — tente de novo." });
+    } finally {
+      setPwBusy(false);
     }
   }
 
@@ -578,9 +652,14 @@ export function ContaArea() {
             <p className="conta-card-sub">Informações do seu cadastro na loja</p>
           </div>
           {!profileEdit && (
-            <button type="button" className="conta-head-action" onClick={startProfileEdit}>
-              <Pencil size={13} strokeWidth={2} aria-hidden="true" /> Editar dados
-            </button>
+            <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+              <button type="button" className="conta-head-action" onClick={startProfileEdit}>
+                <Camera size={13} strokeWidth={2} aria-hidden="true" /> Trocar foto
+              </button>
+              <button type="button" className="conta-head-action" onClick={startProfileEdit}>
+                <Pencil size={13} strokeWidth={2} aria-hidden="true" /> Editar dados
+              </button>
+            </div>
           )}
         </div>
 
@@ -720,6 +799,97 @@ export function ContaArea() {
             </div>
           </form>
         )}
+      </section>
+
+      <section className="conta-card" aria-labelledby="seguranca-title">
+        <div className="conta-card-head">
+          <div>
+            <span className="conta-card-kicker conta-card-kicker--secure" id="seguranca-title">
+              <ShieldCheck size={14} strokeWidth={2} aria-hidden="true" />
+              SEGURANÇA
+            </span>
+            <p className="conta-card-sub">Troque a senha da sua conta</p>
+          </div>
+        </div>
+
+        {pwMsg?.ok ? (
+          <p className="conta-msg conta-msg--ok" role="status">
+            {pwMsg.text}
+          </p>
+        ) : pwMsg ? (
+          <p className="conta-msg conta-msg--err" role="alert">
+            {pwMsg.text}
+          </p>
+        ) : null}
+
+        <form className="conta-form" onSubmit={changePassword} noValidate>
+          <FormField
+            id="pw-current"
+            label="Senha atual"
+            type="password"
+            value={pw.currentPassword}
+            onChange={(v) => onPwChange("currentPassword", v)}
+            onBlur={() => {
+              setPwTouched((t) => ({ ...t, currentPassword: true }));
+              setPwErrors(validatePasswordForm(pw));
+            }}
+            error={pwErrors.currentPassword}
+            touched={pwTouched.currentPassword}
+            autoComplete="current-password"
+            maxLength={128}
+            disabled={pwBusy}
+            style={{ minHeight: 44 }}
+            full
+          />
+          <FormField
+            id="pw-new"
+            label="Nova senha"
+            type="password"
+            value={pw.newPassword}
+            onChange={(v) => onPwChange("newPassword", v)}
+            onBlur={() => {
+              setPwTouched((t) => ({ ...t, newPassword: true }));
+              setPwErrors(validatePasswordForm(pw));
+            }}
+            error={pwErrors.newPassword}
+            touched={pwTouched.newPassword}
+            hint="Use de 8 a 128 caracteres, com pelo menos 1 letra e 1 número."
+            autoComplete="new-password"
+            maxLength={128}
+            disabled={pwBusy}
+            style={{ minHeight: 44 }}
+            full
+          />
+          <FormField
+            id="pw-confirm"
+            label="Confirmar nova senha"
+            type="password"
+            value={pw.confirmPassword}
+            onChange={(v) => onPwChange("confirmPassword", v)}
+            onBlur={() => {
+              setPwTouched((t) => ({ ...t, confirmPassword: true }));
+              setPwErrors(validatePasswordForm(pw));
+            }}
+            error={pwErrors.confirmPassword}
+            touched={pwTouched.confirmPassword}
+            autoComplete="new-password"
+            maxLength={128}
+            disabled={pwBusy}
+            style={{ minHeight: 44 }}
+            full
+          />
+          <div className="conta-form-actions">
+            <button
+              type="submit"
+              className="btn-primary"
+              disabled={pwBusy}
+              aria-busy={pwBusy || undefined}
+              style={{ minHeight: 44, width: "100%" }}
+            >
+              {pwBusy ? "Alterando…" : "Alterar senha"}
+            </button>
+          </div>
+        </form>
       </section>
 
       <section className="conta-card" aria-labelledby="enderecos-title">

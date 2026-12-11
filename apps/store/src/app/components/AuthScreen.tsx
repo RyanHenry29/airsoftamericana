@@ -84,7 +84,7 @@ function useSubmit() {
 type InputProps = { id: string; "aria-invalid": boolean; "aria-describedby"?: string };
 
 const inputCls =
-  "h-12 w-full rounded-[var(--radius)] border border-border bg-base pl-10 pr-10 text-[15px] text-foreground " +
+  "h-12 w-full rounded-[var(--radius)] border border-border bg-base pl-10 pr-10 text-[1rem] text-foreground " +
   "placeholder:text-muted-foreground/60 outline-none transition duration-200 hover:border-[var(--border-strong)] " +
   "focus:border-primary focus:ring-4 focus:ring-primary/15 " +
   "aria-[invalid=true]:border-[#f87171] aria-[invalid=true]:focus:ring-[#f87171]/15";
@@ -99,10 +99,10 @@ function Field({ label, icon, optional, error, hint, valid, children }: {
     <div>
       <div className="mb-1.5 flex items-baseline justify-between">
         <label htmlFor={id} className="text-[13px] font-medium text-foreground/85">{label}</label>
-        {optional && <span className="text-xs text-muted-foreground/70">Opcional</span>}
+        {optional && <span className="text-xs text-muted-foreground">Opcional</span>}
       </div>
       <div className="group relative">
-        <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground/70 transition-colors group-focus-within:text-primary">{icon}</span>
+        <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors group-focus-within:text-primary">{icon}</span>
         {children({ id, "aria-invalid": !!error, "aria-describedby": msg ? `${id}-msg` : undefined })}
         <AnimatePresence>
           {valid && !error && (
@@ -132,9 +132,9 @@ function PasswordInput({ value, onChange, onBlur, placeholder, autoComplete, p }
   return (
     <>
       <input {...p} type={show ? "text" : "password"} value={value} placeholder={placeholder} autoComplete={autoComplete}
-        onChange={(e) => onChange(e.target.value)} onBlur={onBlur} className={`${inputCls} pr-11`} />
-      <button type="button" onClick={() => setShow((s) => !s)} aria-label={show ? "Ocultar senha" : "Mostrar senha"}
-        className="absolute right-1.5 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-[var(--radius)] text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary">
+        onChange={(e) => onChange(e.target.value)} onBlur={onBlur} className={`${inputCls} pr-12`} />
+      <button type="button" onClick={() => setShow((s) => !s)} aria-pressed={show} aria-label={show ? "Ocultar senha" : "Mostrar senha"}
+        className="absolute right-1 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-[var(--radius)] text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary">
         {show ? <EyeOff size={18} /> : <Eye size={18} />}
       </button>
     </>
@@ -188,8 +188,8 @@ function LoginForm({ onLogin }: { onLogin: NonNullable<Props["onLogin"]> }) {
         {(p) => <PasswordInput p={p} value={password} onChange={setPassword} onBlur={v.blur("password")} placeholder="Sua senha" autoComplete="current-password" />}
       </Field>
       <div className="flex items-center justify-between text-sm">
-        <label className="flex cursor-pointer items-center gap-2 text-foreground/75">
-          <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} className="h-4 w-4 rounded-[var(--radius)] accent-primary" /> Manter conectado
+        <label className="flex min-h-11 cursor-pointer items-center gap-2 text-foreground/75">
+          <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} className="h-5 w-5 shrink-0 rounded-[var(--radius)] accent-primary" /> Manter conectado
         </label>
         <Link href="/esqueci-a-senha" className={`${linkCls} inline-flex min-h-11 items-center`}>Esqueci a senha</Link>
       </div>
@@ -200,6 +200,34 @@ function LoginForm({ onLogin }: { onLogin: NonNullable<Props["onLogin"]> }) {
 }
 
 /* ───────── formulário: criar conta ───────── */
+/* Medidor local de força: tamanho + maiúscula, número e símbolo.
+   Apenas informativo — não bloqueia o envio nem altera o payload;
+   quem valida de verdade é o servidor. */
+function PasswordStrength({ password }: { password: string }) {
+  const score = [
+    password.length >= 8,
+    /[A-ZÀ-ÖØ-Þ]/.test(password),
+    /\d/.test(password),
+    /[^\w\sÀ-ÖØ-öø-ÿ]/.test(password),
+  ].filter(Boolean).length;
+  const labels = ["Muito fraca", "Fraca", "Média", "Boa", "Forte"] as const;
+  const segColor = score <= 1 ? "#f87171" : score === 2 ? "#fbbf24" : "var(--primary)";
+  if (!password) return null;
+  return (
+    <div className="space-y-1.5">
+      <div aria-hidden="true" className="flex gap-1.5">
+        {[0, 1, 2, 3].map((i) => (
+          <span key={i} className="h-1.5 flex-1 rounded-full bg-muted transition-colors duration-200"
+            style={i < score ? { backgroundColor: segColor } : undefined} />
+        ))}
+      </div>
+      <p role="status" className="text-[13px] text-muted-foreground">
+        Força da senha: <span className="font-medium text-foreground/85">{labels[score]}</span>
+      </p>
+    </div>
+  );
+}
+
 function Req({ ok, children }: { ok: boolean; children: ReactNode }) {
   return (
     <li className={`flex items-center gap-2 text-[13px] transition-colors ${ok ? "text-[var(--primary-dark)]" : "text-muted-foreground"}`}>
@@ -252,6 +280,7 @@ function RegisterForm({ onRegister }: { onRegister: NonNullable<Props["onRegiste
         <Field label="Senha" icon={<Lock size={16} />} error={show("password")}>
           {(p) => <PasswordInput p={p} value={f.password} onChange={set("password")} onBlur={v.blur("password")} placeholder="Crie uma senha" autoComplete="new-password" />}
         </Field>
+        <PasswordStrength password={f.password} />
         <ul className="grid gap-1.5 sm:grid-cols-2" aria-label="Requisitos da senha">
           <Req ok={has.len}>Mínimo de 8 caracteres</Req>
           <Req ok={has.mix}>Letras e números</Req>
@@ -262,9 +291,9 @@ function RegisterForm({ onRegister }: { onRegister: NonNullable<Props["onRegiste
       </Field>
 
       <div>
-        <label className="flex cursor-pointer items-start gap-2.5 text-[13px] leading-snug text-foreground/75">
-          <input type="checkbox" checked={terms} onChange={(e) => setTerms(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 rounded-[var(--radius)] accent-primary" />
-          <span>Li e aceito os <Link href="/termos" className={linkCls}>Termos de compra</Link> e a <Link href="/privacidade" className={linkCls}>Política de privacidade</Link>.</span>
+        <label className="flex min-h-11 cursor-pointer items-start gap-2.5 py-1.5 text-[13px] leading-snug text-foreground/75">
+          <input type="checkbox" checked={terms} onChange={(e) => setTerms(e.target.checked)} className="h-5 w-5 shrink-0 rounded-[var(--radius)] accent-primary" />
+          <span>Li e aceito os <Link href="/termos" className={`${linkCls} text-link-inline`}>Termos de compra</Link> e a <Link href="/privacidade" className={`${linkCls} text-link-inline`}>Política de privacidade</Link>.</span>
         </label>
         <AnimatePresence initial={false}>
           {show("terms") && <motion.p initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden pt-1.5 text-[13px] text-[#f87171]">{err.terms}</motion.p>}
@@ -382,10 +411,27 @@ export function AuthScreen({ initialMode = "login", onLogin, onRegister, onGoogl
           <div className="rounded-[var(--radius)] border border-border border-t-2 border-t-primary bg-card p-6 shadow-[var(--shadow-lift)] sm:p-8">
           {/* Abas de modo */}
           <LayoutGroup>
-            <div role="tablist" aria-label="Acesso à conta" className="relative mb-8 grid grid-cols-2 rounded-[var(--radius)] border border-border bg-base p-1">
+            <div
+              role="tablist"
+              aria-label="Acesso à conta"
+              className="relative mb-8 grid grid-cols-2 rounded-[var(--radius)] border border-border bg-base p-1"
+              onKeyDown={(e) => {
+                if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+                e.preventDefault();
+                const next =
+                  e.key === "Home" ? "login"
+                  : e.key === "End" ? "register"
+                  : mode === "login" ? "register" : "login";
+                handleModeChange(next);
+                requestAnimationFrame(() => document.getElementById(`auth-tab-${next}`)?.focus());
+              }}
+            >
               {TABS.map((t) => (
-                <button key={t.id} type="button" role="tab" aria-selected={mode === t.id} onClick={() => handleModeChange(t.id)}
-                  className={`relative h-10 rounded-[var(--radius)] text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-primary ${mode === t.id ? "text-foreground" : "text-muted-foreground hover:text-foreground"}`}>
+                <button key={t.id} id={`auth-tab-${t.id}`} type="button" role="tab"
+                  aria-selected={mode === t.id} aria-controls={`auth-panel-${t.id}`}
+                  tabIndex={mode === t.id ? 0 : -1}
+                  onClick={() => handleModeChange(t.id)}
+                  className={`relative h-11 rounded-[var(--radius)] text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-primary ${mode === t.id ? "text-foreground" : "text-muted-foreground hover:text-foreground"}`}>
                   {mode === t.id && <motion.span layoutId="tab-pill" transition={{ type: "spring", stiffness: 500, damping: 38 }} className="absolute inset-0 rounded-[var(--radius)] bg-secondary ring-1 ring-border" />}
                   <span className="relative">{t.label}</span>
                 </button>
@@ -397,7 +443,9 @@ export function AuthScreen({ initialMode = "login", onLogin, onRegister, onGoogl
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={mode}
+              id={`auth-panel-${mode}`}
               role="tabpanel"
+              aria-labelledby={`auth-tab-${mode}`}
               initial={{ opacity: 0, x: -direction * 40 }}
               animate={{ opacity: 1, x: 0, transition: { duration: 0.35, ease: [0.25, 0.46, 0.45, 0.94] as const } }}
               exit={{ opacity: 0, x: direction * 40, transition: { duration: 0.25, ease: [0.55, 0.06, 0.68, 0.19] as const } }}
@@ -442,7 +490,7 @@ export function AuthScreen({ initialMode = "login", onLogin, onRegister, onGoogl
 
                 {/* Divider */}
                 <motion.div
-                  className="my-6 flex items-center gap-4 text-xs text-muted-foreground/70"
+                  className="my-6 flex items-center gap-4 text-xs text-muted-foreground"
                   variants={fieldVariants}
                 >
                   <span className="h-px flex-1 bg-border" />ou use seu e-mail<span className="h-px flex-1 bg-border" />
@@ -459,7 +507,7 @@ export function AuthScreen({ initialMode = "login", onLogin, onRegister, onGoogl
           </AnimatePresence>
 
           {/* Rodapé LGPD */}
-          <p className="mt-8 flex items-center justify-center gap-1.5 border-t border-border pt-6 text-xs text-muted-foreground/70">
+          <p className="mt-8 flex items-center justify-center gap-1.5 border-t border-border pt-6 text-xs text-muted-foreground">
             <ShieldCheck size={14} /> Dados protegidos conforme a LGPD
           </p>
           </div>

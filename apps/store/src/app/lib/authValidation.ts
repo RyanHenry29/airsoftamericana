@@ -23,6 +23,7 @@ export const AUTH_MESSAGES = {
   passwordRequired: "Digite sua senha.",
   passwordShort: "A senha precisa de no mínimo 8 caracteres.",
   passwordLong: "A senha pode ter até 128 caracteres.",
+  passwordLetterNumber: "A senha precisa ter pelo menos 1 letra e 1 número.",
   confirmRequired: "Repete a senha pra gente conferir.",
   confirmMismatch: "As senhas não batem. Repete a segunda.",
   cpfInvalid: "O CPF tem 11 dígitos — ou deixa em branco.",
@@ -37,8 +38,8 @@ export function validateAuthField(field: AuthField, value: string): string {
 
   switch (field) {
     case "name":
-      if (trimmed.length < 2) return AUTH_MESSAGES.nameRequired;
       if (trimmed.length > 120) return AUTH_MESSAGES.nameTooLong;
+      if (trimmed.split(/\s+/).filter(Boolean).length < 2) return AUTH_MESSAGES.nameRequired;
       return "";
 
     case "email":
@@ -52,6 +53,7 @@ export function validateAuthField(field: AuthField, value: string): string {
       if (!value) return AUTH_MESSAGES.passwordRequired;
       if (value.length < 8) return AUTH_MESSAGES.passwordShort;
       if (value.length > 128) return AUTH_MESSAGES.passwordLong;
+      if (!/[A-Za-z]/.test(value) || !/\d/.test(value)) return AUTH_MESSAGES.passwordLetterNumber;
       return "";
 
     case "confirm":

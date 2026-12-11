@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { ChevronRight, SlidersHorizontal } from "lucide-react";
 import { Header } from "../components/Header";
+import { CatalogFiltersToggle } from "../catalogo/CatalogFiltersToggle";
 import { ProductCard } from "../components/ProductCard";
 import { SiteFooter } from "../components/SiteFooter";
 import {
@@ -163,6 +164,13 @@ export default async function BuscaPage({
   const activeBrand = facets.brands.find((b) => b.slug === brand);
   const activeCategory = facets.categories.find((c) => c.slug === categoria);
   const hasFilters = Boolean(categoria || brand || minPrice || maxPrice || disponivel || condicao || specKey || specValue);
+  // Badge do botão "Filtros" no mobile (mesmo contrato de /catalogo): conta
+  // os grupos ativos — preço é uma faixa só e a spec exige o par chave/valor.
+  const activeCount =
+    [categoria, brand, condicao].filter(Boolean).length +
+    (minPrice || maxPrice ? 1 : 0) +
+    (specKey && specValue ? 1 : 0) +
+    (disponivel === "1" ? 1 : 0);
   const title = q ? "Busca: " + q : activeCategory?.name ?? activeBrand?.name ?? "Busca no catálogo";
 
   return (
@@ -185,20 +193,52 @@ export default async function BuscaPage({
         </nav>
 
         <div className="catalog">
-          <aside className="catalog__filters filters" aria-label="Filtros">
+          {/* O título vem antes dos filtros no HTML (igual em /catalogo): a
+              hierarquia de cabeçalhos começa no h1 da página e os filtros
+              vêm depois dele — sem salto h1 -> h3 no meio da lista. */}
+          <header className="catalog__head">
+            <div>
+              <h1 className="catalog__title">{title}</h1>
+              <p className="catalog__count" role="status" aria-live="polite" aria-atomic="true">
+                {loadError ? "Não foi possível carregar os resultados agora." : `${total} ${total === 1 ? "produto encontrado" : "produtos encontrados"}`}
+              </p>
+            </div>
+
+            <form className="catalog__sort" method="get" action="/busca" aria-label="Ordenar resultados">
+              {q && <input type="hidden" name="q" value={q} />}
+              {categoria && <input type="hidden" name="categoria" value={categoria} />}
+              {brand && <input type="hidden" name="brand" value={brand} />}
+              {minPrice && <input type="hidden" name="minPrice" value={minPrice} />}
+              {maxPrice && <input type="hidden" name="maxPrice" value={maxPrice} />}
+              {disponivel && <input type="hidden" name="disponivel" value={disponivel} />}
+              {condicao && <input type="hidden" name="condicao" value={condicao} />}
+              {specKey && <input type="hidden" name="specKey" value={specKey} />}
+              {specValue && <input type="hidden" name="specValue" value={specValue} />}
+              <label htmlFor="sort">Ordenar</label>
+              <select id="sort" name="sort" defaultValue={sort}>
+                {SORTS.map((s) => (
+                  <option key={s.key} value={s.key}>{s.label}</option>
+                ))}
+              </select>
+              <button type="submit" className="btn-primary btn-sm">Aplicar</button>
+            </form>
+          </header>
+
+          <aside className="catalog__side" aria-label="Filtros">
+            <CatalogFiltersToggle activeCount={activeCount}>
             <div className="filters__head">
               <span className="filters__head-title">
                 <SlidersHorizontal size={15} strokeWidth={1.8} aria-hidden="true" /> Filtros
               </span>
               {(hasFilters || q) && (
-                <Link href={q ? "/busca?q=" + encodeURIComponent(q) : "/busca"} className="filters__clear">
+                <Link href={q ? "/busca?q=" + encodeURIComponent(q) : "/busca"} className="filters__clear" aria-label="Limpar filtros da busca">
                   Limpar filtros
                 </Link>
               )}
             </div>
 
             <form className="filters__group" action="/busca" method="get" role="search" aria-label="Refinar busca">
-              <h2 className="filters__title">Termo</h2>
+              <h2 className="filters__title" id="busca-termo-label">Termo</h2>
               {categoria && <input type="hidden" name="categoria" value={categoria} />}
               {brand && <input type="hidden" name="brand" value={brand} />}
               {sort && <input type="hidden" name="sort" value={sort} />}
@@ -209,7 +249,17 @@ export default async function BuscaPage({
               {specKey && <input type="hidden" name="specKey" value={specKey} />}
               {specValue && <input type="hidden" name="specValue" value={specValue} />}
               <label htmlFor="q" className="sr-only">Buscar produtos</label>
-              <input id="q" name="q" defaultValue={q} placeholder="Ex.: pistola, colete, BBs" className="filters__input" />
+              <input
+                id="q"
+                name="q"
+                type="search"
+                defaultValue={q}
+                placeholder="Ex.: pistola, colete, BBs"
+                className="filters__input"
+                autoComplete="off"
+                spellCheck={false}
+                enterKeyHint="search"
+              />
               <button type="submit" className="btn-primary btn-sm" style={{ marginTop: 8, width: "100%" }}>Buscar</button>
             </form>
 
@@ -218,14 +268,14 @@ export default async function BuscaPage({
                 <h2 className="filters__title">Categoria</h2>
                 <ul className="filters__list">
                   <li>
-                    <Link href={buildHref({ categoria: "", page: "1" })} className={"filters__item " + (!categoria ? "is-active" : "")}>
-                      Todos <span>{total}</span>
+                    <Link href={buildHref({ categoria: "", page: "1" })} className={"filters__item " + (!categoria ? "is-active" : "")} aria-current={!categoria ? "true" : undefined}>
+                      Todos <span aria-label={`Total: ${total}`}>{total}</span>
                     </Link>
                   </li>
                   {facets.categories.slice(0, 24).map((cat) => (
                     <li key={cat.id}>
-                      <Link href={buildHref({ categoria: cat.slug, page: "1" })} className={"filters__item " + (categoria === cat.slug ? "is-active" : "")}>
-                        {cat.name} <span>{cat.count}</span>
+                      <Link href={buildHref({ categoria: cat.slug, page: "1" })} className={"filters__item " + (categoria === cat.slug ? "is-active" : "")} aria-current={categoria === cat.slug ? "true" : undefined}>
+                        {cat.name} <span aria-label={`${cat.count} produtos`}>{cat.count}</span>
                       </Link>
                     </li>
                   ))}
@@ -238,14 +288,14 @@ export default async function BuscaPage({
                 <h2 className="filters__title">Marca</h2>
                 <ul className="filters__list">
                   <li>
-                    <Link href={buildHref({ brand: "", page: "1" })} className={"filters__item " + (!brand ? "is-active" : "")}>
+                    <Link href={buildHref({ brand: "", page: "1" })} className={"filters__item " + (!brand ? "is-active" : "")} aria-current={!brand ? "true" : undefined}>
                       Todas
                     </Link>
                   </li>
                   {facets.brands.map((b) => (
                     <li key={b.id}>
-                      <Link href={buildHref({ brand: b.slug, page: "1" })} className={"filters__item " + (brand === b.slug ? "is-active" : "")}>
-                        {b.name} <span>{b.count}</span>
+                      <Link href={buildHref({ brand: b.slug, page: "1" })} className={"filters__item " + (brand === b.slug ? "is-active" : "")} aria-current={brand === b.slug ? "true" : undefined}>
+                        {b.name} <span aria-label={`${b.count} produtos`}>{b.count}</span>
                       </Link>
                     </li>
                   ))}
@@ -262,6 +312,7 @@ export default async function BuscaPage({
                       <Link
                         href={buildHref({ minPrice: range.min, maxPrice: range.max, page: "1" })}
                         className={"filters__item " + (minPrice === range.min && maxPrice === range.max ? "is-active" : "")}
+                        aria-current={minPrice === range.min && maxPrice === range.max ? "true" : undefined}
                       >
                         {range.label}
                       </Link>
@@ -284,8 +335,8 @@ export default async function BuscaPage({
                   const count = c.key ? condCounts.get(c.key) : undefined;
                   return (
                     <li key={c.key || "all"}>
-                      <Link href={buildHref({ condicao: c.key, page: "1" })} className={"filters__item " + (condicao === c.key ? "is-active" : "")}>
-                        {c.label}{typeof count === "number" ? <> <span>{count}</span></> : null}
+                      <Link href={buildHref({ condicao: c.key, page: "1" })} className={"filters__item " + (condicao === c.key ? "is-active" : "")} aria-current={condicao === c.key ? "true" : undefined}>
+                        {c.label}{typeof count === "number" ? <> <span aria-label={`${count} produtos`}>{count}</span></> : null}
                       </Link>
                     </li>
                   );
@@ -297,10 +348,10 @@ export default async function BuscaPage({
               <h2 className="filters__title">Disponibilidade</h2>
               <ul className="filters__list">
                 <li>
-                  <Link href={buildHref({ disponivel: "", page: "1" })} className={"filters__item " + (!disponivel ? "is-active" : "")}>Todos</Link>
+                  <Link href={buildHref({ disponivel: "", page: "1" })} className={"filters__item " + (!disponivel ? "is-active" : "")} aria-current={!disponivel ? "true" : undefined}>Todos</Link>
                 </li>
                 <li>
-                  <Link href={buildHref({ disponivel: "1", page: "1" })} className={"filters__item " + (disponivel === "1" ? "is-active" : "")}>Somente em estoque</Link>
+                  <Link href={buildHref({ disponivel: "1", page: "1" })} className={"filters__item " + (disponivel === "1" ? "is-active" : "")} aria-current={disponivel === "1" ? "true" : undefined}>Somente em estoque</Link>
                 </li>
               </ul>
             </section>
@@ -325,8 +376,10 @@ export default async function BuscaPage({
                             <Link
                               href={buildHref({ specKey: active ? "" : g.key, specValue: active ? "" : v.value, page: "1" })}
                               className={"filters__item " + (active ? "is-active" : "")}
+                              aria-current={active ? "true" : undefined}
+                              aria-label={`${v.value}, ${v.count} produtos${active ? ", filtro ativo" : ""}`}
                             >
-                              {v.value} <span>{v.count}</span>
+                              {v.value} <span aria-hidden="true">{v.count}</span>
                             </Link>
                           </li>
                         );
@@ -336,47 +389,20 @@ export default async function BuscaPage({
                 ))}
               </section>
             )}
+            </CatalogFiltersToggle>
           </aside>
 
-          <div className="catalog__main">
-            <header className="catalog__head">
-              <div>
-                <h1 className="catalog__title">{title}</h1>
-                <p className="catalog__count">
-                  {loadError ? "Não foi possível carregar os resultados agora." : `${total} ${total === 1 ? "produto encontrado" : "produtos encontrados"}`}
-                </p>
-              </div>
-
-              <form className="catalog__sort" method="get" action="/busca">
-                {q && <input type="hidden" name="q" value={q} />}
-                {categoria && <input type="hidden" name="categoria" value={categoria} />}
-                {brand && <input type="hidden" name="brand" value={brand} />}
-                {minPrice && <input type="hidden" name="minPrice" value={minPrice} />}
-                {maxPrice && <input type="hidden" name="maxPrice" value={maxPrice} />}
-                {disponivel && <input type="hidden" name="disponivel" value={disponivel} />}
-                {condicao && <input type="hidden" name="condicao" value={condicao} />}
-                {specKey && <input type="hidden" name="specKey" value={specKey} />}
-                {specValue && <input type="hidden" name="specValue" value={specValue} />}
-                <label htmlFor="sort">Ordenar</label>
-                <select id="sort" name="sort" defaultValue={sort}>
-                  {SORTS.map((s) => (
-                    <option key={s.key} value={s.key}>{s.label}</option>
-                  ))}
-                </select>
-                <button type="submit" className="btn-primary btn-sm">Aplicar</button>
-              </form>
-            </header>
-
+          <div className="catalog__main" aria-label="Resultados da busca">
             {loadError ? (
-              <div className="catalog__empty" role="alert">
-                <p className="catalog__empty-num">!</p>
+              <div className="catalog__empty" role="alert" aria-live="assertive">
+                <p className="catalog__empty-num" aria-hidden="true">!</p>
                 <h2>Não foi possível carregar a busca</h2>
                 <p>Verifique sua conexão e tente novamente em instantes.</p>
                 <Link href={q ? "/busca?q=" + encodeURIComponent(q) : "/busca"} className="btn-primary">Tentar novamente</Link>
               </div>
             ) : products.length === 0 ? (
-              <div className="catalog__empty">
-                <p className="catalog__empty-num">0</p>
+              <div className="catalog__empty" role="status" aria-live="polite">
+                <p className="catalog__empty-num" aria-hidden="true">0</p>
                 <h2>{q || hasFilters ? "Nenhum produto encontrado" : "Busque no catálogo"}</h2>
                 <p>
                   {q || hasFilters
@@ -389,7 +415,7 @@ export default async function BuscaPage({
                 </div>
               </div>
             ) : (
-              <ul className="product-grid product-grid--dense">
+              <ul className="product-grid product-grid--dense" aria-label={`Produtos encontrados: ${total}`}>
                 {products.map((product) => (
                   <ProductCard key={product.id} product={product} settings={settings} />
                 ))}
@@ -397,7 +423,7 @@ export default async function BuscaPage({
             )}
 
             {!loadError && totalPages > 1 && (
-              <nav className="pager" aria-label="Paginação">
+              <nav className="pager" aria-label="Paginação de resultados">
                 {page > 1 ? (
                   <Link href={buildHref({ page: String(page - 1) })} className="btn-secondary">{"\u2190"} Anterior</Link>
                 ) : (

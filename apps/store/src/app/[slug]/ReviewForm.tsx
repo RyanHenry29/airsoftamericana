@@ -56,18 +56,19 @@ export function ReviewForm({ slug }: { slug: string }) {
   }
 
   return (
-    <form className="pdp__review-form" onSubmit={submit} noValidate>
-      <p className="pdp__review-form-title">Avaliar este produto</p>
-      <div className="pdp__stars" role="radiogroup" aria-label="Sua nota de 1 a 5">
+    <form className="pdp__review-form" onSubmit={submit} noValidate aria-labelledby="review-form-title">
+      <p className="pdp__review-form-title" id="review-form-title">Avaliar este produto</p>
+      <div className="pdp__stars" role="radiogroup" aria-label="Sua nota de 1 a 5" aria-required="true">
         {[1, 2, 3, 4, 5].map((n) => (
           <button
             key={n}
             type="button"
             role="radio"
             aria-checked={rating === n}
-            aria-label={`Nota ${n}`}
+            aria-label={`Nota ${n} de 5`}
             className={`pdp__star${rating >= n ? " is-on" : ""}`}
             onClick={() => setRating(n)}
+            style={{ minWidth: 44, minHeight: 44 }}
           >
             <span aria-hidden="true">★</span>
           </button>
@@ -82,6 +83,8 @@ export function ReviewForm({ slug }: { slug: string }) {
         value={title}
         onChange={(e) => setTitle(e.target.value)}
         maxLength={120}
+        autoComplete="off"
+        style={{ minHeight: 44 }}
       />
       <label className="sr-only" htmlFor="review-body">Sua avaliação</label>
       <textarea
@@ -92,8 +95,9 @@ export function ReviewForm({ slug }: { slug: string }) {
         onChange={(e) => setBody(e.target.value)}
         rows={3}
         required
+        aria-required="true"
       />
-      <button type="submit" className="btn-primary" disabled={state === "sending"}>
+      <button type="submit" className="btn-primary" disabled={state === "sending"} style={{ minHeight: 44 }} aria-busy={state === "sending"}>
         {state === "sending" ? "Enviando…" : "Enviar avaliação"}
       </button>
       {state === "done" && (

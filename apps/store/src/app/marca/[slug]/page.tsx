@@ -116,6 +116,7 @@ export default async function BrandPage({ params }: { params: Promise<{ slug: st
 
       {data.items.length > 0 ? (
         <section className="block">
+          <h2 className="sec-title">Produtos da marca</h2>
           <ul className="product-grid product-grid--dense">
             {data.items.map((product) => (
               <ProductCard key={product.id} product={product} settings={settings} />

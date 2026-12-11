@@ -183,6 +183,11 @@
 .ticket input::placeholder,
 .ticket textarea::placeholder { color: #6f766f; }
 .ticket textarea { resize: vertical; }
+/* ≤900px: 16px evita zoom automático do iOS ao focar; 48px = alvo de toque. */
+@media (max-width: 900px) {
+  .ticket input,
+  .ticket textarea { font-size: 16px; min-height: 48px; }
+}
 .ticket button { align-self: flex-start; }
 .ticket__done {
   display: flex;
@@ -245,6 +250,10 @@
   font-family: inherit;
 }
 .track__form input:focus { border-color: var(--primary); }
+/* ≤900px: 16px evita zoom automático do iOS ao focar; 48px = alvo de toque. */
+@media (max-width: 900px) {
+  .track__form input { font-size: 16px; min-height: 48px; }
+}
 .track__form input::placeholder { color: #6f766f; }
 @media (max-width: 760px) { .track__form { grid-template-columns: 1fr; } }
 .track__error {
@@ -652,11 +661,14 @@
   color: var(--dim);
 }
 .blog-article__cover {
+  position: relative;
+  aspect-ratio: 16 / 8;
+  overflow: hidden;
   margin-bottom: 2rem;
   border: 1px solid var(--line);
   line-height: 0;
 }
-.blog-article__cover img { width: 100%; height: auto; display: block; }
+.blog-article__cover img { object-fit: cover; }
 .blog-article__body p {
   margin: 0 0 1.25rem;
   font-size: 1rem;
@@ -724,3 +736,111 @@
 .compare-table tbody tr:last-child th,
 .compare-table tbody tr:last-child td { border-bottom: 0; }
 .compare-table tbody tr:hover td { background: rgb(122 154 90 / 0.04); }
+
+/* ── Checkout stepper (Nike-style clarity, Airsoft identity) ── */
+.checkout-stepper { margin: 0 0 2.5rem; }
+.checkout-stepper__list {
+  list-style: none; margin: 0; padding: 0;
+  display: flex; align-items: flex-start; gap: 0;
+}
+.checkout-stepper__item {
+  display: flex; align-items: flex-start; gap: 0;
+  flex: 1 1 0; min-width: 0; position: relative;
+}
+.checkout-stepper__item:last-child { flex: 0 0 auto; }
+.checkout-stepper__link {
+  display: inline-flex; align-items: center; gap: 0.75rem;
+  text-decoration: none; min-width: 0; position: relative; z-index: 1;
+  background: var(--bg); padding-right: 1rem;
+}
+.checkout-stepper__num {
+  width: 32px; height: 32px; flex: 0 0 32px;
+  display: grid; place-items: center;
+  border: 1px solid var(--line);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em;
+  color: var(--muted); background: var(--surface);
+  transition: color .2s ease, border-color .2s ease, background-color .2s ease;
+}
+.checkout-stepper__label {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.72rem; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.14em; color: var(--muted);
+  white-space: nowrap;
+}
+.checkout-stepper__line {
+  flex: 1 1 auto; height: 1px; background: var(--line);
+  margin-top: 16px; margin-right: 1rem; min-width: 24px;
+}
+.checkout-stepper__item.is-current .checkout-stepper__num {
+  color: #000; background: var(--primary); border-color: var(--primary);
+}
+.checkout-stepper__item.is-current .checkout-stepper__label { color: var(--fg); }
+.checkout-stepper__item.is-done .checkout-stepper__num {
+  color: var(--primary); border-color: color-mix(in srgb, var(--primary) 55%, var(--line));
+  background: color-mix(in srgb, var(--primary) 10%, transparent);
+}
+.checkout-stepper__item.is-done .checkout-stepper__label { color: var(--fg); }
+.checkout-stepper__item.is-done .checkout-stepper__line { background: color-mix(in srgb, var(--primary) 45%, var(--line)); }
+a.checkout-stepper__link:hover .checkout-stepper__label { color: var(--primary); }
+a.checkout-stepper__link:focus-visible { outline: 2px solid var(--primary); outline-offset: 4px; }
+
+@media (max-width: 640px) {
+  .checkout-stepper__label { font-size: 0.64rem; letter-spacing: 0.1em; white-space: normal; line-height: 1.3; }
+  .checkout-stepper__link { gap: 0.55rem; padding-right: 0.5rem; }
+  .checkout-stepper__line { margin-right: 0.5rem; min-width: 12px; }
+  .checkout-stepper__num { width: 28px; height: 28px; flex-basis: 28px; }
+  .checkout-stepper__line { margin-top: 14px; }
+}
+
+/* ── Checkout premium refinements (hierarquia tipo grandes marcas) ── */
+.checkout-section__title {
+  display: flex; align-items: center; gap: 0.75rem;
+}
+.checkout-section__title::after {
+  content: ""; flex: 1 1 auto; height: 1px; background: var(--line);
+}
+.checkout-summary {
+  border: 1px solid var(--line);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--surface) 92%, var(--primary) 8%), var(--surface));
+}
+.checkout-summary__title {
+  font-size: 0.8rem; letter-spacing: 0.2em;
+  padding-bottom: 1rem; margin-bottom: 0.25rem;
+  border-bottom: 1px solid var(--line);
+}
+.checkout-summary__row--total {
+  margin-top: 0.5rem; padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+.checkout-summary__value--total { font-size: 1.35rem; letter-spacing: -0.02em; }
+.checkout-pay-option {
+  transition: border-color .18s ease, background-color .18s ease, transform .18s ease;
+}
+.checkout-pay-option:hover { border-color: color-mix(in srgb, var(--primary) 35%, var(--line)); }
+.checkout-pay-option.is-active {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 7%, transparent);
+  box-shadow: inset 3px 0 0 var(--primary);
+}
+.checkout-pay-option.is-active .checkout-pay-name { color: var(--fg); }
+.checkout-submit { min-height: 52px; font-size: 0.82rem; letter-spacing: 0.16em; }
+.checkout-note { line-height: 1.65; }
+.cart__summary {
+  border: 1px solid var(--line);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--surface) 94%, var(--primary) 6%), var(--surface));
+}
+.cart__summary-row:first-child { padding-bottom: 0.9rem; border-bottom: 1px solid var(--line); margin-bottom: 0.25rem; }
+.cart__checkout-btn { min-height: 52px; font-size: 0.82rem; letter-spacing: 0.16em; }
+.cart__item { transition: background-color .18s ease; }
+.cart__item:hover { background: color-mix(in srgb, var(--surface) 70%, transparent); }
+.checkout-pay-name { display: inline-flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.checkout-pay-badge {
+  display: inline-flex; align-items: center;
+  padding: 0.2rem 0.5rem;
+  border: 1px solid color-mix(in srgb, var(--primary) 45%, var(--line));
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
+  color: var(--primary);
+  font-size: 0.58rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase;
+  line-height: 1;
+}

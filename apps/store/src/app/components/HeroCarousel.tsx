@@ -12,6 +12,7 @@
 
 import Link from "next/link";
 import { getImageProps } from "next/image";
+import { Pause, Play } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { clampMobileStageRatio, clampStageRatio, heroStageHeight } from "../lib/hero-stage";
 
@@ -39,18 +40,37 @@ const AUTOPLAY_MS = 6000;
 
 export function HeroCarousel({ slides, heading }: { slides: HeroSlide[]; heading?: string }) {
   const [index, setIndex] = useState(0);
-  // Segura a troca enquanto hover/foco está no carrossel (sem controle visível).
-  const [hold, setHold] = useState(false);
+  // Hover, foco e o botão pausar seguram a troca separadamente: sair com o
+  // mouse não retoma o autoplay enquanto o foco segue no carrossel, e pausar
+  // pelo botão vale independente de hover/foco (só retoma no próprio botão).
+  const [hoverHold, setHoverHold] = useState(false);
+  const [focusHold, setFocusHold] = useState(false);
+  const [paused, setPaused] = useState(false);
+  // Quem pediu menos movimento ao sistema nunca vê autoplay — e o botão de
+  // pausa, sem timer para segurar, sai de cena nesse caso.
+  const [reducedMotion, setReducedMotion] = useState(false);
+  // Reinicia a contagem do autoplay a cada navegação manual (swipe no toque).
+  const [cycle, setCycle] = useState(0);
   const [ratios, setRatios] = useState<Record<string, number>>({});
   const [stageHeight, setStageHeight] = useState<number | null>(null);
   const sectionRef = useRef<HTMLElement | null>(null);
   const touchX = useRef<number | null>(null);
   const count = slides.length;
+  const hold = hoverHold || focusHold || paused;
+
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => setReducedMotion(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
 
   const go = useCallback(
     (next: number) => {
       if (count === 0) return;
       setIndex(((next % count) + count) % count);
+      setCycle((c) => c + 1);
     },
     [count],
   );
@@ -81,9 +101,11 @@ export function HeroCarousel({ slides, heading }: { slides: HeroSlide[]; heading
   const measuredFirstRatio = firstSlide ? ratios[firstSlide.id] : undefined;
   const stageRatio = clampStageRatio(firstKnownRatio ?? measuredFirstRatio);
   // Palco mobile pela imagem realmente usada no breakpoint (a medida de
-  // runtime já é da fonte que o <picture> escolheu nesta largura).
+  // runtime já é da fonte que o <picture> escolheu nesta largura). Com arte
+  // de celular própria e ainda sem medida, vale o 4:5 padrão do helper — a
+  // proporção desktop só travaria o palco largo e saltaria ao carregar.
   const mobileStageRatio = clampMobileStageRatio(
-    measuredFirstRatio ?? firstKnownRatio,
+    measuredFirstRatio ?? (firstSlide?.mobileImage ? undefined : firstKnownRatio),
     !!firstSlide?.mobileImage,
   );
 
@@ -99,16 +121,15 @@ export function HeroCarousel({ slides, heading }: { slides: HeroSlide[]; heading
     return () => window.removeEventListener("resize", calc);
   }, [stageRatio]);
 
-  // Troca automática contínua, segurável no hover/foco; quem pediu menos
-  // movimento ao sistema nunca vê a troca automática.
+  // Troca automática contínua, segurável no hover/foco/botão pausar; quem
+  // pediu menos movimento ao sistema nunca vê a troca automática.
   useEffect(() => {
-    if (count <= 1 || hold) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (count <= 1 || hold || reducedMotion) return;
     const t = window.setInterval(() => {
       setIndex((i) => (i + 1) % count);
     }, AUTOPLAY_MS);
     return () => window.clearInterval(t);
-  }, [count, hold]);
+  }, [count, hold, cycle, reducedMotion]);
 
   const sectionStyle = useMemo(
     () =>
@@ -121,8 +142,9 @@ export function HeroCarousel({ slides, heading }: { slides: HeroSlide[]; heading
 
   // Legendas do hero: o H1 é sempre a descrição da loja (leitor de tela); no
   // celular, a arte vira peça vertical e o texto da campanha entra por cima.
-  const fullHeading = heading || slides[0]?.alt || "Destaques da loja";
+  const fullHeading = heading || slides[0]?.alt.trim() || "Destaques da loja";
   const activeSlide = slides[index];
+  const activeAlt = activeSlide?.alt.trim() || "Banner em destaque";
   // Texto visível sobre a arte SÓ de campos próprios do banner preenchidos
   // no painel (subtítulo e texto do botão). O nome interno do banner nunca
   // aparece na loja — vive só no alt/aria.
@@ -134,14 +156,18 @@ export function HeroCarousel({ slides, heading }: { slides: HeroSlide[]; heading
   return (
     <section
       ref={sectionRef}
-      className={`hero-carousel${slides[index]?.mobileImage ? " hero-carousel--art-only" : ""}`}
+      className={`hero-carousel${slides[index]?.mobileImage ? " hero-carousel--art-only" : ""}${count > 1 ? " hero-carousel--with-controls" : ""}`}
       style={sectionStyle}
       aria-roledescription="carrossel"
       aria-label="Banner em destaque"
-      onMouseEnter={() => setHold(true)}
-      onMouseLeave={() => setHold(false)}
-      onFocus={() => setHold(true)}
-      onBlur={() => setHold(false)}
+      onMouseEnter={() => setHoverHold(true)}
+      onMouseLeave={() => setHoverHold(false)}
+      onFocus={() => setFocusHold(true)}
+      onBlur={(e) => {
+        if (!(e.relatedTarget instanceof Node) || !e.currentTarget.contains(e.relatedTarget)) {
+          setFocusHold(false);
+        }
+      }}
       onTouchStart={(e) => {
         touchX.current = e.touches[0]?.clientX ?? null;
       }}
@@ -152,8 +178,10 @@ export function HeroCarousel({ slides, heading }: { slides: HeroSlide[]; heading
         if (Math.abs(dx) > 40) go(index + (dx < 0 ? 1 : -1));
       }}
     >
+      {/* H1 filho direto da section: o head some no mobile com arte própria
+          (display:none) e arrastaria o título para fora da árvore de acessibilidade. */}
+      <h1 className="hero-carousel__title">{fullHeading}</h1>
       <div className={`hero-carousel__head${overlayText || overlayCta ? "" : " hero-carousel__head--bare"}`}>
-        <h1 className="hero-carousel__title">{fullHeading}</h1>
         {overlayText ? <p className="hero-carousel__campaign">{overlayText}</p> : null}
         {overlayCta ? (
           <Link
@@ -170,9 +198,11 @@ export function HeroCarousel({ slides, heading }: { slides: HeroSlide[]; heading
           {slides.map((slide, i) => {
             const active = i === index;
             const fitCover = slide.fit === "cover";
+            const altText = slide.alt.trim() || "Banner em destaque";
             // <picture> otimizada: celular usa a arte própria (4:5) quando
-            // cadastrada; sem ela, a principal. Primeiro slide com priority,
-            // demais lazy. O fundo desfoque usa miniatura w=64 do otimizador.
+            // cadastrada; sem ela, a principal. Primeiro slide com priority
+            // (desktop E mobile), demais lazy. O fundo desfoque usa
+            // miniatura w=64 do otimizador.
             const dW = slide.width ?? 1920;
             const dH = slide.height ?? 1080;
             const d = getImageProps({
@@ -182,17 +212,29 @@ export function HeroCarousel({ slides, heading }: { slides: HeroSlide[]; heading
               sizes: "100vw",
               quality: 85,
               priority: i === 0,
-              alt: slide.alt,
+              loading: i === 0 ? "eager" : "lazy",
+              fetchPriority: i === 0 ? "high" : undefined,
+              alt: altText,
             });
             const m = slide.mobileImage
-              ? getImageProps({ src: slide.mobileImage, width: dW, height: dH, sizes: "100vw", quality: 85, alt: slide.alt })
+              ? getImageProps({
+                  src: slide.mobileImage,
+                  width: dW,
+                  height: dH,
+                  sizes: "100vw",
+                  quality: 85,
+                  priority: i === 0,
+                  loading: i === 0 ? "eager" : "lazy",
+                  fetchPriority: i === 0 ? "high" : undefined,
+                  alt: altText,
+                })
               : null;
             const img = (
               <picture className="hero-carousel__picture">
                 {m ? <source media="(max-width: 767px)" srcSet={m.props.srcSet} /> : null}
                 <img
                   {...d.props}
-                  alt={active ? slide.alt : ""}
+                  alt={active ? altText : ""}
                   className="hero-carousel__img"
                   loading={i === 0 ? "eager" : "lazy"}
                   fetchPriority={i === 0 ? "high" : undefined}
@@ -212,7 +254,7 @@ export function HeroCarousel({ slides, heading }: { slides: HeroSlide[]; heading
                 className="hero-carousel__bg"
                 aria-hidden="true"
                 style={{
-                  backgroundImage: `url("/_next/image?url=${encodeURIComponent(slide.image)}&w=64&q=40")`,
+                  backgroundImage: `url("/_next/image?url=${encodeURIComponent(slide.image)}&w=64&q=75")`,
                 }}
               />
             );
@@ -224,7 +266,7 @@ export function HeroCarousel({ slides, heading }: { slides: HeroSlide[]; heading
               >
                 {art}
                 {slide.href ? (
-                  <Link href={slide.href} className="hero-carousel__link" tabIndex={active ? 0 : -1} aria-label={slide.alt}>
+                  <Link href={slide.href} className="hero-carousel__link" tabIndex={active ? 0 : -1} aria-label={altText}>
                     {img}
                   </Link>
                 ) : (
@@ -237,6 +279,9 @@ export function HeroCarousel({ slides, heading }: { slides: HeroSlide[]; heading
                 key={slide.id}
                 data-slide-id={slide.id}
                 className={`hero-carousel__slide${active ? " is-active" : ""}`}
+                role="group"
+                aria-roledescription="slide"
+                aria-label={`${i + 1} de ${count}`}
                 aria-hidden={!active}
               >
                 {media}
@@ -246,8 +291,44 @@ export function HeroCarousel({ slides, heading }: { slides: HeroSlide[]; heading
         </div>
       </div>
 
-      <p className="sr-only" role="status">
-        Banner {index + 1} de {count}: {slides[index]?.alt}
+      {/* Controles em faixa própria abaixo do palco (nunca sobre a arte): no
+          celular o CTA e o texto da campanha ocupam a base do palco e, no
+          desktop, quem traz o texto é a própria arte — sobrepor cobriria um
+          dos dois. Com um slide só, nada disso existe. */}
+      {count > 1 ? (
+        <div className="hero-carousel__controls">
+          <div className="hero-carousel__indicators">
+            {slides.map((slide, i) => (
+              <button
+                key={slide.id}
+                type="button"
+                className={`hero-carousel__dot${i === index ? " is-active" : ""}`}
+                aria-label={`Ir para o banner ${i + 1} de ${count}`}
+                aria-current={i === index ? "true" : undefined}
+                onClick={() => go(i)}
+              >
+                <span className="hero-carousel__dot-bar" aria-hidden="true" />
+              </button>
+            ))}
+          </div>
+          {!reducedMotion ? (
+            <button
+              type="button"
+              className="hero-carousel__pause"
+              aria-label={paused ? "Retomar carrossel" : "Pausar carrossel"}
+              aria-pressed={paused}
+              onClick={() => setPaused((p) => !p)}
+            >
+              {paused ? <Play size={18} aria-hidden="true" /> : <Pause size={18} aria-hidden="true" />}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+
+      {/* sr-only sem aria-live: autoplay não anuncia a cada troca; o texto
+          segue legível na navegação/descoberta do leitor de tela. */}
+      <p className="sr-only">
+        Banner {index + 1} de {count}: {activeAlt}
       </p>
     </section>
   );

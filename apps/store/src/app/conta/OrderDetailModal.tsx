@@ -11,6 +11,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Copy, ExternalLink, Eye, ShoppingCart, X } from "lucide-react";
 import { API_URL, fetchWithTimeout } from "../lib/store";
 import { PAY_LABEL, STATUS_LABEL, brl, dateBr } from "./order-labels";
+import { OrderProgress } from "./OrderProgress";
 
 type BuyVariant = { id: string; name: string; priceCents: number };
 
@@ -408,6 +409,11 @@ export function OrderDetailModal({
 
           {!loading && !failure && order && (
             <>
+              <section className="omodal__block" aria-label="Andamento do pedido">
+                <span className="omodal__label">Andamento</span>
+                <OrderProgress status={order.status} />
+              </section>
+
               <section className="omodal__totals" aria-label="Valores do pedido">
                 <div className="omodal__total-row">
                   <span>Subtotal</span>

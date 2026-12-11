@@ -9,9 +9,12 @@ import { Header } from "../components/Header";
 import { ProductCard } from "../components/ProductCard";
 import { SiteFooter } from "../components/SiteFooter";
 import { Gallery } from "./Gallery";
-import { AddToCart } from "./AddToCart";
+import { CustomerAvatar } from "../components/CustomerAvatar";
+import { AddToCart, BuySelectionProvider } from "./AddToCart";
 import { ReviewForm } from "./ReviewForm";
+import { QuestionForm } from "./QuestionForm";
 import { ShippingQuote } from "./ShippingQuote";
+import { effectiveVariantPrice } from "../lib/buy";
 import {
   API_URL,
   formatBRL,
@@ -116,7 +119,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const [product, home, reviewsData] = await Promise.all([
+  const [product, home, reviewsData, questionsData] = await Promise.all([
     getProduct(slug),
     storeGet<StoreHome>(`${API_URL}/api/store/home`, {
       banners: [],
@@ -130,9 +133,13 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       settings: EMPTY_SETTINGS,
       totals: { products: 0 },
     }),
-    storeGet<{ reviews: Array<{ id: string; rating: number; title: string | null; body: string; customerName: string; createdAt: string }>; average: number; count: number }>(
+    storeGet<{ reviews: Array<{ id: string; rating: number; title: string | null; body: string; customerName: string; customerId: string; createdAt: string }>; average: number; count: number }>(
       `${API_URL}/api/store/products/${encodeURIComponent(slug)}/reviews`,
       { reviews: [], average: 0, count: 0 },
+    ),
+    storeGet<{ questions: Array<{ id: string; question: string; answer: string | null; customerName: string; customerId: string; createdAt: string; answeredAt: string | null }>; count: number }>(
+      `${API_URL}/api/store/products/${encodeURIComponent(slug)}/questions`,
+      { questions: [], count: 0 },
     ),
   ]);
 
@@ -145,6 +152,19 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const settings = home.settings;
   const variants = product.variants ?? [];
   const first = variants[0];
+  // Seleção inicial compartilhada AddToCart ↔ ShippingQuote: mesma regra do
+  // AddToCart (primeira ativa com estoque, senão a primeira ativa). A partir
+  // daí o AddToCart publica variante/qtd reais no contexto do provider.
+  const activeVariants = variants.filter((v) => v.active);
+  const initialVariant = activeVariants.find((v) => v.available > 0) ?? activeVariants[0] ?? first;
+  const initialSelection = initialVariant
+    ? {
+        variantId: initialVariant.id,
+        quantity: 1,
+        subtotalCents: effectiveVariantPrice(initialVariant),
+        weightGrams: initialVariant.weightGrams,
+      }
+    : null;
   const price = product.priceCents;
   const listPrice = product.listPriceCents;
   const hasDiscount = listPrice > price && price > 0;
@@ -169,6 +189,35 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       { "@type": "ListItem", position: product.categoryName && product.categorySlug ? 4 : 3, name: product.name },
     ],
   };
+
+  const answeredQuestions = questionsData.questions.filter((q) => q.answer);
+  const qaJsonLd = answeredQuestions.length > 0
+    ? {
+        "@context": "https://schema.org",
+        "@type": "QAPage",
+        mainEntity: {
+          "@type": "ItemList",
+          itemListElement: answeredQuestions.map((q, i) => ({
+            "@type": "ListItem",
+            position: i + 1,
+            item: {
+              "@type": "Question",
+              name: q.question,
+              text: q.question,
+              author: { "@type": "Person", name: q.customerName },
+              dateCreated: q.createdAt,
+              answerCount: 1,
+              acceptedAnswer: {
+                "@type": "Answer",
+                text: q.answer,
+                author: { "@type": "Organization", name: "Airsoft Americana" },
+                ...(q.answeredAt ? { dateCreated: q.answeredAt } : {}),
+              },
+            },
+          })),
+        },
+      }
+    : null;
 
   const productJsonLd = {
     "@context": "https://schema.org",
@@ -206,19 +255,25 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd).replace(/</g, "\\u003c") }}
       />
+      {qaJsonLd ? (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(qaJsonLd).replace(/</g, "\\u003c") }}
+        />
+      ) : null}
 
       <nav className="crumbs" aria-label="Trilha de navegação">
         <Link href="/">Início</Link>
-        <ChevronRight size={12} />
+        <ChevronRight size={12} aria-hidden="true" />
         <Link href="/catalogo">Catálogo</Link>
         {product.categoryName && (
           <>
-            <ChevronRight size={12} />
+            <ChevronRight size={12} aria-hidden="true" />
             <Link href={`/catalogo?categoria=${product.categorySlug}`}>{product.categoryName}</Link>
           </>
         )}
-        <ChevronRight size={12} />
-        <span>{product.name}</span>
+        <ChevronRight size={12} aria-hidden="true" />
+        <span aria-current="page">{product.name}</span>
       </nav>
 
       <div className="pdp">
@@ -227,6 +282,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         </div>
 
         <div className="pdp__info">
+          <BuySelectionProvider initial={initialSelection}>
           {product.brandName && (
             <Link href={`/marca/${product.brandSlug}`} className="pdp__brand">
               {product.brandName}
@@ -298,17 +354,17 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
             </a>
           ) : null}
 
-          <div className="pdp__perks">
+          <div className="pdp__perks" aria-label="Vantagens">
             <div>
-              <ShieldCheck size={18} />
+              <ShieldCheck size={18} aria-hidden="true" />
               <span>Compra protegida</span>
             </div>
             <div>
-              <Truck size={18} />
+              <Truck size={18} aria-hidden="true" />
               <span>Envio para todo o Brasil</span>
             </div>
             <div>
-              <Zap size={18} />
+              <Zap size={18} aria-hidden="true" />
               <span>PIX −{settings.pix_discount_percent}%</span>
             </div>
           </div>
@@ -342,6 +398,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
               <p>{product.description}</p>
             </section>
           )}
+          </BuySelectionProvider>
         </div>
       </div>
 
@@ -349,16 +406,19 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         <h2 className="pdp__specs-title">Avaliações de clientes</h2>
         {reviewsData.count > 0 ? (
           <>
-            <p className="pdp__rating">
-              {"★".repeat(Math.round(reviewsData.average))}{"☆".repeat(5 - Math.round(reviewsData.average))}{" "}
-              {reviewsData.average.toFixed(1).replace(".", ",")} de 5 · {reviewsData.count} {reviewsData.count === 1 ? "avaliação" : "avaliações"}
+            <p className="pdp__rating" aria-label={`Nota média ${reviewsData.average.toFixed(1).replace(".", ",")} de 5, com ${reviewsData.count} ${reviewsData.count === 1 ? "avaliação" : "avaliações"}`}>
+              <span aria-hidden="true">{"★".repeat(Math.round(reviewsData.average))}{"☆".repeat(5 - Math.round(reviewsData.average))}</span>{" "}
+              <span aria-hidden="true">{reviewsData.average.toFixed(1).replace(".", ",")} de 5 · {reviewsData.count} {reviewsData.count === 1 ? "avaliação" : "avaliações"}</span>
             </p>
-            <ul className="pdp__reviews">
+            <ul className="pdp__reviews" aria-label="Lista de avaliações">
               {reviewsData.reviews.map((r) => (
                 <li key={r.id} className="pdp__review">
                   <p className="pdp__review-head">
+                    <span className="sr-only">Nota {r.rating} de 5</span>
                     <span aria-hidden="true">{"★".repeat(r.rating)}{"☆".repeat(5 - r.rating)}</span>{" "}
-                    <strong>{r.customerName}</strong>
+                    <Link href={`/cliente/${r.customerId}`} className="pdp__author-link" aria-label={`Ver perfil de ${r.customerName}`}>
+                      <CustomerAvatar customerId={r.customerId} name={r.customerName} size={22} /> <strong>{r.customerName}</strong>
+                    </Link>
                     {r.title ? <> — {r.title}</> : null}
                   </p>
                   <p className="pdp__review-body">{r.body}</p>
@@ -370,6 +430,35 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           <p className="pdp__lead">Nenhuma avaliação aprovada ainda. Quem comprou e recebeu este item pode avaliar abaixo — a avaliação passa por moderação antes de aparecer.</p>
         )}
         <ReviewForm slug={slug} />
+      </section>
+
+      <section className="pdp__specs" aria-label="Perguntas e respostas">
+        <h2 className="pdp__specs-title">Perguntas e respostas</h2>
+        {questionsData.count > 0 ? (
+          <ul className="pdp__reviews" aria-label="Lista de perguntas">
+            {questionsData.questions.map((q) => (
+              <li key={q.id} className="pdp__review">
+                <p className="pdp__review-head">
+                  <Link href={`/cliente/${q.customerId}`} className="pdp__author-link" aria-label={`Ver perfil de ${q.customerName}`}>
+                    <CustomerAvatar customerId={q.customerId} name={q.customerName} size={22} /> <strong>{q.customerName}</strong>
+                  </Link>{" "}
+                  <span>· {new Date(q.createdAt).toLocaleDateString("pt-BR")}</span>
+                </p>
+                <p className="pdp__review-body">{q.question}</p>
+                {q.answer ? (
+                  <p className="pdp__review-body pdp__answer">
+                    <strong>Resposta da loja:</strong> {q.answer}
+                  </p>
+                ) : (
+                  <p className="pdp__lead">Aguardando resposta da loja.</p>
+                )}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="pdp__lead">Nenhuma pergunta aprovada ainda. Pergunte abaixo — a equipe responde após a moderação.</p>
+        )}
+        <QuestionForm slug={slug} />
       </section>
 
       {product.related && product.related.length > 0 && (

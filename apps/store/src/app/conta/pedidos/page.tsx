@@ -9,10 +9,13 @@ import { PedidosArea } from "../PedidosArea";
 
 export const dynamic = "force-dynamic";
 
-// Sob o prefixo /conta — bloqueado em robots.txt; title/desc para a aba.
+// Área logada sob /conta: noindex próprio, como em conta/page.tsx e robots.ts
+// (o robots.txt só bloqueia /admin e /api — bloquear aqui esconderia a diretiva).
 export const metadata: Metadata = {
   title: "Meus pedidos",
   description: "Histórico de pedidos da Airsoft Americana: status, valores e rastreio de cada compra.",
+  alternates: { canonical: "/conta/pedidos" },
+  robots: { index: false, follow: false },
 };
 
 export default async function ContaPedidosPage() {

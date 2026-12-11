@@ -24,7 +24,7 @@ export default async function ContaPage() {
   const home = await loadHome();
 
   return (
-    <main id="conteudo" className="page-shell">
+    <main id="conteudo" className="page-shell" tabIndex={-1}>
       <Header />
 
       <div className="conta-page">

@@ -4,6 +4,7 @@
 // fallback real; vitrines sem seção declarada entram após a última seção de
 // produtos. Zero dado inventado: tudo sai do banco ou da configuração da loja.
 import Link from "next/link";
+import type { Metadata } from "next";
 import { Header } from "./components/Header";
 import { AutoRefresh } from "./components/AutoRefresh";
 import { HeroCarousel } from "./components/HeroCarousel";
@@ -12,6 +13,7 @@ import { SiteFooter } from "./components/SiteFooter";
 
 import {
   API_URL,
+  formatBRL,
   storeGet,
   type CommercialSettings,
   type StoreHome,
@@ -22,6 +24,29 @@ import {
 // não lê cookie nenhum — sessão, carrinho e conta são resolvidos no
 // cliente — então a rota serve do cache sem perder estado de ninguém.
 export const revalidate = 60;
+
+// Home com metadata própria, no padrão das demais páginas públicas.
+// `absolute` porque o template do layout repetiria a marca no título da raiz.
+// A description espelha layout.tsx (generateMetadata): condições comerciais
+// saem de /api/store/settings — nunca valor fixo default aqui.
+export async function generateMetadata(): Promise<Metadata> {
+  const s = await storeGet<CommercialSettings | null>(`${API_URL}/api/store/settings`, null);
+  const pix = s?.pix_discount_percent ?? 0;
+  const inst = s?.installments ?? 1;
+  const free = s?.free_shipping_from_cents ?? 0;
+  const pixBit = pix > 0 ? `PIX −${pix}% à vista, ` : "";
+  const shipBit = free > 0 ? `frete grátis acima de ${formatBRL(free)}, ` : "";
+  const instBit = inst > 1 ? `${inst}x sem juros, ` : "";
+  const description = `Réplicas de airsoft, carabinas de pressão, upgrades, loadout e equipamentos táticos. ${pixBit}${shipBit}${instBit}envio para todo o Brasil.`.replace(
+    /, $/,
+    ". ",
+  );
+  return {
+    title: { absolute: "Airsoft Americana" },
+    description,
+    alternates: { canonical: "/" },
+  };
+}
 
 type SectionRow = StoreHome["sections"][number];
 
@@ -85,6 +110,7 @@ function SectionHead({
   href?: string;
   label?: string;
 }) {
+  const linkLabel = label ?? "Ver tudo";
   return (
     <div className="sec-head">
       <div>
@@ -94,8 +120,8 @@ function SectionHead({
         </h2>
       </div>
       {href && (
-        <Link href={href} className="sec-link">
-          {label ?? "Ver tudo"}
+        <Link href={href} className="sec-link" aria-label={`${linkLabel}: ${title}`}>
+          {linkLabel}
         </Link>
       )}
     </div>
@@ -150,7 +176,7 @@ export default async function HomePage() {
         ? `/api/banners/image/${b.imageMobileUploadId}`
         : b.imageMobile || undefined,
       href: b.link || undefined,
-      alt: b.imageAlt || b.title,
+      alt: b.imageAlt?.trim() || b.title?.trim() || "Banner em destaque",
       subtitle: b.subtitle || undefined,
       ctaLabel: b.ctaLabel || undefined,
       fit: b.fit === "cover" ? "cover" : "contain",
@@ -178,17 +204,18 @@ export default async function HomePage() {
   function renderProductSection(section: SectionRow, key: string) {
     const vitrine = vitrineFor(section.kind, home);
     if (!vitrine || vitrine.products.length === 0) return null;
-    const id = `${section.kind}-title`;
+    const title = section.title?.trim() || vitrine.title;
+    const headingId = `sec-${key}-title`;
     return (
-      <section key={key} className="block" aria-labelledby={id}>
+      <section key={key} className="block" aria-labelledby={headingId}>
         <SectionHead
-          id={id}
+          id={headingId}
           kicker={vitrine.kicker}
-          title={section.title?.trim() || vitrine.title}
+          title={title}
           href={vitrine.href ?? "/catalogo?disponivel=1"}
           label="Ver tudo"
         />
-        <ul className="product-grid">
+        <ul className="product-grid" aria-label={title}>
           {vitrine.products.slice(0, limitOf(section)).map((product) => (
             <ProductCard key={product.id} product={product} settings={settings} />
           ))}
@@ -197,11 +224,17 @@ export default async function HomePage() {
     );
   }
 
+  // O hero (carrossel ou texto) carrega o único H1 da home: se o CMS declarar
+  // a seção "hero" mais de uma vez, só a primeira renderiza.
+  let heroRendered = false;
+
   function renderSection(section: SectionRow, index: number): React.ReactNode[] {
     const key = `${section.kind}-${section.id ?? index}`;
 
     switch (section.kind) {
       case "hero":
+        if (heroRendered) return [];
+        heroRendered = true;
         if (heroSlides.length > 0) {
           return [<HeroCarousel key={key} slides={heroSlides} heading={HOME_HEADING} />];
         }
@@ -226,29 +259,37 @@ export default async function HomePage() {
 
       case "brands":
         if (home.brands.length === 0) return [];
-        return [
-          <section key={key} className="block" aria-labelledby="marcas-title">
-            <SectionHead
-              id="marcas-title"
-              kicker="Quem a loja trabalha"
-              title={section.title?.trim() || "Marcas"}
-              href="/catalogo"
-              label="Ver catálogo"
-            />
-            <ul className="brand-grid">
-              {home.brands.slice(0, limitOf(section)).map((brand) => (
-                <li key={brand.id}>
-                  <Link href={`/marca/${brand.slug}`} className="brand-tile">
-                    <span className="brand-tile__name">{brand.name}</span>
-                    <span className="brand-tile__count">
-                      {brand.productCount > 0 ? `${brand.productCount} produtos` : "Ver produtos"}
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </section>,
-        ];
+        {
+          const brandsTitle = section.title?.trim() || "Marcas";
+          const brandsHeadingId = `sec-${key}-title`;
+          return [
+            <section key={key} className="block" aria-labelledby={brandsHeadingId}>
+              <SectionHead
+                id={brandsHeadingId}
+                kicker="Quem a loja trabalha"
+                title={brandsTitle}
+                href="/catalogo"
+                label="Ver catálogo"
+              />
+              <ul className="brand-grid" aria-label={brandsTitle}>
+                {home.brands.slice(0, limitOf(section)).map((brand) => (
+                  <li key={brand.id}>
+                    <Link
+                      href={`/marca/${brand.slug}`}
+                      className="brand-tile"
+                      aria-label={`${brand.name}${brand.productCount > 0 ? `, ${brand.productCount} produtos` : ""}`}
+                    >
+                      <span className="brand-tile__name">{brand.name}</span>
+                      <span className="brand-tile__count">
+                        {brand.productCount > 0 ? `${brand.productCount} produtos` : "Ver produtos"}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>,
+          ];
+        }
 
       default: {
         // kinds de vitrine renderizam pelo mapa; desconhecidos são ignorados
@@ -321,11 +362,37 @@ export default async function HomePage() {
     if (index === injectAt) rendered.push(...extras);
   });
 
+  const hasContentSections = rendered.some((node) => {
+    if (!node || typeof node !== "object" || !("key" in node)) return false;
+    const k = String((node as { key?: unknown }).key ?? "");
+    return !k.startsWith("hero");
+  });
+
   return (
     <main id="conteudo" className="page-shell">
       <AutoRefresh />
       <Header />
       {rendered}
+      {!hasContentSections && (
+        <section className="block" aria-labelledby="home-empty-title">
+          <div className="sec-head">
+            <div>
+              <span className="sec-kicker">Catálogo</span>
+              <h2 id="home-empty-title" className="sec-title">
+                Nenhum produto para mostrar agora
+              </h2>
+            </div>
+          </div>
+          <p className="hero__sub">
+            Assim que novos produtos estiverem disponíveis, eles aparecem aqui. Enquanto isso, você pode explorar o catálogo completo.
+          </p>
+          <div className="hero__actions">
+            <Link href="/catalogo" className="btn-primary">
+              Ir para o catálogo
+            </Link>
+          </div>
+        </section>
+      )}
       <SiteFooter settings={settings} />
     </main>
   );

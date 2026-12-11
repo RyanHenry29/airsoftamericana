@@ -11,6 +11,8 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Concluindo acesso",
+  description: "Concluindo o acesso com Google: validando a sessão da sua conta Airsoft Americana.",
+  alternates: { canonical: "/auth/callback" },
   robots: { index: false, follow: false },
 };
 

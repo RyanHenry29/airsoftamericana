@@ -17,6 +17,7 @@ import { COOKIE_CONSENT_KEY, COOKIE_DISMISSED_CLASS } from "./lib/cookie-consent
 import { CookieConsent } from "./components/CookieConsent";
 import { WhatsAppFloat } from "./components/WhatsAppFloat";
 import { ThemeSync } from "./components/ThemeSync";
+import { WebVitals } from "./components/WebVitals";
 import { API_URL, formatBRL, storeGet } from "./lib/store";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://airsoftamericana.vercel.app";
@@ -73,7 +74,7 @@ export async function generateMetadata() {
   const pixBit = pix > 0 ? `PIX −${pix}% à vista, ` : "";
   const shipBit = free > 0 ? `frete grátis acima de ${formatBRL(free)}, ` : "";
   const instBit = inst > 1 ? `${inst}x sem juros, ` : "";
-  const baseDesc = `Réplicas de airsoft, carabinas de pressão, upgrades, loadout e equipamentos táticos. ${pixBit}${shipBit}${instBit}envio para todo o Brasil.`.replace(/, $/, ". ");
+  const baseDesc = `Réplicas de airsoft, carabinas de pressão, upgrades, loadout e equipamentos táticos. Loja física em Americana/SP. ${pixBit}${shipBit}${instBit}envio para todo o Brasil.`.replace(/, $/, ". ");
   return {
     metadataBase: new URL(SITE_URL),
     title: {
@@ -155,12 +156,43 @@ export default async function RootLayout({
 }) {
   const org = await orgJsonLd();
   const settings = await fetchSettings();
+  const localBusinessJsonLd = settings?.address?.city
+    ? {
+        "@context": "https://schema.org",
+        "@type": "Store",
+        name: "Airsoft Americana",
+        url: SITE_URL,
+        telephone: settings.whatsapp || undefined,
+        address: {
+          "@type": "PostalAddress",
+          streetAddress: [settings.address.street, settings.address.district].filter(Boolean).join(" — "),
+          addressLocality: settings.address.city,
+          addressRegion: settings.address.state,
+          postalCode: settings.address.zip,
+          addressCountry: "BR",
+        },
+        ...(settings.service_hours ? { openingHours: settings.service_hours } : {}),
+      }
+    : null;
   const waNumber = (settings?.social?.whatsapp || settings?.whatsapp || "").replace(/\D/g, "");
   return (
     <html lang="pt-BR" suppressHydrationWarning>
       <body
         className={`${display.variable} ${body.variable} ${mono.variable} bg-background font-sans antialiased`}
       >
+        <a id="skip-to-content" className="skip-link" href="#conteudo">
+          Pular para o conteúdo
+        </a>
+        <style
+          dangerouslySetInnerHTML={{
+            __html: `.skip-link{position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden;z-index:10000}.skip-link:focus,.skip-link:focus-visible{position:fixed;left:12px;top:12px;width:auto;height:auto;overflow:visible;padding:10px 14px;background:var(--background,#111);color:var(--foreground,#fff);border:2px solid var(--foreground,#fff);border-radius:4px;font:600 14px/1.2 system-ui,sans-serif;text-decoration:none;white-space:nowrap;outline:2px solid transparent;outline-offset:2px}`,
+          }}
+        />
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){var a=document.getElementById("skip-to-content");if(!a)return;function ensure(){var t=document.getElementById("conteudo");if(!t){t=document.querySelector("main");if(t&&!t.id){t.id="conteudo";}}if(t&&t.getAttribute("tabindex")==null){t.setAttribute("tabindex","-1");}}a.addEventListener("focus",ensure);a.addEventListener("click",ensure);})();`,
+          }}
+        />
         {/* Primeira coisa do body: quem já registrou a escolha não vê o aviso
             de cookies nem um frame de flash — a classe esconde o banner antes
             da primeira pintura, sem depender da hidratação. */}
@@ -171,12 +203,19 @@ export default async function RootLayout({
         />
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(org) }}
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(org).replace(/</g, "\\u003c") }}
         />
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(siteJsonLd) }}
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(siteJsonLd).replace(/</g, "\\u003c") }}
         />
+        {localBusinessJsonLd && (
+          <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{ __html: JSON.stringify(localBusinessJsonLd).replace(/</g, "\\u003c") }}
+          />
+        )}
+        <WebVitals />
         <AutoLayout />
         <ThemeSync />
         {children}

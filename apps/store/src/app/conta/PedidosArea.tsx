@@ -12,6 +12,7 @@ import { API_URL, fetchWithTimeout } from "../lib/store";
 import { ContaShell } from "./ContaShell";
 import { logoutAccount, type Customer } from "./conta-menu";
 import { OrderDetailModal } from "./OrderDetailModal";
+import { OrderProgress } from "./OrderProgress";
 import { PAY_LABEL, STATUS_LABEL, brl, dateBr } from "./order-labels";
 
 type Order = {
@@ -149,6 +150,9 @@ export function PedidosArea() {
                 <span className="conta-order__status" data-status={o.status}>
                   {STATUS_LABEL[o.status] ?? o.status}
                 </span>
+                <div className="conta-order__progress">
+                  <OrderProgress status={o.status} variant="compact" />
+                </div>
                 <span className="conta-order__pay">
                   {o.paymentMethod ? (PAY_LABEL[o.paymentMethod] ?? "—") : "—"}
                 </span>

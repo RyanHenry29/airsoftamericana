@@ -56,12 +56,23 @@
   display: grid;
   grid-template-columns: 250px minmax(0, 1fr);
   gap: clamp(1.5rem, 3vw, 3rem);
+  /* O cabeçalho (h1) vem antes no HTML: ele ocupa a coluna dos produtos e os
+     filtros descem na coluna lateral, sem perder o desenho original. */
+  row-gap: 0;
   align-items: start;
   padding: 0 clamp(1rem, 4vw, 2.5rem) clamp(3rem, 6vw, 5rem);
 }
-.catalog__main { min-width: 0; display: flex; flex-direction: column; }
+.catalog__head { grid-column: 2; grid-row: 1; }
+.catalog__side { grid-column: 1; grid-row: 1 / span 2; }
+.catalog__main { grid-column: 2; grid-row: 2; min-width: 0; display: flex; flex-direction: column; }
 @media (max-width: 900px) {
-  .catalog { grid-template-columns: 1fr; }
+  .catalog {
+    grid-template-columns: 1fr;
+    row-gap: clamp(1.5rem, 3vw, 3rem);
+  }
+  .catalog__head,
+  .catalog__side,
+  .catalog__main { grid-column: 1; grid-row: auto; }
 }
 
 /* ————— Filtros ————— */
@@ -154,6 +165,8 @@
   font-size: 0.75rem;
   color: var(--dim);
 }
+/* Campo "refinar busca" da página de busca: 16px evita o zoom do iOS. */
+.filters__input { width: 100%; min-height: 44px; font-size: 16px; }
 
 /* ————— Cabeçalho do catálogo ————— */
 .catalog__head {
@@ -299,5 +312,8 @@
     align-items: start;
   }
   .catalog-filters__groups .filters__head { grid-column: 1 / -1; }
-  .catalog-filters__groups .filters__list { max-height: 11.5rem; overflow-y: auto; }
+  /* Painel aberto rola com a página: sem rolagem aninhada nas listas. */
+  .catalog-filters__groups.is-open .filters__list { max-height: none; overflow-y: visible; }
+  .catalog__sort select { min-height: 44px; }
+  .breadcrumbs a { display: inline-flex; align-items: center; min-height: 44px; }
 }

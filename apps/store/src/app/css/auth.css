@@ -20,6 +20,7 @@ body:has(.auth-shell) {
   display: grid;
   grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
   min-height: 100vh;
+  min-height: 100svh;
   background: var(--base);
   color: var(--foreground);
 }

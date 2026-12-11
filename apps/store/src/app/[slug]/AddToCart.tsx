@@ -7,10 +7,11 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Minus, Plus, ShoppingCart, Zap } from "lucide-react";
 import { API_URL, formatBRL, pixPrice, type CommercialSettings, type StoreProduct } from "../lib/store";
 import { effectiveVariantPrice, maxAddQuantity, nextCartQuantity, variantChips } from "../lib/buy";
+import { trackEvent } from "../lib/analytics";
 
 type Props = {
   product: StoreProduct;
@@ -18,6 +19,54 @@ type Props = {
 };
 
 type CartQty = Record<string, number>;
+
+// Seleção de compra compartilhada com o ShippingQuote (mesma PDP): o
+// AddToCart publica variante/quantidade/subtotal reais e a cotação lê daqui
+// em vez de ficar fixa na primeira variante. Provider é só contexto (fragmento
+// sem DOM novo) — a página o coloca ao redor de .pdp__info e o layout intacto.
+export type BuySelection = {
+  variantId: string;
+  quantity: number;
+  subtotalCents: number;
+  weightGrams: number;
+};
+
+const BuySelectionContext = createContext<{
+  selection: BuySelection | null;
+  publish: (next: BuySelection | null) => void;
+} | null>(null);
+
+export function BuySelectionProvider({
+  initial,
+  children,
+}: {
+  initial: BuySelection | null;
+  children: React.ReactNode;
+}) {
+  const [selection, setSelection] = useState<BuySelection | null>(initial);
+  const publish = useCallback((next: BuySelection | null) => {
+    setSelection((prev) => {
+      if (prev === next) return prev;
+      if (
+        prev &&
+        next &&
+        prev.variantId === next.variantId &&
+        prev.quantity === next.quantity &&
+        prev.subtotalCents === next.subtotalCents &&
+        prev.weightGrams === next.weightGrams
+      ) {
+        return prev;
+      }
+      return next;
+    });
+  }, []);
+  const value = useMemo(() => ({ selection, publish }), [selection, publish]);
+  return <BuySelectionContext.Provider value={value}>{children}</BuySelectionContext.Provider>;
+}
+
+export function useBuySelection() {
+  return useContext(BuySelectionContext);
+}
 
 export function AddToCart({ product, settings }: Props) {
   const router = useRouter();
@@ -47,6 +96,22 @@ export function AddToCart({ product, settings }: Props) {
   const unit = selected ? effectiveVariantPrice(selected) : product.priceCents;
   const unitPix = pixPrice(unit, settings);
 
+  // Publica a seleção real (variante + quantidade escolhida) para o
+  // ShippingQuote cotar sobre ela. Sem provider (outro uso), publish é no-op.
+  const publishSelection = useBuySelection()?.publish;
+  useEffect(() => {
+    publishSelection?.(
+      selected
+        ? {
+            variantId: selected.id,
+            quantity: qty,
+            subtotalCents: unit * qty,
+            weightGrams: selected.weightGrams,
+          }
+        : null,
+    );
+  }, [publishSelection, selected, qty, unit]);
+
   // Uma leitura do carrinho: stepper limita pelo estoque restante e o POST soma.
   useEffect(() => {
     let alive = true;
@@ -68,6 +133,13 @@ export function AddToCart({ product, settings }: Props) {
       alive = false;
     };
   }, []);
+
+  const viewedRef = useRef(false);
+  useEffect(() => {
+    if (viewedRef.current) return;
+    viewedRef.current = true;
+    trackEvent("view_product", { product_slug: product.slug, price_cents: product.priceCents });
+  }, [product.slug, product.priceCents]);
 
   // Rede de segurança do link /{slug}#comprar: se a âncora não rolar sozinha
   // (render dinâmico atrasado), rola agora — evita brigar com o scroll nativo.
@@ -127,6 +199,12 @@ export function AddToCart({ product, settings }: Props) {
         return;
       }
 
+      trackEvent("add_to_cart", {
+        product_slug: product.slug,
+        variant_id: selected.id,
+        quantity: qty,
+        value_cents: unit * qty,
+      });
       if (goToCart) {
         router.push("/cart");
         return;
@@ -185,6 +263,7 @@ export function AddToCart({ product, settings }: Props) {
                     setQty(1);
                     setError("");
                   }}
+                  style={{ minHeight: 44 }}
                 >
                   <span className="buy__chip-name">{c.label}</span>
                   <span className="buy__chip-price">{formatBRL(effectiveVariantPrice(c))}</span>
@@ -216,6 +295,7 @@ export function AddToCart({ product, settings }: Props) {
               onClick={() => setQty((q) => clampQty(q - 1))}
               disabled={qty <= 1 || Boolean(busy)}
               aria-label="Diminuir quantidade"
+              style={{ minWidth: 44, minHeight: 44 }}
             >
               <Minus size={14} strokeWidth={2.5} aria-hidden="true" />
             </button>
@@ -226,18 +306,20 @@ export function AddToCart({ product, settings }: Props) {
               value={qty}
               aria-label="Quantidade"
               onChange={(e) => setQty(clampQty(Number(e.target.value)))}
+              style={{ minHeight: 44 }}
             />
             <button
               type="button"
               onClick={() => setQty((q) => clampQty(q + 1))}
               disabled={qty >= Math.max(1, Math.min(999, maxAdd || 1)) || Boolean(busy)}
               aria-label="Aumentar quantidade"
+              style={{ minWidth: 44, minHeight: 44 }}
             >
               <Plus size={14} strokeWidth={2.5} aria-hidden="true" />
             </button>
           </div>
         )}
-        <span className={`buy__stock ${out ? "is-out" : ""}`}>
+        <span className={`buy__stock ${out ? "is-out" : ""}`} role="status" aria-live="polite" aria-atomic="true">
           {out
             ? "Esgotado"
             : inCart > 0 && maxAdd <= 0
@@ -250,12 +332,13 @@ export function AddToCart({ product, settings }: Props) {
         </span>
       </div>
 
-      <div className="buy__actions">
+      <div className="buy__actions" aria-busy={Boolean(busy)}>
         <button
           type="button"
           className="buy__btn buy__btn--primary"
           onClick={() => void submit(false)}
           disabled={Boolean(busy) || maxAdd <= 0}
+          style={{ minHeight: 44 }}
         >
           <ShoppingCart size={15} strokeWidth={2} aria-hidden="true" />
           {busy === "add" ? "Adicionando…" : done ? "Adicionado" : "Adicionar ao carrinho"}
@@ -265,10 +348,14 @@ export function AddToCart({ product, settings }: Props) {
           className="buy__btn buy__btn--now"
           onClick={() => void submit(true)}
           disabled={Boolean(busy) || !canBuyNow}
+          style={{ minHeight: 44 }}
         >
           <Zap size={15} strokeWidth={2} aria-hidden="true" />
           {busy === "buy" ? "Levando ao carrinho…" : "Comprar agora"}
         </button>
+        <span className="sr-only" role="status" aria-live="polite">
+          {done ? "Produto adicionado ao carrinho." : ""}
+        </span>
       </div>
 
       {error && (
@@ -278,7 +365,7 @@ export function AddToCart({ product, settings }: Props) {
       )}
 
       {out && (
-        <form className="footer__newsletter pcard-notify" onSubmit={notifyWhenAvailable}>
+        <form className="footer__newsletter pcard-notify" onSubmit={notifyWhenAvailable} aria-label="Aviso de disponibilidade">
           <label className="sr-only" htmlFor="pdp-notify-email">
             Seu e-mail para avisarmos quando o produto voltar
           </label>
@@ -293,8 +380,11 @@ export function AddToCart({ product, settings }: Props) {
               setNotifyEmail(e.target.value);
               if (notifyState !== "idle") setNotifyState("idle");
             }}
+            style={{ minHeight: 44 }}
+            autoComplete="email"
+            inputMode="email"
           />
-          <button className="footer__btn" type="submit" disabled={notifyState === "sending"}>
+          <button className="footer__btn" type="submit" disabled={notifyState === "sending"} style={{ minHeight: 44 }}>
             {notifyState === "sending" ? "Enviando" : "Avise-me"}
           </button>
           {notifyState === "done" && (
@@ -310,20 +400,24 @@ export function AddToCart({ product, settings }: Props) {
         </form>
       )}
 
-      <div className="buy-stickybar">
-        <span className="buy-stickybar__price">
-          <strong>{formatBRL(unit)}</strong>
-          {unitPix > 0 && unitPix < unit ? <em>{formatBRL(unitPix)} no PIX</em> : null}
-        </span>
-        <button
-          type="button"
-          className="btn-primary buy-stickybar__btn"
-          disabled={Boolean(busy) || !canBuyNow}
-          onClick={() => void submit(true)}
-        >
-          {busy === "buy" ? "Adicionando…" : "Comprar agora"}
-        </button>
-      </div>
+      {canBuyNow && (
+        <div className="buy-stickybar" aria-label="Compra rápida">
+          <span className="buy-stickybar__price">
+            <strong>{formatBRL(unit)}</strong>
+            {unitPix > 0 && unitPix < unit ? <em>{formatBRL(unitPix)} no PIX</em> : null}
+          </span>
+          <button
+            type="button"
+            className="btn-primary buy-stickybar__btn"
+            disabled={Boolean(busy) || !canBuyNow}
+            onClick={() => void submit(true)}
+            style={{ minHeight: 44 }}
+            aria-label="Comprar agora"
+          >
+            {busy === "buy" ? "Adicionando…" : "Comprar agora"}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

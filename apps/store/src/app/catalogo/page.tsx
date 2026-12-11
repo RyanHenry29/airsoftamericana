@@ -2,7 +2,7 @@
 // Catálogo com filtros laterais reais (facetas da API), ordenação, paginação e grade densa com foto.
 import Link from "next/link";
 import type { Metadata } from "next";
-import { ChevronRight, SlidersHorizontal } from "lucide-react";
+import { ChevronRight, SlidersHorizontal, X } from "lucide-react";
 import { Header } from "../components/Header";
 import { CatalogFiltersToggle } from "./CatalogFiltersToggle";
 import { ProductCard } from "../components/ProductCard";
@@ -183,6 +183,64 @@ export default async function CatalogPage({
   const activeCount =
     [categoria, brand, minPrice, condicao, specKey].filter(Boolean).length + (disponivel === "0" ? 1 : 0);
 
+  // Chips removíveis dos filtros ativos: cada chip é um Link para a mesma
+  // URL sem aquele parâmetro (buildHref), mantendo os demais intactos.
+  const condicaoLabels: Record<string, string> = {
+    novo: "Novo",
+    usado: "Usado",
+    seminovo: "Seminovo revisado",
+  };
+
+  let priceLabel = "";
+  if (minPrice || maxPrice) {
+    const band = PRICE_BANDS.find((r) => r.min === minPrice && r.max === maxPrice);
+    const minCents = Number(minPrice);
+    const maxCents = Number(maxPrice);
+    if (band) priceLabel = band.label;
+    else if (minPrice && maxPrice && Number.isFinite(minCents) && Number.isFinite(maxCents))
+      priceLabel = `${formatBRL(minCents)} a ${formatBRL(maxCents)}`;
+    else if (maxPrice && Number.isFinite(maxCents)) priceLabel = `Até ${formatBRL(maxCents)}`;
+    else if (minPrice && Number.isFinite(minCents)) priceLabel = `A partir de ${formatBRL(minCents)}`;
+    else priceLabel = "Faixa de preço";
+  }
+
+  const specLabel = facets.specs?.find((s) => s.key === specKey)?.label ?? specKey;
+
+  const activeChips: { key: string; label: string; href: string }[] = [];
+  if (categoria)
+    activeChips.push({
+      key: "categoria",
+      label: activeCategory?.name ?? categoria,
+      href: buildHref({ categoria: "", page: "1" }),
+    });
+  if (brand)
+    activeChips.push({ key: "brand", label: activeBrand?.name ?? brand, href: buildHref({ brand: "", page: "1" }) });
+  if (q) activeChips.push({ key: "q", label: `Busca: “${q}”`, href: buildHref({ q: "", page: "1" }) });
+  if (minPrice || maxPrice)
+    activeChips.push({
+      key: "preco",
+      label: priceLabel,
+      href: buildHref({ minPrice: "", maxPrice: "", page: "1" }),
+    });
+  if (condicao)
+    activeChips.push({
+      key: "condicao",
+      label: condicaoLabels[condicao] ?? condicao,
+      href: buildHref({ condicao: "", page: "1" }),
+    });
+  if (disponivel)
+    activeChips.push({
+      key: "disponivel",
+      label: disponivel === "1" ? "Só em estoque" : "Todos (inclui esgotados)",
+      href: buildHref({ disponivel: "", page: "1" }),
+    });
+  if (specKey)
+    activeChips.push({
+      key: "spec",
+      label: specValue ? `${specLabel}: ${specValue}` : specLabel,
+      href: buildHref({ specKey: "", specValue: "", page: "1" }),
+    });
+
   return (
     <main className="page-shell">
       <Header />
@@ -206,6 +264,40 @@ export default async function CatalogPage({
       </nav>
 
       <div className="catalog">
+        {/* O título vem antes dos filtros no HTML: a hierarquia de cabeçalhos
+            começa no h1 da página e os filtros ficam depois dele. */}
+        <header className="catalog__head">
+          <div>
+            <h1 className="catalog__title">
+              {activeCategory?.name ?? activeBrand?.name ?? (q ? `“${q}”` : "Catálogo")}
+            </h1>
+            <p className="catalog__count">
+              {total} {total === 1 ? "produto encontrado" : "produtos encontrados"}
+            </p>
+          </div>
+
+          <form className="catalog__sort" method="get">
+            {categoria && <input type="hidden" name="categoria" value={categoria} />}
+            {brand && <input type="hidden" name="brand" value={brand} />}
+            {q && <input type="hidden" name="q" value={q} />}
+            {minPrice && <input type="hidden" name="minPrice" value={minPrice} />}
+            {maxPrice && <input type="hidden" name="maxPrice" value={maxPrice} />}
+            {disponivel && <input type="hidden" name="disponivel" value={disponivel} />}
+            {condicao && <input type="hidden" name="condicao" value={condicao} />}
+            <label htmlFor="sort">Ordenar</label>
+            <select id="sort" name="sort" defaultValue={sort}>
+              {SORTS.map((s) => (
+                <option key={s.key} value={s.key}>
+                  {s.label}
+                </option>
+              ))}
+            </select>
+            <button type="submit" className="btn-primary btn-sm">
+              Aplicar
+            </button>
+          </form>
+        </header>
+
         <aside className="catalog__side">
           <CatalogFiltersToggle activeCount={activeCount}>
           <div className="filters__head">
@@ -385,37 +477,63 @@ export default async function CatalogPage({
         </aside>
 
         <div className="catalog__main">
-          <header className="catalog__head">
-            <div>
-              <h1 className="catalog__title">
-                {activeCategory?.name ?? activeBrand?.name ?? (q ? `“${q}”` : "Catálogo")}
-              </h1>
-              <p className="catalog__count">
-                {total} {total === 1 ? "produto encontrado" : "produtos encontrados"}
-              </p>
-            </div>
-
-            <form className="catalog__sort" method="get">
-              {categoria && <input type="hidden" name="categoria" value={categoria} />}
-              {brand && <input type="hidden" name="brand" value={brand} />}
-              {q && <input type="hidden" name="q" value={q} />}
-              {minPrice && <input type="hidden" name="minPrice" value={minPrice} />}
-              {maxPrice && <input type="hidden" name="maxPrice" value={maxPrice} />}
-              {disponivel && <input type="hidden" name="disponivel" value={disponivel} />}
-              {condicao && <input type="hidden" name="condicao" value={condicao} />}
-              <label htmlFor="sort">Ordenar</label>
-              <select id="sort" name="sort" defaultValue={sort}>
-                {SORTS.map((s) => (
-                  <option key={s.key} value={s.key}>
-                    {s.label}
-                  </option>
+          {activeChips.length > 0 && (
+            <div
+              aria-label="Filtros ativos"
+              style={{
+                display: "flex",
+                flexWrap: "wrap",
+                alignItems: "center",
+                gap: "0.5rem",
+                marginBottom: "1.25rem",
+              }}
+            >
+              <ul
+                style={{
+                  display: "flex",
+                  flexWrap: "wrap",
+                  alignItems: "center",
+                  gap: "0.5rem",
+                  listStyle: "none",
+                  margin: 0,
+                  padding: 0,
+                }}
+              >
+                {activeChips.map((chip) => (
+                  <li key={chip.key}>
+                    <Link
+                      prefetch={false}
+                      href={chip.href}
+                      aria-label={`Remover filtro ${chip.label}`}
+                      title={`Remover filtro ${chip.label}`}
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: "0.4rem",
+                        minHeight: "44px",
+                        padding: "0.4rem 0.7rem",
+                        border: "1px solid var(--line)",
+                        background: "var(--panel)",
+                        color: "var(--foreground)",
+                        textDecoration: "none",
+                        fontSize: "0.82rem",
+                      }}
+                    >
+                      <span>{chip.label}</span>
+                      <X size={14} aria-hidden="true" />
+                    </Link>
+                  </li>
                 ))}
-              </select>
-              <button type="submit" className="btn-primary btn-sm">
-                Aplicar
-              </button>
-            </form>
-          </header>
+              </ul>
+              <Link
+                href="/catalogo"
+                className="filters__clear"
+                style={{ marginLeft: 0, display: "inline-flex", alignItems: "center", minHeight: "44px" }}
+              >
+                Limpar tudo
+              </Link>
+            </div>
+          )}
 
           {products.length === 0 ? (
             <div className="catalog__empty">

@@ -27,6 +27,93 @@ type CartItem = {
   imageUrl?: string | null;
 };
 
+type CheckoutApiErrorBody = {
+  code?: string;
+  message?: string;
+  /** Forma legada (rota de carrinho): disponível direto no erro. */
+  available?: number;
+  /** Forma atual do checkout: detalhes aninhados em `error.details`. */
+  details?: { available?: number; requested?: number; retryAfterSeconds?: number };
+};
+
+/**
+ * Traduz o `error.code` do POST /api/checkout para texto claro e acionável.
+ * Mesmo padrão de AddToCart/OrderDetailModal (insufficient_stock a partir do
+ * `available`), sem vazar código/jargão interno (gateway, cota, idempotência)
+ * nem a mensagem sanitizada de internal_error/invalid_input. Só apresentação:
+ * payload, preços e regras continuam os mesmos.
+ */
+function checkoutApiErrorMessage(error: CheckoutApiErrorBody | undefined, status: number): string {
+  const code = error?.code ?? "";
+  const apiMessage = error?.message?.trim() || undefined;
+  switch (code) {
+    case "insufficient_stock": {
+      const available = error?.details?.available ?? error?.available;
+      if (available == null) {
+        return apiMessage ?? "Estoque insuficiente para um dos itens. Ajuste as quantidades no carrinho e tente de novo.";
+      }
+      const requested = error?.details?.requested;
+      const itemName = apiMessage?.replace(/^Estoque insuficiente para\s+/i, "").trim();
+      const named = itemName && itemName !== apiMessage ? ` (${itemName})` : "";
+      if (available > 0) {
+        return `Estoque insuficiente${named}: só ${available} unidade${available > 1 ? "s" : ""} em estoque${requested != null && requested > available ? ` e você pediu ${requested}` : ""}. Ajuste as quantidades no carrinho e tente de novo.`;
+      }
+      return `Sem estoque no momento${named}. Confira o carrinho, ajuste as quantidades e tente de novo — nada foi cobrado ainda.`;
+    }
+    case "invalid_coupon": {
+      if (apiMessage && /mínimo/i.test(apiMessage)) {
+        const amount = apiMessage.match(/R\$\s*([\d.]+)/)?.[1];
+        const minCents = amount ? Math.round(Number(amount) * 100) : NaN;
+        if (Number.isFinite(minCents)) {
+          return `Este cupom exige pedido mínimo de ${formatBRL(minCents)}. Adicione itens, use outro cupom ou remova o cupom para continuar sem desconto.`;
+        }
+      }
+      return "Cupom não aplicado — confira o código digitado (validade e pedido mínimo) ou remova o cupom para continuar sem desconto.";
+    }
+    case "coupon_exhausted":
+      return "Este cupom esgotou. Remova o cupom e tente de novo para continuar sem ele.";
+    case "guest_email_registered":
+      return "Este e-mail já tem conta. Entre na sua conta para continuar a compra — ou finalize com outro e-mail como visitante.";
+    case "guest_required":
+      return "Informe nome e e-mail para finalizar como visitante, ou entre na sua conta.";
+    case "unauthorized":
+      return "Entre na conta ou informe seu e-mail para finalizar como visitante.";
+    case "no_payment_gateway_enabled":
+      return "As formas de pagamento estão indisponíveis no momento. Tente de novo em instantes.";
+    case "gateway_unavailable":
+      return "O pagamento está indisponível no momento. Tente de novo em instantes ou escolha outra forma de pagamento.";
+    case "gateway_unknown_result":
+    case "gateway_timeout_resolved":
+    case "capture_unknown_result":
+      return "Estamos confirmando seu pagamento com a operadora e o pedido fica reservado. Confira em Minha conta → Pedidos antes de tentar de novo, para não duplicar a compra.";
+    case "payment_method_unavailable":
+      return "Esta forma de pagamento não está disponível no momento. Escolha PIX, cartão ou boleto e tente de novo.";
+    case "age_verification_required":
+      return "Este pedido tem item com restrição 18+. Informe a data de nascimento e confirme que você tem 18 anos ou mais para continuar.";
+    case "product_unavailable":
+    case "variant_inactive":
+      return apiMessage ?? "Um dos itens não está mais disponível. Confira o carrinho e tente de novo.";
+    case "volume_exceeded":
+      return "No momento não conseguimos aceitar este pedido. Tente de novo mais tarde — se você já tem um pedido em andamento, ele continua em Minha conta → Pedidos.";
+    case "order_conflict":
+      return "Muitas compras foram iniciadas ao mesmo tempo. Aguarde um instante e tente de novo.";
+    case "checkout_duplicate":
+    case "idempotency_key_reuse":
+      return "Já estamos processando uma finalização com estes mesmos dados. Confira em Minha conta → Pedidos antes de tentar de novo.";
+    case "invalid_input":
+      return "Confira os dados preenchidos e tente de novo.";
+    case "rate_limited":
+      return "Muitas tentativas em pouco tempo. Aguarde alguns instantes e tente de novo.";
+    case "not_found":
+      return "Um dos itens do carrinho não está mais disponível. Confira o carrinho e tente de novo.";
+    default:
+      if (status === 429) return "Muitas tentativas em pouco tempo. Aguarde alguns instantes e tente de novo.";
+      if (status === 401) return "Entre na conta ou informe seu e-mail para finalizar como visitante.";
+      if (code !== "internal_error" && status < 500 && apiMessage) return apiMessage;
+      return "Não conseguimos finalizar a compra agora. Confira os dados e tente de novo em instantes.";
+  }
+}
+
 export function CheckoutForm() {
   const router = useRouter();
   const [pay, setPay] = useState<Pay>("pix");
@@ -65,6 +152,23 @@ export function CheckoutForm() {
   const [shipService, setShipService] = useState("");
   const [shipStatus, setShipStatus] = useState<"idle" | "busy" | "ok" | "miss">("idle");
   const shipKey = useRef("");
+  // Resumo do erro recebe foco após falha da API/rede (validações de campo
+  // focam o próprio campo, como já fazem). O ref síncrono fecha a janela
+  // entre o clique/Enter e o re-render que desabilita o botão: sem duplo POST.
+  const errorRef = useRef<HTMLParagraphElement | null>(null);
+  const focusErrorSummary = useRef(false);
+  const submitInFlight = useRef(false);
+
+  useEffect(() => {
+    if (!error || !focusErrorSummary.current) return;
+    focusErrorSummary.current = false;
+    errorRef.current?.focus();
+  }, [error]);
+
+  function failCheckout(message: string) {
+    focusErrorSummary.current = true;
+    setError(message);
+  }
 
   useEffect(() => {
     fetch(`${API_URL}/api/store/settings`)
@@ -168,8 +272,6 @@ export function CheckoutForm() {
               }));
             }
           } catch { /* sem endereço salvo: o cliente preenche à mão */ }
-          // Sem endereço salvo, ao menos o nome da conta pré-preenche o destinatário.
-          setData((d) => ({ ...d, recipient: d.recipient || ((meJson.customer as { name?: string } | undefined)?.name ?? "") }));
         }
       } catch { setNeedLogin(true); }
     }
@@ -211,6 +313,7 @@ export function CheckoutForm() {
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (busy || submitInFlight.current) return;
     setError("");
     const required: [keyof typeof data, string][] = [
       ["recipient", "Quem vai receber"],
@@ -230,8 +333,8 @@ export function CheckoutForm() {
       document.getElementById(missing[0]![0])?.focus();
       return;
     }
-    if (!data.terms) { setError("Aceite os termos de compra para continuar."); return; }
-    if (cartAgeRestricted && !data.ageConfirmed) { setError("Confirme que você tem 18 anos ou mais para comprar itens com restrição etária."); return; }
+    if (!data.terms) { setError("Aceite os termos de compra para continuar."); document.getElementById("terms")?.focus(); return; }
+    if (cartAgeRestricted && !data.ageConfirmed) { setError("Confirme que você tem 18 anos ou mais para comprar itens com restrição etária."); document.getElementById("age-confirm")?.focus(); return; }
     if (needLogin && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(guestEmail.trim())) {
       setError("Informe um e-mail válido para finalizar como visitante.");
       document.getElementById("guest-email")?.focus();
@@ -248,9 +351,10 @@ export function CheckoutForm() {
         document.getElementById("birth-date")?.focus();
         return;
       }
-      if (age < 18) { setError("Compra de itens com restrição etária é apenas para maiores de 18 anos."); return; }
+      if (age < 18) { setError("Compra de itens com restrição etária é apenas para maiores de 18 anos."); document.getElementById("birth-date")?.focus(); return; }
     }
     if (cartItems.length === 0) { setError("Seu carrinho está vazio. Adicione um item antes de finalizar."); return; }
+    submitInFlight.current = true;
     setBusy(true);
     try {
       const res = await fetch(`${API_URL}/api/checkout`, {
@@ -283,28 +387,28 @@ export function CheckoutForm() {
         }),
       });
       const json = (await res.json().catch(() => ({}))) as {
-        error?: { message?: string };
+        error?: CheckoutApiErrorBody;
         orderNumber?: string;
         status?: string;
         payment?: { status?: string };
       };
       if (!res.ok) {
-        if (res.status === 401) { setNeedLogin(true); setError(guestEmail.trim() ? "Não foi possível finalizar como visitante. Confira nome, e-mail e data de nascimento." : "Entre na conta ou informe seu e-mail para finalizar como visitante."); return; }
-        setError(json.error?.message ?? "Falha ao finalizar. Tente de novo.");
+        if (res.status === 401) { setNeedLogin(true); failCheckout(guestEmail.trim() ? "Não foi possível finalizar como visitante. Confira nome, e-mail e data de nascimento." : "Entre na conta ou informe seu e-mail para finalizar como visitante."); return; }
+        failCheckout(checkoutApiErrorMessage(json.error, res.status));
         return;
       }
       trackEvent("purchase", { order_number: json.orderNumber ?? "", value_cents: totalEst, method: pay });
       setSuccess({ number: json.orderNumber ?? "", status: json.payment?.status ?? json.status ?? "pendente", method: pay });
       router.refresh();
-    } catch { setError("Erro de conexão com a API."); }
-    finally { setBusy(false); }
+    } catch { failCheckout("Não conseguimos concluir a comunicação com a loja. Se a compra chegou a ser registrada, confira em Minha conta → Pedidos antes de tentar de novo."); }
+    finally { submitInFlight.current = false; setBusy(false); }
   }
 
   if (success) {
     return (
       <section className="checkout-success-panel" aria-labelledby="pedido-criado-title">
         <CheckCircle2 size={44} className="checkout-success-panel__icon" aria-hidden="true" />
-        <h2 id="pedido-criado-title" className="checkout-success-panel__title">
+        <h2 id="pedido-criado-title" tabIndex={-1} autoFocus className="checkout-success-panel__title">
           Pedido {success.number} criado
         </h2>
         <p className="checkout-success-panel__text">
@@ -317,8 +421,8 @@ export function CheckoutForm() {
             {needLogin && <> Guarde o número do pedido para acompanhar em Rastreamento com número + e-mail.</>}
         </p>
         <div className="checkout-alert__actions">
-          <Link href="/conta/pedidos" className="btn-primary">Ver meus pedidos</Link>
-          <Link href="/catalogo" className="btn-ghost">Continuar comprando</Link>
+          <Link href="/conta/pedidos" className="btn-primary min-h-[44px]">Ver meus pedidos</Link>
+          <Link href="/catalogo" className="btn-ghost min-h-[44px]">Continuar comprando</Link>
         </div>
       </section>
     );
@@ -332,8 +436,8 @@ export function CheckoutForm() {
             <p className="checkout-alert__title">Finalize como visitante</p>
             <p className="checkout-alert__text">Sem conta você compra com nome, e-mail e endereço — guarde o número do pedido para rastrear. Com conta, tudo fica em Minha conta.</p>
             <div className="checkout-alert__actions">
-              <Link href="/entrar" className="btn-primary">ENTRAR</Link>
-              <Link href="/cadastro" className="btn-ghost">Criar conta</Link>
+              <Link href="/entrar" className="btn-primary min-h-[44px]">ENTRAR</Link>
+              <Link href="/cadastro" className="btn-ghost min-h-[44px]">Criar conta</Link>
             </div>
           </div>
         )}
@@ -344,25 +448,27 @@ export function CheckoutForm() {
             {needLogin && (
               <div className="checkout-field">
                 <label htmlFor="guest-email" className="checkout-label">Seu e-mail</label>
-                <input id="guest-email" type="email" className="checkout-input" autoComplete="email" inputMode="email" spellCheck={false} value={guestEmail} onChange={(e) => setGuestEmail(e.target.value)} required />
+                <input id="guest-email" type="email" className="checkout-input text-[1rem]!" autoComplete="email" inputMode="email" spellCheck={false} value={guestEmail} onChange={(e) => setGuestEmail(e.target.value)} required />
               </div>
             )}
             {cartAgeRestricted && (
               <div className="checkout-field">
                 <label htmlFor="birth-date" className="checkout-label">Data de nascimento</label>
-                <input id="birth-date" type="date" className="checkout-input" autoComplete="bday" max={new Date().toISOString().slice(0, 10)} value={birthDate} onChange={(e) => setBirthDate(e.target.value)} required />
+                <input id="birth-date" type="date" className="checkout-input text-[1rem]!" autoComplete="bday" max={new Date().toISOString().slice(0, 10)} value={birthDate} onChange={(e) => setBirthDate(e.target.value)} required />
               </div>
             )}
             <div className="checkout-field">
               <label htmlFor="recipient" className="checkout-label">Quem vai receber</label>
-              <input id="recipient" type="text" className="checkout-input" autoComplete="name" value={data.recipient} onChange={set("recipient")} required />
+              <input id="recipient" type="text" className="checkout-input text-[1rem]!" autoComplete="name" value={data.recipient} onChange={set("recipient")} required />
             </div>
             <div className="checkout-field">
               <label htmlFor="zip" className="checkout-label">CEP</label>
               <input
                 id="zip"
                 type="text"
-                className="checkout-input"
+                spellCheck={false}
+                aria-describedby={zipStatus !== "idle" ? "zip-status" : undefined}
+                className="checkout-input text-[1rem]!"
                 inputMode="numeric"
                 placeholder="00000-000"
                 autoComplete="postal-code"
@@ -373,7 +479,7 @@ export function CheckoutForm() {
                 required
               />
               {zipStatus !== "idle" && (
-                <span className="checkout-cep-hint">
+                <span id="zip-status" role="status" className="checkout-cep-hint">
                   {zipStatus === "busy"
                     ? "Buscando CEP na ViaCEP…"
                     : zipStatus === "ok"
@@ -384,36 +490,36 @@ export function CheckoutForm() {
             </div>
             <div className="checkout-field checkout-field--full">
               <label htmlFor="street" className="checkout-label">Rua</label>
-              <input id="street" type="text" className="checkout-input" autoComplete="address-line1" value={data.street} onChange={set("street")} required />
+              <input id="street" type="text" className="checkout-input text-[1rem]!" autoComplete="address-line1" value={data.street} onChange={set("street")} required />
             </div>
             <div className="checkout-field">
               <label htmlFor="number" className="checkout-label">Número</label>
-              <input id="number" type="text" className="checkout-input" value={data.number} onChange={set("number")} required />
+              <input id="number" type="text" inputMode="numeric" className="checkout-input text-[1rem]!" autoComplete="address-line2" spellCheck={false} value={data.number} onChange={set("number")} required />
             </div>
             <div className="checkout-field">
               <label htmlFor="complement" className="checkout-label">Complemento (opcional)</label>
-              <input id="complement" type="text" className="checkout-input" value={data.complement} onChange={set("complement")} />
+              <input id="complement" type="text" className="checkout-input text-[1rem]!" autoComplete="address-line3" value={data.complement} onChange={set("complement")} />
             </div>
             <div className="checkout-field">
               <label htmlFor="neighborhood" className="checkout-label">Bairro</label>
-              <input id="neighborhood" type="text" className="checkout-input" value={data.neighborhood} onChange={set("neighborhood")} required />
+              <input id="neighborhood" type="text" className="checkout-input text-[1rem]!" autoComplete="address-level3" value={data.neighborhood} onChange={set("neighborhood")} required />
             </div>
             <div className="checkout-field">
               <label htmlFor="city" className="checkout-label">Cidade</label>
-              <input id="city" type="text" className="checkout-input" autoComplete="address-level2" value={data.city} onChange={set("city")} required />
+              <input id="city" type="text" className="checkout-input text-[1rem]!" autoComplete="address-level2" value={data.city} onChange={set("city")} required />
             </div>
             <div className="checkout-field">
               <label htmlFor="state" className="checkout-label">UF</label>
-              <input id="state" type="text" className="checkout-input" maxLength={2} placeholder="SP" value={data.state} onChange={set("state")} required />
+              <input id="state" type="text" className="checkout-input text-[1rem]!" autoComplete="address-level1" autoCapitalize="characters" autoCorrect="off" spellCheck={false} maxLength={2} placeholder="SP" value={data.state} onChange={set("state")} required />
             </div>
           </div>
         </section>
 
         <section className="checkout-section" aria-labelledby="entrega-title">
           <h2 id="entrega-title" className="checkout-section__title">Entrega</h2>
-          {shipStatus === "busy" && <p className="checkout-note">Consultando frete para o CEP informado…</p>}
-          {shipStatus === "miss" && <p className="checkout-note">Não foi possível consultar agora — o frete é calculado na finalização.</p>}
-          {shipStatus === "idle" && <p className="checkout-note">Informe o CEP para ver prazos e valores de entrega.</p>}
+          {shipStatus === "busy" && <p className="checkout-note" role="status">Consultando frete para o CEP informado…</p>}
+          {shipStatus === "miss" && <p className="checkout-note" role="status">Não foi possível consultar agora — o frete é calculado na finalização.</p>}
+          {shipStatus === "idle" && <p className="checkout-note" role="status">Informe o CEP para ver prazos e valores de entrega.</p>}
           {shipStatus === "ok" && (
             <div className="checkout-pay-options" role="radiogroup" aria-label="Escolha a entrega">
               {shipOptions.map((o) => {
@@ -458,7 +564,10 @@ export function CheckoutForm() {
                   {o.id === "pix" ? <Zap size={20} /> : o.id === "cartao" ? <CreditCard size={20} /> : <Barcode size={20} />}
                 </span>
                 <span className="checkout-pay-text">
-                  <span className="checkout-pay-name">{o.name}</span>
+                  <span className="checkout-pay-name">
+                    {o.name}
+                    {o.id === "pix" && pixPct > 0 ? <span className="checkout-pay-badge">Melhor valor</span> : null}
+                  </span>
                   <span className="checkout-pay-desc">{o.desc}</span>
                 </span>
                 <span className="checkout-pay-radio" aria-hidden="true" />
@@ -472,19 +581,20 @@ export function CheckoutForm() {
           <div className="checkout-grid">
             <div className="checkout-field">
               <label htmlFor="coupon" className="checkout-label">Cupom (opcional)</label>
-              <input id="coupon" type="text" className="checkout-input" placeholder="Código do cupom" value={data.coupon} onChange={set("coupon")} />
+              <input id="coupon" type="text" className="checkout-input text-[1rem]!" autoComplete="off" autoCorrect="off" autoCapitalize="characters" spellCheck={false} placeholder="Código do cupom" value={data.coupon} onChange={set("coupon")} />
             </div>
             <div className="checkout-field">
               <label htmlFor="notes" className="checkout-label">Observações (opcional)</label>
-              <textarea id="notes" className="checkout-input" rows={2} value={data.notes} onChange={set("notes")} />
+              <textarea id="notes" className="checkout-input text-[1rem]!" rows={2} value={data.notes} onChange={set("notes")} />
             </div>
           </div>
         </section>
 
         <fieldset className="checkout-terms">
           <legend className="checkout-terms__legend">Confirmações</legend>
-          <label className="checkout-checkbox">
+          <label className="checkout-checkbox min-h-[44px]">
             <input
+              id="terms"
               type="checkbox"
               className="checkout-checkbox__input"
               checked={data.terms}
@@ -497,8 +607,9 @@ export function CheckoutForm() {
           </label>
 
           {cartAgeRestricted && (
-            <label className="checkout-checkbox checkout-checkbox--age">
+            <label className="checkout-checkbox checkout-checkbox--age min-h-[44px]">
               <input
+                id="age-confirm"
                 type="checkbox"
                 className="checkout-checkbox__input"
                 checked={data.ageConfirmed}
@@ -512,7 +623,11 @@ export function CheckoutForm() {
           )}
         </fieldset>
 
-        {error && <p className="checkout-error" role="alert">{error}</p>}
+        {error && (
+          <p ref={errorRef} tabIndex={-1} className="checkout-error focus:outline-2 focus:outline-solid focus:outline-offset-2" role="alert" aria-live="assertive" aria-atomic="true">
+            {error}
+          </p>
+        )}
       </div>
 
       <aside className="checkout-summary" aria-labelledby="resumo-title">
@@ -571,13 +686,13 @@ export function CheckoutForm() {
 
         <div className="checkout-summary__row checkout-summary__row--total">
           <span className="checkout-summary__label">Total estimado</span>
-          <strong className="checkout-summary__value checkout-summary__value--total">
+          <strong className="checkout-summary__value checkout-summary__value--total" aria-live="polite" aria-atomic="true">
             {subtotalCents > 0 ? formatBRL(totalEst) : "—"}
           </strong>
         </div>
 
-        <button type="submit" className="btn-primary checkout-submit" disabled={busy}>
-          {busy ? "Finalizando..." : "Finalizar compra"}
+        <button type="submit" className="btn-primary checkout-submit" disabled={busy} aria-busy={busy || undefined}>
+          {busy ? "Finalizando…" : "Finalizar compra"}
         </button>
 
         <p className="checkout-note">Preços, frete e totais recalculados no servidor. Você confirma só depois.</p>
@@ -596,7 +711,7 @@ export function CheckoutForm() {
           Total estimado
           <strong>{subtotalCents > 0 ? formatBRL(totalEst) : "—"}</strong>
         </span>
-        <button type="submit" className="btn-primary checkout-stickybar__btn" disabled={busy}>
+        <button type="submit" className="btn-primary checkout-stickybar__btn" disabled={busy} aria-busy={busy || undefined}>
           {busy ? "Finalizando…" : "Finalizar compra"}
         </button>
       </div>

@@ -6,9 +6,11 @@
 type Mark = {
   key: string;
   label: string;
-  img?: string;
   bg?: string;
   fg?: string;
+  /** Cor da wordmark quando a cor da marca não tem contraste suficiente no chip
+   *  branco (a arte da marca continua com a cor oficial). */
+  wordFg?: string;
   word?: React.ReactNode;
   art?: React.ReactNode;
   stack?: boolean;
@@ -18,32 +20,84 @@ const marks: Mark[] = [
   {
     key: "visa",
     label: "Visa",
-    img: "/payments/visa.png",
+    fg: "#1A1F71",
+    word: (
+      <span className="footer__pay__visa" aria-hidden="true">
+        VISA
+      </span>
+    ),
   },
   {
     key: "mastercard",
     label: "Mastercard",
-    img: "/payments/mastercard.png",
+    art: (
+      <>
+        <circle cx="15" cy="10" r="8.4" fill="#EB001B" />
+        <circle cx="25" cy="10" r="8.4" fill="#F79E1B" />
+        <path d="M20 3.6a8.4 8.4 0 0 1 0 12.8 8.4 8.4 0 0 1 0-12.8Z" fill="#FF5F00" />
+      </>
+    ),
   },
   {
     key: "amex",
     label: "American Express",
-    img: "/payments/amex.png",
+    bg: "#2e77bc",
+    fg: "#ffffff",
+    word: (
+      <span className="footer__pay__amex" aria-hidden="true">
+        AMEX
+      </span>
+    ),
   },
   {
     key: "diners",
     label: "Diners Club",
-    img: "/payments/diners.png",
+    stack: true,
+    fg: "#0069A8",
+    art: (
+      <>
+        <circle cx="20" cy="10" r="8" fill="none" stroke="#0069A8" strokeWidth="2.6" />
+        <rect x="17.4" y="4.4" width="3" height="11.2" fill="#0069A8" />
+      </>
+    ),
+    word: (
+      <span className="footer__pay__diners" aria-hidden="true">
+        Diners
+      </span>
+    ),
   },
   {
     key: "discover",
     label: "Discover",
-    img: "/payments/discover.png",
+    stack: true,
+    fg: "#F48120",
+    // O laranja oficial não atinge contraste AA em texto sobre o chip branco.
+    wordFg: "#A6530B",
+    art: <circle cx="20" cy="10" r="8.4" fill="#F48120" />,
+    word: (
+      <span className="footer__pay__discover" aria-hidden="true">
+        Discover
+      </span>
+    ),
   },
   {
     key: "elo",
     label: "Elo",
-    img: "/payments/elo.png",
+    bg: "#000000",
+    fg: "#ffffff",
+    stack: true,
+    art: (
+      <>
+        <circle cx="14" cy="4" r="2.4" fill="#00A4E4" />
+        <circle cx="20" cy="4" r="2.4" fill="#FFCB05" />
+        <circle cx="26" cy="4" r="2.4" fill="#EF4123" />
+      </>
+    ),
+    word: (
+      <span className="footer__pay__elo" aria-hidden="true">
+        elo
+      </span>
+    ),
   },
   {
     key: "aura",
@@ -65,7 +119,15 @@ const marks: Mark[] = [
   {
     key: "hipercard",
     label: "Hipercard",
-    img: "/payments/hipercard.png",
+    bg: "#C81E2C",
+    fg: "#ffffff",
+    word: (
+      <span className="footer__pay__hyper" aria-hidden="true">
+        Hiper
+        <br />
+        card
+      </span>
+    ),
   },
   {
     key: "boleto",
@@ -95,7 +157,18 @@ const marks: Mark[] = [
   {
     key: "pix",
     label: "PIX",
-    img: "/payments/pix.png",
+    stack: true,
+    art: (
+      <g fill="#32BCAD">
+        <path d="M20 0.5 27.5 8 25 10.5 20 5.5 15 10.5 12.5 8 20 0.5Z" />
+        <path d="M20 15.5 27.5 8 25 5.5 20 10.5 15 5.5 12.5 8 20 15.5Z" fillOpacity="0.85" />
+      </g>
+    ),
+    word: (
+      <span className="footer__pay__pix" aria-hidden="true">
+        pix
+      </span>
+    ),
   },
 ];
 
@@ -111,16 +184,13 @@ export function PaymentMarks() {
           aria-label={m.label}
           title={m.label}
         >
-          {m.img ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={m.img} alt="" className="footer__pay__img" loading="lazy" />
-          ) : m.art ? (
+          {m.art ? (
             <svg viewBox="0 0 40 20" className="footer__pay__art" aria-hidden="true" focusable="false">
               {m.art}
             </svg>
           ) : null}
           {m.word ? (
-            <span className="footer__pay__word" style={{ color: m.fg ?? "#111111" }}>
+            <span className="footer__pay__word" style={{ color: m.wordFg ?? m.fg ?? "#111111" }}>
               {m.word}
             </span>
           ) : null}

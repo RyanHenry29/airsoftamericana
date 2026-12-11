@@ -2,10 +2,10 @@
 // Consulta de rastreamento: número do pedido + e-mail.
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Loader2, PackageSearch, Copy, Check } from "lucide-react";
-import { orderStatusLabel } from "@airsoft/shared";
+import { OrderProgress } from "../conta/OrderProgress";
 
 const API_URL = "";
 
@@ -44,24 +44,7 @@ type TrackResult = {
   timeline: TrackEvent[];
 };
 
-/** Passos visíveis do acompanhamento pós-pagamento (fonte única: @airsoft/shared). */
-const TRACK_STEPS = ["Pagamento aprovado", "Em separação", "Enviado", "Entregue"] as const;
-
-function trackingStep(status: string): number {
-  switch (status) {
-    case "pagamento_aprovado":
-      return 1;
-    case "separacao":
-    case "preparando_envio":
-      return 2;
-    case "enviado":
-      return 3;
-    case "entregue":
-      return 4;
-    default:
-      return 0;
-  }
-}
+/** A linha do tempo vem de OrderProgress (conta/OrderProgress.tsx) — mesma régua de Meus pedidos e do modal. */
 
 function brl(cents: number) {
   return (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -79,6 +62,22 @@ export function TrackForm() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [loggedEmail, setLoggedEmail] = useState<string | null>(null);
+
+  // Logado, o cliente acompanha em Meus pedidos sem código+e-mail — o
+  // formulário abaixo continua para quem comprou como visitante.
+  useEffect(() => {
+    let alive = true;
+    fetch(`${API_URL}/api/auth/me`, { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (alive && j?.customer?.email) setLoggedEmail(j.customer.email);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   async function track(e: React.FormEvent) {
     e.preventDefault();
@@ -114,64 +113,75 @@ export function TrackForm() {
     }
   }
 
-  const step = result ? trackingStep(result.order.status) : 0;
-  const visibleSteps = step > 0 ? TRACK_STEPS.slice(0, step) : [];
-
   return (
     <>
-      <form onSubmit={track} className="track__form">
+      {loggedEmail && (
+        <div className="track__logged" role="status">
+          <p>
+            Você está logado como <strong>{loggedEmail}</strong> — seus pedidos ficam em Meus pedidos, sem precisar digitar código e e-mail aqui.
+          </p>
+          <Link href="/conta/pedidos" className="btn-primary">
+            Ver meus pedidos
+          </Link>
+        </div>
+      )}
+      <form onSubmit={track} className="track__form" aria-label="Consultar pedido" aria-busy={busy}>
+        <p className="track__form-hint" id="track-form-hint">
+          Use o número do pedido e o e-mail informado na compra para ver o status.
+        </p>
         <div>
           <label htmlFor="track-number">Número do pedido</label>
           <input
             id="track-number"
+            name="orderNumber"
             value={number}
             onChange={(e) => setNumber(e.target.value)}
             placeholder="AA-2026-0001"
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            inputMode="text"
             required
+            aria-describedby="track-form-hint"
           />
         </div>
         <div>
           <label htmlFor="track-email">E-mail da compra</label>
           <input
             id="track-email"
+            name="email"
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="seu@email.com"
+            autoComplete="email"
+            inputMode="email"
+            spellCheck={false}
             required
+            aria-describedby="track-form-hint"
           />
         </div>
-        <button type="submit" className="btn-primary" disabled={busy}>
-          {busy ? <Loader2 size={16} className="animate-spin" /> : <PackageSearch size={16} />}
-          Consultar
+        <button type="submit" className="btn-primary" disabled={busy} aria-label={busy ? "Consultando pedido" : undefined}>
+          {busy ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <PackageSearch size={16} aria-hidden="true" />}
+          {busy ? "Consultando…" : "Consultar"}
         </button>
       </form>
 
-      {error && <p className="track__error">{error}</p>}
+      <div aria-live="polite" aria-atomic="true">
+        {error && <p className="track__error" role="alert">{error}</p>}
+      </div>
 
       {result && (
-        <div className="track__result">
+        <div className="track__result" aria-live="polite" aria-label={`Resultado do pedido ${result.order.number}`}>
           <div className="track__head">
             <div>
               <span className="sec-kicker">Pedido {result.order.number}</span>
-              <p className="track__status">{result.order.statusLabel}</p>
+              <p className="track__status" role="status">{result.order.statusLabel}</p>
             </div>
-            <span className="track__total">{brl(result.order.totalCents)}</span>
+            <span className="track__total" aria-label={`Total ${brl(result.order.totalCents)}`}>{brl(result.order.totalCents)}</span>
           </div>
 
-          {visibleSteps.length > 0 && (
-            <ol className="track__steps" aria-label={`Pedido ${result.order.number}: ${visibleSteps.length} de ${TRACK_STEPS.length} concluída(s)`}>
-              {TRACK_STEPS.map((label, i) => {
-                const isLast = i === visibleSteps.length - 1;
-                const state = isLast && step < TRACK_STEPS.length ? "current" : "done";
-                return (
-                  <li key={label} className={`track__step track__step--${state}`} aria-current={isLast && state === "current" ? "step" : undefined}>
-                    {label}
-                  </li>
-                );
-              })}
-            </ol>
-          )}
+          <OrderProgress status={result.order.status} />
 
           {result.shipment && (
             <div className="track__shipment">
@@ -180,8 +190,13 @@ export function TrackForm() {
                 {result.shipment.trackingCode ? ` · ${result.shipment.trackingCode}` : ""}
               </strong>
               {result.shipment.trackingCode && (
-                <button type="button" className="track__copy" onClick={() => void copyCode(result.shipment!.trackingCode!)}>
-                  {copied ? <Check size={14} /> : <Copy size={14} />} {copied ? "Copiado" : "Copiar código"}
+                <button
+                  type="button"
+                  className="track__copy"
+                  onClick={() => void copyCode(result.shipment!.trackingCode!)}
+                  aria-label={copied ? "Código de rastreio copiado" : "Copiar código de rastreio"}
+                >
+                  {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />} {copied ? "Copiado" : "Copiar código"}
                 </button>
               )}
               {result.shipment.trackingUrl ? (

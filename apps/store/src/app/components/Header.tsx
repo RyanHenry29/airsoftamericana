@@ -27,6 +27,10 @@ export function Header() {
   const [benefits, setBenefits] = useState("Entrega para todo o Brasil");
   const [categories, setCategories] = useState<StoreCategoryNode[]>([]);
   const boxRef = useRef<HTMLDivElement | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const searchToggleRef = useRef<HTMLButtonElement | null>(null);
+  const menuRef = useRef<HTMLElement | null>(null);
+  const burgerRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     const onScroll = () => {
@@ -51,10 +55,47 @@ export function Header() {
     boxRef.current?.querySelector<HTMLInputElement>(".header-search__input")?.focus();
   }, [searchOpen]);
 
-  // Navegou? O painel de busca compacto não segue para a próxima rota.
+  // Navegou? Busca e gaveta não seguem para a próxima rota (inclui voltar).
   useEffect(() => {
     setSearchOpen(false);
+    setMenuOpen(false);
   }, [pathname]);
+
+  // Gaveta mobile: ESC fecha, foco entra no primeiro controle e volta ao
+  // botão, Tab fica preso dentro do menu e o fundo não rola.
+  useEffect(() => {
+    if (!menuOpen) return;
+    const node = menuRef.current;
+    const focusables = () =>
+      node?.querySelectorAll<HTMLElement>("a[href], button:not([disabled]), summary") ?? [];
+    focusables()[0]?.focus();
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setMenuOpen(false);
+        burgerRef.current?.focus();
+        return;
+      }
+      if (e.key !== "Tab") return;
+      const items = Array.from(focusables());
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (!first || !last) return;
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [menuOpen]);
 
   // Topbar: some ao rolar para fora do hero; volta só quando o hero reaparece.
   useEffect(() => {
@@ -149,7 +190,15 @@ export function Header() {
     fetchWithTimeout(`${API_URL}/api/store/categories`)
       .then((r) => (r.ok ? r.json() : null))
       .then((json) => {
-        if (alive && Array.isArray(json) && json.length > 0) setCategories(json as StoreCategoryNode[]);
+        if (alive && Array.isArray(json) && json.length > 0) {
+          // Raízes internas fora da navegação pública: "Sem categoria" é
+          // triagem de importação e demo-* é semente local. Os produtos
+          // continuam acháveis no catálogo completo.
+          const visible = (json as StoreCategoryNode[]).filter(
+            (c) => c.slug !== "sem-categoria" && !c.slug.startsWith("demo-"),
+          );
+          setCategories(visible);
+        }
       })
       .catch(() => {});
     return () => {
@@ -157,24 +206,32 @@ export function Header() {
     };
   }, []);
 
-  // Sugestões de busca: debounce de 220 ms contra a API.
+  // Sugestões de busca: debounce de 220 ms contra a API. Um guard de requisição
+  // impede que uma resposta antiga sobrescreva a digitada depois (o fetch
+  // com timeout cria o próprio AbortController, então não aceita um signal
+  // externo — o guard é o que mantém a ordem).
   useEffect(() => {
     const term = q.trim();
     if (term.length < 2) {
       setSuggestions(null);
       return;
     }
+    let current = true;
     const timer = setTimeout(async () => {
       try {
         const res = await fetchWithTimeout(
           `${API_URL}/api/store/search/suggestions?q=${encodeURIComponent(term)}`,
         );
+        if (!current) return;
         if (res.ok) setSuggestions((await res.json()) as StoreSuggestion);
       } catch {
-        setSuggestions(null);
+        if (current) setSuggestions(null);
       }
     }, 220);
-    return () => clearTimeout(timer);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
   }, [q]);
 
   useEffect(() => {
@@ -194,6 +251,44 @@ export function Header() {
     router.push(`/busca?q=${encodeURIComponent(term)}`);
   }
 
+  // Teclado na busca: Escape fecha em estágios (sugestões → painel compacto)
+  // sempre devolvendo o foco a um elemento vivo; ↑/↓ ciclam entre o campo e
+  // os links de sugestão. Sem estado novo: o DOM é a fonte da lista atual.
+  function onSearchKeyDown(e: React.KeyboardEvent) {
+    if (e.key === "Escape") {
+      if (suggestions) {
+        e.preventDefault();
+        setSuggestions(null);
+        inputRef.current?.focus();
+        return;
+      }
+      if (searchOpen) {
+        setSearchOpen(false);
+        searchToggleRef.current?.focus();
+      }
+      return;
+    }
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    if (!suggestions) return;
+    const target = e.target as HTMLElement;
+    if (target !== inputRef.current && !target.closest(".suggest")) return;
+    const items = Array.from(
+      boxRef.current?.querySelectorAll<HTMLElement>(".suggest a[href]") ?? [],
+    );
+    if (!items.length) return;
+    e.preventDefault();
+    const idx = items.indexOf(document.activeElement as HTMLElement);
+    if (e.key === "ArrowDown") {
+      if (idx === -1) items[0]?.focus();
+      else if (idx + 1 < items.length) items[idx + 1]?.focus();
+      else inputRef.current?.focus();
+    } else {
+      if (idx === -1) items[items.length - 1]?.focus();
+      else if (idx > 0) items[idx - 1]?.focus();
+      else inputRef.current?.focus();
+    }
+  }
+
   return (
     <header
       data-site-header
@@ -207,7 +302,7 @@ export function Header() {
         />
       )}
       {/* Topbar: promessa à esquerda, atalhos à direita (mesma leitura da referência). */}
-      <div className="header-topbar" aria-hidden={!topbarVisible}>
+      <div className="header-topbar" aria-hidden={!topbarVisible} inert={!topbarVisible ? true : undefined}>
         <div className="header-topbar__inner">
           <span className="header-topbar__item">
             <span className="dot-live" aria-hidden /> {benefits}
@@ -253,13 +348,18 @@ export function Header() {
           className={`header-search${searchOpen ? " is-open" : ""}`}
           id="site-search"
           ref={boxRef}
-          onKeyDown={(e) => {
-            if (e.key === "Escape") setSearchOpen(false);
-          }}
+          aria-hidden={compact && !searchOpen ? true : undefined}
+          inert={compact && !searchOpen ? true : undefined}
+          onKeyDown={onSearchKeyDown}
         >
-          <form onSubmit={submit} role="search">
+          <form onSubmit={submit} role="search" aria-label="Buscar produtos no site">
             <Search size={18} className="header-search__icon" />
             <input
+              ref={inputRef}
+              type="search"
+              inputMode="search"
+              enterKeyHint="search"
+              autoComplete="off"
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="Busque por rifle AEG, colete, red dot…"
@@ -272,7 +372,7 @@ export function Header() {
           </form>
 
           {suggestions && (
-            <div className="suggest">
+            <div className="suggest" aria-label="Sugestões de busca">
               {suggestions.products.length > 0 && (
                 <div className="suggest__group">
                   <span className="suggest__title">Produtos</span>
@@ -333,16 +433,19 @@ export function Header() {
           )}
         </div>
 
-        <button
-          type="button"
-          className="header-search-toggle"
-          aria-label={searchOpen ? "Fechar busca" : "Abrir busca"}
-          aria-expanded={searchOpen}
-          aria-controls="site-search"
-          onClick={() => setSearchOpen((v) => !v)}
-        >
-          {searchOpen ? <X size={20} aria-hidden="true" /> : <Search size={20} aria-hidden="true" />}
-        </button>
+        {compact && (
+          <button
+            ref={searchToggleRef}
+            type="button"
+            className="header-search-toggle"
+            aria-label={searchOpen ? "Fechar busca" : "Abrir busca"}
+            aria-expanded={searchOpen}
+            aria-controls="site-search"
+            onClick={() => setSearchOpen((v) => !v)}
+          >
+            {searchOpen ? <X size={20} aria-hidden="true" /> : <Search size={20} aria-hidden="true" />}
+          </button>
+        )}
 
         <nav className="header-actions" aria-label="Conta, tema e carrinho">
           <ThemeToggle />
@@ -371,28 +474,29 @@ export function Header() {
         </nav>
 
         <button
+          ref={burgerRef}
           type="button"
           className="header-burger"
           aria-expanded={menuOpen}
-          aria-label="Abrir menu"
+          aria-controls="header-mobile-menu"
+          aria-label={menuOpen ? "Fechar menu" : "Abrir menu"}
           onClick={() => setMenuOpen((v) => !v)}
         >
-          {menuOpen ? <X size={24} /> : <Menu size={24} />}
+          {menuOpen ? <X size={24} aria-hidden="true" /> : <Menu size={24} aria-hidden="true" />}
         </button>
       </div>
 
       <DeptStrip categories={categories} />
 
       {menuOpen && (
-        <nav className="header-mobile" aria-label="Menu principal">
+        <nav id="header-mobile-menu" ref={menuRef} className="header-mobile" aria-label="Menu principal">
           {categories.length > 0 && (
             <div className="header-mobile__group">
               <span className="header-mobile__label">Categorias</span>
               {categories.map((c) => (
                 <div key={c.id} className="header-mobile__cat">
                   {c.children?.length ? (
-                    <details className="header-mobile__details">
-                      <summary>{c.name}</summary>
+                    <>
                       <Link
                         href={`/catalogo?categoria=${c.slug}`}
                         prefetch={false}
@@ -401,30 +505,33 @@ export function Header() {
                       >
                         Ver tudo em {c.name}
                       </Link>
-                      {c.children.map((child) => (
-                        <div key={child.id}>
-                          <Link
-                            href={`/catalogo?categoria=${child.slug}`}
-                            prefetch={false}
-                            className="header-mobile__sublink header-mobile__sublink--group"
-                            onClick={() => setMenuOpen(false)}
-                          >
-                            {child.name}
-                          </Link>
-                          {(child.children ?? []).map((grand) => (
+                      <details className="header-mobile__details">
+                        <summary>{c.name}</summary>
+                        {c.children.map((child) => (
+                          <div key={child.id}>
                             <Link
-                              key={grand.id}
-                              href={`/catalogo?categoria=${grand.slug}`}
+                              href={`/catalogo?categoria=${child.slug}`}
                               prefetch={false}
-                              className="header-mobile__sublink header-mobile__sublink--deep"
+                              className="header-mobile__sublink header-mobile__sublink--group"
                               onClick={() => setMenuOpen(false)}
                             >
-                              {grand.name}
+                              {child.name}
                             </Link>
-                          ))}
-                        </div>
-                      ))}
-                    </details>
+                            {(child.children ?? []).map((grand) => (
+                              <Link
+                                key={grand.id}
+                                href={`/catalogo?categoria=${grand.slug}`}
+                                prefetch={false}
+                                className="header-mobile__sublink header-mobile__sublink--deep"
+                                onClick={() => setMenuOpen(false)}
+                              >
+                                {grand.name}
+                              </Link>
+                            ))}
+                          </div>
+                        ))}
+                      </details>
+                    </>
                   ) : (
                     <Link
                       href={`/catalogo?categoria=${c.slug}`}
@@ -456,13 +563,13 @@ export function Header() {
               Minha conta
             </Link>
             <Link href="/rastreamento" onClick={() => setMenuOpen(false)}>
-              Acompanhar pedido
+              Rastrear pedido
             </Link>
             <Link href="/atendimento" onClick={() => setMenuOpen(false)}>
               Atendimento
             </Link>
             <Link href="/institucional" onClick={() => setMenuOpen(false)}>
-              A loja
+              Loja física
             </Link>
             <Link href="/cart" onClick={() => setMenuOpen(false)}>
               Carrinho

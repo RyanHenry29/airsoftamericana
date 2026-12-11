@@ -13,6 +13,7 @@ import { COOKIE_PREFS_EVENT } from "../lib/cookie-consent";
 
 const infoLinks = [
   { label: "Por que comprar aqui", href: "/por-que-comprar" },
+  { label: "Como comprar", href: "/como-comprar" },
   { label: "Atendimento ao cliente", href: "/atendimento" },
   { label: "Rastrear pedido", href: "/rastreamento" },
   { label: "Guias", href: "/guia" },
@@ -22,6 +23,7 @@ const infoLinks = [
   { label: "Perguntas frequentes", href: "/faq" },
   { label: "Condições de frete", href: "/frete" },
   { label: "Termos de compra", href: "/termos" },
+  { label: "Trabalhe conosco", href: "/trabalhe-conosco" },
 ];
 
 function socialUrl(kind: "instagram" | "whatsapp", value: string | undefined): string | null {

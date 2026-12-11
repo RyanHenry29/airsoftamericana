@@ -165,7 +165,7 @@
   bottom: 0.6rem;
   z-index: 2;
   font-family: var(--font-mono);
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   background: rgb(0 0 0 / 0.72);
@@ -251,6 +251,10 @@
   font-family: inherit;
 }
 .ship__input:focus { border-color: var(--primary); }
+/* ≤900px: 16px evita zoom automático do iOS ao focar; 48px = alvo de toque. */
+@media (max-width: 900px) {
+  .ship__input { font-size: 16px; min-height: 48px; }
+}
 .ship__input::placeholder { color: #6f766f; }
 .ship__error {
   margin: 0;
@@ -287,6 +291,9 @@
 
 /* ————— Ficha técnica e descrição ————— */
 .pdp__specs { border-top: 1px solid var(--line); padding-top: 1.25rem; }
+/* Avaliações/Perguntas são filhas diretas do <main> (fora do grid .pdp):
+   alinham com os containers vizinhos em vez de encostar nas bordas. */
+main>.pdp__specs{max-width:var(--shell,1200px);margin-inline:auto;padding-inline:clamp(1rem,4vw,2.5rem)}
 .pdp__specs-title {
   margin: 0 0 0.9rem;
   font-family: var(--font-display);
@@ -323,9 +330,21 @@
 .pdp__review-form { display: flex; flex-direction: column; gap: 0.6rem; max-width: 560px; }
 .pdp__review-form-title { margin: 0; font-family: var(--font-mono); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.14em; color: var(--dim); }
 .pdp__stars { display: flex; gap: 0.25rem; }
-.pdp__star { background: none; border: 0; padding: 0.2rem; font-size: 1.5rem; line-height: 1; color: var(--dim); cursor: pointer; }
+/* Alvo de toque de 44px sem aumentar a estrela desenhada: o padding amplia o
+   alvo e a margem negativa devolve o espaço original no layout. */
+.pdp__star {
+  background: none;
+  border: 0;
+  padding: 0.625rem;
+  margin: -0.625rem;
+  font-size: 1.5rem;
+  line-height: 1;
+  color: var(--dim);
+  cursor: pointer;
+}
 .pdp__star.is-on { color: var(--primary); }
 .pdp__review-input { width: 100%; }
+.pdp__answer { margin-top: 0.5rem; padding-left: 0.75rem; border-left: 2px solid var(--primary); }
 .pdp__desc { border-top: 1px solid var(--line); padding-top: 1.25rem; }
 .pdp__desc p { margin: 0; color: var(--dim); line-height: 1.7; font-size: 0.95rem; }
 
