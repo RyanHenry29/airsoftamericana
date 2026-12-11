@@ -97,7 +97,7 @@ describe("buildSitemapEntries", () => {
     });
     const urls = out.map((e) => e.url);
     expect(new Set(urls).size).toBe(urls.length);
-    // 14 estáticos + 1 produto (dup deduplica) + 1 marca + 1 post
-    expect(urls).toHaveLength(14 + 1 + 1 + 1);
+    // 18 estáticos + 1 produto (dup deduplica) + 1 marca + 1 post
+    expect(urls).toHaveLength(18 + 1 + 1 + 1);
   });
 });

@@ -30,7 +30,12 @@ describe("validateAuthField — nome", () => {
 
   it("aceita nome comum e barra os extremos", () => {
     expect(validateAuthField("name", "Maria Silva")).toBe("");
+    expect(validateAuthField("name", "  Maria   Silva  ")).toBe("");
     expect(validateAuthField("name", "x".repeat(121))).toBe("O nome pode ter até 120 caracteres.");
+  });
+
+  it("exige nome com pelo menos 2 palavras", () => {
+    expect(validateAuthField("name", "Maria")).toBe("Coloca seu nome completo, igual ao documento.");
   });
 });
 
@@ -56,6 +61,11 @@ describe("validateAuthField — senha e confirmação", () => {
     expect(validateAuthField("password", "curta12")).toBe("A senha precisa de no mínimo 8 caracteres.");
     expect(validateAuthField("password", "x".repeat(129))).toBe("A senha pode ter até 128 caracteres.");
     expect(validateAuthField("password", "segredo123")).toBe("");
+  });
+
+  it("exige pelo menos 1 letra e 1 número", () => {
+    expect(validateAuthField("password", "aaaaaaaa")).toBe("A senha precisa ter pelo menos 1 letra e 1 número.");
+    expect(validateAuthField("password", "12345678")).toBe("A senha precisa ter pelo menos 1 letra e 1 número.");
   });
 
   it("confirmação isolada só cobra preenchimento (cruzamento é no formulário)", () => {

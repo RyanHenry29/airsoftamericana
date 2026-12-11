@@ -26,7 +26,15 @@ async function sample(page: Page): Promise<Sample> {
 
 async function gotoCatalog(page: Page): Promise<void> {
   await page.goto(`${STORE}/catalogo`);
-  await page.waitForSelector(".pcard-btn--eye", { timeout: 30_000 });
+  try {
+    await page.waitForSelector(".pcard-btn--eye", { timeout: 15_000 });
+  } catch {
+    // Cold start do dev server: a primeira renderização de /catalogo pode
+    // sair vazia (fetch da API ainda não aquecido). Um reload compila de vez;
+    // se o catálogo estiver genuinamente vazio, o segundo wait falha igual.
+    await page.reload();
+    await page.waitForSelector(".pcard-btn--eye", { timeout: 30_000 });
+  }
   // Hidratação completa antes de interagir (o dev server precisa estar via
   // host permitido — `localhost`, não 127.0.0.1 — senão os handlers não anexam).
   await page.waitForLoadState("networkidle");
