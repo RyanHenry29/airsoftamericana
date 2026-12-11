@@ -40,6 +40,9 @@ export default function PanelLayout({
       <div className="admin-main">
         <AdminSearch />
         {children}
+        <footer className="admin-main-foot">
+          Airsoft Americana · Painel interno — toda alteração fica registrada em “O que mudou e por quê”.
+        </footer>
       </div>
     </div>
   );

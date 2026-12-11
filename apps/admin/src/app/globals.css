@@ -1179,6 +1179,11 @@ body::-webkit-scrollbar,
 .admin-search__item:hover { background: rgb(139 207 22 / 0.08); }
 .admin-search__meta { color: var(--muted-foreground); font-size: 0.78rem; white-space: nowrap; }
 .admin-search__empty { margin: 0; padding: 0.8rem; color: var(--muted-foreground); font-size: 0.9rem; }
+.admin-main-foot {
+  margin-top: 2rem; padding-top: 1rem;
+  border-top: 1px solid var(--border);
+  color: var(--muted-foreground); font-size: 0.78rem; text-align: center;
+}
 .admin-search__hint {
   display: flex; align-items: center; gap: 0.35rem;
   margin: 0.35rem 0 0; padding: 0.45rem 0.6rem;
