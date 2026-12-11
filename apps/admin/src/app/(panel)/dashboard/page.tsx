@@ -428,7 +428,8 @@ export default function DashboardPage() {
             </div>
             {/* Equivalente textual do gráfico: leitor de tela e teclado têm
                 acesso aos mesmos valores, sem depender de cor ou altura. */}
-            <table className="sr-only">
+            <div className="sr-only">
+            <table>
               <caption>Vendas por dia nos últimos 30 dias</caption>
               <thead><tr><th scope="col">Data</th><th scope="col">Vendas</th><th scope="col">Pedidos pagos</th></tr></thead>
               <tbody>
@@ -441,6 +442,7 @@ export default function DashboardPage() {
                 ))}
               </tbody>
             </table>
+            </div>
           </figure>
         </div>
 

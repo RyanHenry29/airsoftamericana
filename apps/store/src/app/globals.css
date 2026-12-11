@@ -549,3 +549,8 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .btn-primary:hover { background: var(--primary); border-color: var(--primary); color: #111; }
 .btn-secondary { background: transparent; color: var(--foreground); border-color: var(--border-strong); }
 .btn-secondary:hover { border-color: var(--primary); color: var(--primary); }
+
+/* table.sr-only: height:1px do utilitário é ignorado em <table> (linhas
+   forçam a altura) e a tabela invisível estica a rolagem da página.
+   contain:size desacopla o tamanho do conteúdo. */
+table.sr-only { contain: size; }
