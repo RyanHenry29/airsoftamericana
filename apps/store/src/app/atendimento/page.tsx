@@ -7,7 +7,7 @@ import { Header } from "../components/Header";
 import { SiteFooter } from "../components/SiteFooter";
 import { TicketForm } from "./TicketForm";
 import { formatBrazilianPhone } from "@airsoft/shared";
-import { API_URL, formatBRL, storeGet, type CommercialSettings, type StoreHome } from "../lib/store";
+import { API_URL, EMPTY_SETTINGS, formatBRL, storeGet, type CommercialSettings, type StoreHome } from "../lib/store";
 
 // Página pública da vitrine: revalidação de 60 s (Data Cache). O SSR
 // não lê cookie nenhum — sessão, carrinho e conta são resolvidos no
@@ -22,20 +22,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/atendimento" },
 };
 
-const EMPTY_SETTINGS: CommercialSettings = {
-  pix_discount_percent: 0,
-  installments: 1,
-  installment_interest_free: false,
-  min_installment_cents: 0,
-  free_shipping_from_cents: 0,
-  shipping_carriers: [],
-  whatsapp: "",
-  email: "",
-  address: { street: "", district: "", city: "", state: "", zip: "" },
-  service_hours: "",
-  social: { instagram: "", whatsapp: "" },
-  announcement: "",
-};
+{/* EMPTY_SETTINGS canônico: lib/store (fallback único da vitrine). */}
 
 function faq(settings: CommercialSettings) {
   const carriers = settings.shipping_carriers.filter(Boolean).join(", ");

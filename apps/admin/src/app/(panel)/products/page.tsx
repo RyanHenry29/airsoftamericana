@@ -5,7 +5,7 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { adminJson, messageOf } from "../../../lib/api";
 import { useGateRedirect } from "../../../lib/useGate";
-import { Eye, EyeOff, Pencil, Star } from "lucide-react";
+import { Eye, EyeOff, Loader2, Pencil, Star } from "lucide-react";
 import { Badge } from "../../../components/ui/badge";
 import { Skeleton } from "../../../components/ui/skeleton";
 
@@ -301,7 +301,7 @@ function ProductsInner() {
                             onClick={() => { if (p.published && !confirm("Despublicar este produto?")) return; toggle(p.id, "published", p.published); }}
                             disabled={busyId !== null}
                           >
-                            {p.published ? <EyeOff size={12} aria-hidden="true" /> : <Eye size={12} aria-hidden="true" />} {p.published ? "Despublicar" : "Publicar"}
+                            {busyId === p.id ? <Loader2 className="animate-spin" size={12} aria-hidden="true" /> : p.published ? <EyeOff size={12} aria-hidden="true" /> : <Eye size={12} aria-hidden="true" />} {p.published ? "Despublicar" : "Publicar"}
                           </button>
                           <button
                             type="button"
@@ -309,7 +309,7 @@ function ProductsInner() {
                             onClick={() => toggle(p.id, "featured", p.featured)}
                             disabled={busyId !== null}
                           >
-                            <Star size={12} aria-hidden="true" fill={p.featured ? "currentColor" : "none"} /> {p.featured ? "Sem destaque" : "Destacar"}
+                            {busyId === p.id ? <Loader2 className="animate-spin" size={12} aria-hidden="true" /> : <Star size={12} aria-hidden="true" fill={p.featured ? "currentColor" : "none"} />} {p.featured ? "Sem destaque" : "Destacar"}
                           </button>
                           </div>
                         </td>

@@ -1,5 +1,7 @@
 "use client";
 
+import { Skeleton } from "../../../../components/ui/skeleton";
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -490,11 +492,11 @@ export default function OrderDetailPage() {
 
   if (loading && !data) {
     return (
-      <main className="px-6 pb-24" aria-busy="true">
-        <div className="grid grid-cols-1 gap-4">
-          <div className="h-16 bg-[#0a0a0a] border border-[#111]" />
-          <div className="h-40 bg-[#0a0a0a] border border-[#111]" />
-          <div className="h-64 bg-[#0a0a0a] border border-[#111]" />
+      <main className="px-6 pb-24">
+        <div className="grid grid-cols-1 gap-4" role="status" aria-busy="true" aria-label="Carregando pedido">
+          <Skeleton className="h-16 w-full" />
+          <Skeleton className="h-40 w-full" />
+          <Skeleton className="h-64 w-full" />
         </div>
       </main>
     );

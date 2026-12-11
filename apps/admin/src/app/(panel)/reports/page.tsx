@@ -285,7 +285,7 @@ export default function ReportsPage() {
       ) : null}
 
       {loading && !data ? (
-        <div className="grid grid-cols-1 gap-4" aria-busy="true">
+        <div className="grid grid-cols-1 gap-4" role="status" aria-busy="true" aria-label="Carregando relatórios">
           <div className="h-24 bg-[#0a0a0a] border border-[#111]" />
           <div className="h-40 bg-[#0a0a0a] border border-[#111]" />
           <div className="h-40 bg-[#0a0a0a] border border-[#111]" />

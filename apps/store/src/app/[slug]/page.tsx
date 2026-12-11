@@ -15,6 +15,7 @@ import { QuestionForm } from "./QuestionForm";
 import { ShippingQuote } from "./ShippingQuote";
 import {
   API_URL,
+  EMPTY_SETTINGS,
   formatBRL,
   installmentsFor,
   pixPrice,
@@ -36,20 +37,7 @@ type PdpProduct = StoreProduct & {
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://airsoftamericana.vercel.app";
 
-const EMPTY_SETTINGS: CommercialSettings = {
-  pix_discount_percent: 0,
-  installments: 1,
-  installment_interest_free: false,
-  min_installment_cents: 0,
-  free_shipping_from_cents: 0,
-  shipping_carriers: [],
-  whatsapp: "",
-  email: "",
-  address: { street: "", district: "", city: "", state: "", zip: "" },
-  service_hours: "",
-  social: { instagram: "", whatsapp: "" },
-  announcement: "",
-};
+{/* EMPTY_SETTINGS canônico: lib/store (fallback único da vitrine). */}
 
 async function getProduct(slug: string): Promise<PdpProduct | null> {
   const product = await storeGet<PdpProduct | null>(

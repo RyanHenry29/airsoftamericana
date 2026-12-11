@@ -8,6 +8,7 @@ import { ProductCard } from "../components/ProductCard";
 import { SiteFooter } from "../components/SiteFooter";
 import {
   API_URL,
+  EMPTY_SETTINGS,
   formatBRL,
   storeGet,
   type CatalogResult,
@@ -52,20 +53,7 @@ const EMPTY_RESULT: CatalogResult = {
   facets: { brands: [], categories: [], price: { minCents: 0, maxCents: 0 }, conditions: [], specs: [] },
 };
 
-const EMPTY_SETTINGS: CommercialSettings = {
-  pix_discount_percent: 0,
-  installments: 1,
-  installment_interest_free: false,
-  min_installment_cents: 0,
-  free_shipping_from_cents: 0,
-  shipping_carriers: [],
-  whatsapp: "",
-  email: "",
-  address: { street: "", district: "", city: "", state: "", zip: "" },
-  service_hours: "",
-  social: { instagram: "", whatsapp: "" },
-  announcement: "",
-};
+{/* EMPTY_SETTINGS canônico: lib/store (fallback único da vitrine). */}
 
 type Params = {
   q?: string;

@@ -258,7 +258,12 @@ export function apiErrorHandler(
 async function getFastifyApp() {
   if (!fastifyAppPromise) {
     fastifyAppPromise = (async () => {
-      const app = Fastify({ logger: false, trustProxy: true });
+      const app = Fastify({
+  logger: false,
+  // XFF só é confiável atrás da borda (Vercel) ou com opt-in explícito —
+  // mesma porteira do clientIp; sem ela, req.ip é o socket real.
+  trustProxy: process.env.VERCEL === "1" || process.env.TRUST_PROXY_HEADERS === "1",
+});
       await app.register(cookie);
 
       // Corpo CRU preservado: a assinatura do webhook do provedor é

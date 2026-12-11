@@ -3,6 +3,7 @@
 "use client";
 
 import { Skeleton } from "../../../components/ui/skeleton";
+import { Loader2 } from "lucide-react";
 
 import { adminJson, messageOf } from "../../../lib/api";
 import { useAdminList } from "../../../lib/useAdminList";
@@ -120,10 +121,10 @@ export default function ReviewsPage() {
                     {r.status === "pendente" ? (
                       <span className="flex gap-2">
                         <button type="button" className="btn-primary px-3 py-1" disabled={busyId === r.id} onClick={() => void moderate(r.id, "aprovado")}>
-                          Aprovar
+                          {busyId === r.id ? <Loader2 className="animate-spin" size={14} aria-hidden="true" /> : null} Aprovar
                         </button>
                         <button type="button" className="font-mono text-xs underline text-muted-foreground" disabled={busyId === r.id} onClick={() => void moderate(r.id, "rejeitado")}>
-                          Rejeitar
+                          {busyId === r.id ? <Loader2 className="animate-spin" size={14} aria-hidden="true" /> : null} Rejeitar
                         </button>
                       </span>
                     ) : (
