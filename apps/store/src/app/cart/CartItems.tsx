@@ -32,6 +32,10 @@ export function CartItems() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [couponCode, setCouponCode] = useState("");
+  const [freeFromCents, setFreeFromCents] = useState(0);
+  const [shipZip, setShipZip] = useState("");
+  const [shipOptions, setShipOptions] = useState<Array<{ carrier: string; service: string; days: number; priceCents: number; free: boolean }>>([]);
+  const [shipStatus, setShipStatus] = useState<"idle" | "busy" | "ok" | "miss">("idle");
 
   async function load() {
     try {
@@ -46,7 +50,33 @@ export function CartItems() {
     }
   }
 
+  async function quoteShip(e: React.FormEvent) {
+    e.preventDefault();
+    const zip = shipZip.replace(/\D/g, "");
+    if (zip.length !== 8) { setShipStatus("miss"); return; }
+    setShipStatus("busy");
+    try {
+      const res = await fetch(`${API_URL}/api/shipping/quote`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ zip, items: items.map((i) => ({ variantId: i.variantId, quantity: i.quantity })) }),
+      });
+      const json = (await res.json().catch(() => ({}))) as { options?: typeof shipOptions };
+      if (!res.ok || !json.options?.length) { setShipStatus("miss"); return; }
+      setShipOptions(json.options);
+      setShipStatus("ok");
+    } catch { setShipStatus("miss"); }
+  }
+
   useEffect(() => { load(); }, []);
+
+  useEffect(() => {
+    fetch(`${API_URL}/api/store/settings`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => { if (j) setFreeFromCents(Number(j.free_shipping_from_cents ?? 0)); })
+      .catch(() => {});
+  }, []);
 
   const mutate = useCallback(async (method: string, url: string, body?: unknown) => {
     setBusy(true);
@@ -60,7 +90,7 @@ export function CartItems() {
       });
       const json = (await res.json().catch(() => ({}))) as { items?: Item[]; subtotalCents?: number; error?: { message?: string } };
       if (!res.ok) {
-        setError(json.error?.message ?? "Falha ao atualizar carrinho.");
+        setError(json.error?.message ?? "Falha ao atualizar o carrinho.");
         return;
       }
       setItems(json.items ?? []);
@@ -122,7 +152,7 @@ export function CartItems() {
             <div className="cart__item-info">
               <Link href={`/${item.slug}`} className="cart__item-title">{item.name}</Link>
               <p className={`cart__item-meta${item.available < item.quantity ? " cart__item-meta--warn" : ""}`}>
-                SKU {item.sku} ·{" "}
+                SKU {item.sku} ? {" "}
                 {item.available <= 0
                   ? "Esgotado no momento"
                   : item.available < item.quantity
@@ -139,7 +169,7 @@ export function CartItems() {
                 className="cart__qty-btn"
                 aria-label={`Diminuir quantidade de ${item.name}`}
               >
-                <span aria-hidden="true">−</span>
+                <span aria-hidden="true">?</span>
               </button>
               <span className="cart__qty-value">{item.quantity}</span>
               <button
@@ -175,6 +205,59 @@ export function CartItems() {
           <strong className="cart__summary-value">{brl(subtotal)}</strong>
         </div>
 
+        {freeFromCents > 0 && (
+          <div className="cart__freebar">
+            <p className="cart__freebar-text">
+              {subtotal >= freeFromCents
+                ? "Você ganhou frete grátis nesta compra"
+                : `Faltam ${brl(freeFromCents - subtotal)} para frete grátis`}
+            </p>
+            <div
+              className="cart__freebar-track"
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={freeFromCents}
+              aria-valuenow={Math.min(subtotal, freeFromCents)}
+              aria-label="Progresso para frete grátis"
+            >
+              <div className="cart__freebar-fill" style={{ width: `${Math.min(100, Math.round((subtotal / freeFromCents) * 100))}%` }} />
+            </div>
+          </div>
+        )}
+
+        <form className="cart__coupon" onSubmit={quoteShip}>
+          <label className="sr-only" htmlFor="cart-cep">CEP para calcular o frete</label>
+          <input
+            id="cart-cep"
+            type="text"
+            inputMode="numeric"
+            autoComplete="postal-code"
+            placeholder="CEP"
+            value={shipZip}
+            onChange={(e) => setShipZip(e.target.value)}
+            className="cart__coupon-input"
+            disabled={busy}
+          />
+          <button type="submit" className="btn-primary cart__coupon-btn" disabled={busy || shipZip.replace(/\D/g, "").length !== 8}>
+            CALCULAR FRETE
+          </button>
+        </form>
+        {shipStatus === "busy" && <p className="cart__note">Calculando frete…</p>}
+        {shipStatus === "miss" && (
+          <p className="cart__error" role="alert">CEP inválido ou sem opções de entrega. Confira e tente de novo.</p>
+        )}
+        {shipStatus === "ok" && (
+          <ul className="cart__shipopts">
+            {shipOptions.map((o) => (
+              <li key={`${o.carrier}-${o.service}`} className="cart__shipopt">
+                <span>{o.carrier} · {o.service}</span>
+                <span>{o.service === "Retirar na loja" ? "retire na loja" : `${o.days} ${o.days === 1 ? "dia útil" : "dias úteis"}`}</span>
+                <strong>{o.free ? "Grátis" : brl(o.priceCents)}</strong>
+              </li>
+            ))}
+          </ul>
+        )}
+
         <form className="cart__coupon" onSubmit={(e) => { e.preventDefault(); if (!couponCode.trim()) return; mutate("POST", `${API_URL}/api/cart/coupon`, { code: couponCode.trim() }); setCouponCode(""); }}>
           <label className="sr-only" htmlFor="cart-coupon">Cupom</label>
           <input
@@ -191,7 +274,7 @@ export function CartItems() {
           </button>
         </form>
 
-        <p className="cart__note">Frete e desconto final calculados no servidor ao finalizar.</p>
+        <p className="cart__note">Frete pelo CEP acima. Valor final confirmado no servidor ao finalizar.</p>
 
         {blocked && (
           <p className="cart__error" role="alert">

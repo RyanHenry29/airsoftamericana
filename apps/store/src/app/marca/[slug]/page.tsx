@@ -2,6 +2,7 @@
 // Página de marca: capa com a marca e grade de produtos do fabricante.
 import Link from "next/link";
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 import { Header } from "../../components/Header";
 import { ProductCard } from "../../components/ProductCard";
@@ -54,17 +55,37 @@ export async function generateMetadata({
     [],
   );
   const brand = brands.find((b) => b.slug === slug);
-  if (!brand) return { title: "Marca não encontrada" };
+  if (!brand) return { title: "Marca não encontrada", robots: { index: false, follow: false } };
+  const description = `Produtos ${brand.name} na Airsoft Americana — airsoft, tiro esportivo e loadout com frete para todo o Brasil.`;
   return {
     title: brand.name,
-    description: `Produtos ${brand.name} na Airsoft Americana — airsoft, tiro esportivo e loadout com frete para todo o Brasil.`,
+    description,
     keywords: [brand.name, `${brand.name} airsoft`, `${brand.name} réplica`, "tiro esportivo", "loadout"],
     alternates: { canonical: `/marca/${brand.slug}` },
+    openGraph: {
+      type: "website",
+      title: `${brand.name} | Airsoft Americana`,
+      description,
+      url: `/marca/${brand.slug}`,
+    },
+    twitter: {
+      card: "summary",
+      title: `${brand.name} | Airsoft Americana`,
+      description,
+    },
   };
 }
 
-export default async function BrandPage({ params }: { params: Promise<{ slug: string }> }) {
+export default async function BrandPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ page?: string }>;
+}) {
   const { slug } = await params;
+  const { page: pageParam } = await searchParams;
+  const page = Math.max(1, Number.parseInt(pageParam ?? "1", 10) || 1);
   const [home, data, brands] = await Promise.all([
     storeGet<StoreHome>(`${API_URL}/api/store/home`, {
       banners: [],
@@ -79,7 +100,7 @@ export default async function BrandPage({ params }: { params: Promise<{ slug: st
       totals: { products: 0 },
     }),
     storeGet<CatalogResult>(
-      `${API_URL}/api/store/products?brand=${encodeURIComponent(slug)}&limit=24`,
+      `${API_URL}/api/store/products?brand=${encodeURIComponent(slug)}&limit=24&page=${page}`,
       EMPTY_RESULT,
     ),
     storeGet<{ id: string; name: string; slug: string; productCount: number }[]>(
@@ -89,6 +110,7 @@ export default async function BrandPage({ params }: { params: Promise<{ slug: st
   ]);
 
   const brand = brands.find((b) => b.slug === slug);
+  if (!brand) notFound();
   const settings = home.settings;
 
   return (
@@ -116,6 +138,7 @@ export default async function BrandPage({ params }: { params: Promise<{ slug: st
 
       {data.items.length > 0 ? (
         <section className="block">
+          <h2 className="sec-title">Produtos da marca</h2>
           <ul className="product-grid product-grid--dense">
             {data.items.map((product) => (
               <ProductCard key={product.id} product={product} settings={settings} />
@@ -123,7 +146,13 @@ export default async function BrandPage({ params }: { params: Promise<{ slug: st
           </ul>
           {data.pages > 1 && (
             <nav className="pager" aria-label="Paginação">
-              <span />
+              {data.page > 1 ? (
+                <Link href={`/marca/${slug}?page=${data.page - 1}`} className="btn-secondary">
+                  ← Anterior
+                </Link>
+              ) : (
+                <span />
+              )}
               <span className="pager__info">
                 Página {data.page} de {data.pages}
               </span>

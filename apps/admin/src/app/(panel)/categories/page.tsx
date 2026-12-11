@@ -83,16 +83,20 @@ export default function CategoriesPage() {
 
   async function saveEdit(id: string) {
     if (!editForm.name.trim()) { setError("Informe o nome da categoria."); return; }
-    await patch(id, {
+    const ok = await patch(id, {
       name: editForm.name.trim(),
       slug: editForm.slug.trim() || slugify(editForm.name),
       ageRestricted: editForm.ageRestricted,
     });
-    setEditingId(null);
-    setNotice("Categoria atualizada.");
+    if (ok) {
+      setEditingId(null);
+      setNotice("Categoria atualizada.");
+    }
   }
 
-  async function patch(id: string, body: Record<string, unknown>) {
+  async function patch(id: string, body: Record<string, unknown>): Promise<boolean> {
+    if (busy) return false;
+    setBusy(true);
     setError("");
     setNotice("");
     try {
@@ -101,9 +105,13 @@ export default function CategoriesPage() {
         body: JSON.stringify(body),
       });
       load();
+      return true;
     } catch (e) {
       setFailure(e);
       setError(messageOf(e, "Falha ao atualizar a categoria."));
+      return false;
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -206,7 +214,7 @@ export default function CategoriesPage() {
               </option>
             ))}
           </select>
-          <p className="font-mono text-[0.75rem] text-[#666] mt-1">Ex.: “Pistolas” dentro de “Airsoft”.</p>
+          <p className="font-mono text-[0.75rem] text-muted-foreground mt-1">Ex.: “Pistolas” dentro de “Airsoft”.</p>
         </div>
         <div className="md:col-span-2 flex items-center pb-3">
           <label className="text-sm text-[#a8ada8] flex items-center gap-2 cursor-pointer">
@@ -226,7 +234,7 @@ export default function CategoriesPage() {
           </button>
         </div>
         <details className="md:col-span-12">
-          <summary className="font-mono text-[0.75rem] uppercase tracking-widest text-[#666] cursor-pointer py-1">
+          <summary className="font-mono text-[0.75rem] uppercase tracking-widest text-muted-foreground cursor-pointer py-1">
             Endereço na loja (opcional)
           </summary>
           <div className="field mt-2 max-w-md">
@@ -238,7 +246,7 @@ export default function CategoriesPage() {
               onChange={(e) => setForm({ ...form, slug: e.target.value })}
               placeholder="gerado pelo nome se ficar vazio"
             />
-            <p className="font-mono text-[0.75rem] text-[#666] mt-1">É o final do endereço da página da categoria. Só mexa se já tiver link divulgado.</p>
+            <p className="font-mono text-[0.75rem] text-muted-foreground mt-1">É o final do endereço da página da categoria. Só mexa se já tiver link divulgado.</p>
           </div>
         </details>
       </form>
@@ -292,7 +300,7 @@ export default function CategoriesPage() {
                         <div className="grid gap-2" style={{ paddingLeft: `${c.depth * 16}px` }}>
                           <input className="input" value={editForm.name} onChange={(e) => setEditForm({ ...editForm, name: e.target.value })} aria-label="Nome da categoria" />
                           <input className="input" value={editForm.slug} onChange={(e) => setEditForm({ ...editForm, slug: e.target.value })} aria-label="Endereço" placeholder="endereço (slug)" />
-                          <label className="font-mono text-[0.75rem] text-[#666] flex items-center gap-2">
+                          <label className="font-mono text-[0.75rem] text-muted-foreground flex items-center gap-2">
                             <input type="checkbox" checked={editForm.ageRestricted} onChange={(e) => setEditForm({ ...editForm, ageRestricted: e.target.checked })} />
                             Só maior de 18 anos
                           </label>
@@ -303,14 +311,14 @@ export default function CategoriesPage() {
                             {c.depth > 0 ? "↳ " : ""}
                             {c.name}
                           </span>
-                          <span className="font-mono text-[0.7rem] text-[#555] block" style={{ paddingLeft: `${c.depth * 16}px` }}>
+                          <span className="font-mono text-[0.7rem] text-muted-foreground block" style={{ paddingLeft: `${c.depth * 16}px` }}>
                             /{c.slug}{c.depth === 0 ? " · departamento" : ""}
                           </span>
                         </>
                       )}
                     </td>
                     <td>
-                      {c.ageRestricted ? <span className="admin-badge admin-badge--warn">Sim</span> : <span className="text-[#555] font-mono text-xs">—</span>}
+                      {c.ageRestricted ? <span className="admin-badge admin-badge--warn">Sim</span> : <span className="text-muted-foreground font-mono text-xs">—</span>}
                     </td>
                     <td>
                       <span className={`admin-badge ${c.active ? "admin-badge--ok" : "admin-badge--err"}`}>
@@ -321,22 +329,22 @@ export default function CategoriesPage() {
                       {editing ? (
                         <span className="flex flex-wrap gap-2 items-center">
                           <button type="button" className="btn-primary px-3 py-1 text-xs" onClick={() => void saveEdit(c.id)} disabled={busy}>Salvar</button>
-                          <button type="button" className="font-mono text-xs underline text-[#666]" onClick={() => setEditingId(null)}>Cancelar</button>
+                          <button type="button" className="font-mono text-xs underline text-muted-foreground" onClick={() => setEditingId(null)}>Cancelar</button>
                         </span>
                       ) : (
                         <span className="flex flex-wrap gap-2 items-center">
-                          <button type="button" className="font-mono text-[0.75rem] uppercase font-bold py-1 px-2 border border-[#111] text-[#666] hover:border-[#8bcf16] hover:text-[#8bcf16]" onClick={() => startEdit(c)}>
+                          <button type="button" className="font-mono text-[0.75rem] uppercase font-bold py-1 px-2 border border-[#111] text-muted-foreground hover:border-[#8bcf16] hover:text-[#8bcf16]" onClick={() => startEdit(c)}>
                             Editar
                           </button>
                           <button
                             type="button"
-                            className="font-mono text-[0.75rem] uppercase font-bold py-1 px-2 border border-[#111] text-[#666] hover:border-[#8bcf16] hover:text-[#8bcf16]"
+                            className="font-mono text-[0.75rem] uppercase font-bold py-1 px-2 border border-[#111] text-muted-foreground hover:border-[#8bcf16] hover:text-[#8bcf16]"
                             onClick={() => void patch(c.id, { active: !c.active })}
                             disabled={busy}
                           >
                             {c.active ? "Desativar" : "Ativar"}
                           </button>
-                          <button type="button" className="font-mono text-[0.75rem] text-[#dc2626] underline" onClick={() => remove(c)} disabled={busy}>
+                          <button type="button" className="font-mono text-[0.75rem] text-destructive underline" onClick={() => remove(c)} disabled={busy}>
                             Excluir
                           </button>
                         </span>

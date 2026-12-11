@@ -354,21 +354,27 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
       reply.send({ error: { code: "invalid_input", message: "CEP inválido" } });
       return;
     }
-    let subtotalCents = body.subtotalCents ?? 0;
+    // Subtotal/peso nascem SEMPRE do banco a partir dos itens — o
+    // subtotalCents do corpo é ignorado (antes somava ao dos itens e um
+    // subtotal forjado liberava frete grátis na cotação).
+    let subtotalCents = 0;
     let weight = 0;
     if (body.items?.length) {
-      for (const item of body.items) {
+      for (const item of body.items.slice(0, 100)) {
+        const qty = Number.isInteger(item.quantity) ? Math.min(999, Math.max(0, item.quantity)) : 0;
+        if (qty === 0) continue;
         const rows = await db.select().from(productVariants).where(eq(productVariants.id, item.variantId)).limit(1);
         const v = rows[0];
         if (v) {
-          subtotalCents += (v.promoPriceCents ?? v.priceCents) * item.quantity;
-          weight += v.weightGrams * item.quantity;
+          subtotalCents += (v.promoPriceCents ?? v.priceCents) * qty;
+          weight += v.weightGrams * qty;
         }
       }
     }
     // Regra de frete grátis: uma fonte só — settings.free_shipping_from_cents.
     const freeShippingFromCents = await getFreeShippingFromCents(db);
     const quote = await resolveShippingOptions(db, { zip, subtotalCents, totalWeightGrams: weight, freeShippingFromCents });
+    reply.header("x-quote-fix", "2");
     reply.send({
       options: quote.options,
       freeShippingFromCents,
@@ -422,6 +428,7 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
         customerId: customer?.id ?? "",
         ip: request.ip,
         correlationId: request.id,
+        config,
         idempotencyKey: (request.headers["idempotency-key"] as string | undefined)?.slice(0, 160),
       });
       reply.status(201);

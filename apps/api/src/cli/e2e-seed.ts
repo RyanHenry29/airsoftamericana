@@ -129,9 +129,15 @@ async function main() {
     await db.insert(schema.products).values({ id: pid, name: "[DEMO] E2E Produto", slug: "demo-e2e-produto", shortDescription: "DEMO", description: "Produto DEMO para E2E.", categoryId: ecat.id, brandId: ebrand.id, ageRestricted: false, featured: true, published: true, condicao: "novo" } as any).onConflictDoNothing({ target: schema.products.slug } as any);
     await db.insert(schema.productVariants).values({ id: vid, productId: pid, sku: "DEMO-E2E-SKU-001", name: "Padrao", priceCents: 19900, active: true, weightGrams: 500 } as any).onConflictDoNothing({ target: schema.productVariants.sku } as any);
     await db.insert(schema.inventory).values({ variantId: vid, physical: 10, reserved: 0, minQuantity: 2 } as any).onConflictDoNothing({ target: schema.inventory.variantId } as any);
-    // CAT-02: sem foto o produto demo não aparece na vitrine pública (o spec
-    // de ESPIAR/QuickView depende dele no catálogo).
-    await db.insert(schema.productImages).values({ productId: pid, url: "https://placehold.co/600x600/png?text=DEMO", alt: "[DEMO] E2E Produto", position: 0 } as any);
+    // CAT-02: sem foto o produto publicado NÃO aparece na vitrine (listagem e
+    // PDP) — o E2E da loja/espiar precisa da imagem semeada para existir.
+    const [eprod] = await db.select({ id: schema.products.id }).from(schema.products).where(eq(schema.products.slug, "demo-e2e-produto")).limit(1);
+    if (eprod) {
+      const existingImages = await db.select({ id: schema.productImages.id }).from(schema.productImages).where(eq(schema.productImages.productId, eprod.id)).limit(1);
+      if (existingImages.length === 0) {
+        await db.insert(schema.productImages).values({ productId: eprod.id, url: "/demo/e2e-produto.webp", alt: "[DEMO] E2E Produto", kind: "image", position: 0 } as any);
+      }
+    }
   }
 
   // Gateway sandbox habilitado: o resolvedor exige linha habilitada no banco

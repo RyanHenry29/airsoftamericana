@@ -17,6 +17,7 @@ import { COOKIE_CONSENT_KEY, COOKIE_DISMISSED_CLASS } from "./lib/cookie-consent
 import { CookieConsent } from "./components/CookieConsent";
 import { WhatsAppFloat } from "./components/WhatsAppFloat";
 import { ThemeSync } from "./components/ThemeSync";
+import { WebVitals } from "./components/WebVitals";
 import { API_URL, formatBRL, storeGet } from "./lib/store";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://airsoftamericana.vercel.app";
@@ -155,6 +156,24 @@ export default async function RootLayout({
 }) {
   const org = await orgJsonLd();
   const settings = await fetchSettings();
+  const localBusinessJsonLd = settings?.address?.city
+    ? {
+        "@context": "https://schema.org",
+        "@type": "Store",
+        name: "Airsoft Americana",
+        url: SITE_URL,
+        telephone: settings.whatsapp || undefined,
+        address: {
+          "@type": "PostalAddress",
+          streetAddress: [settings.address.street, settings.address.district].filter(Boolean).join(" — "),
+          addressLocality: settings.address.city,
+          addressRegion: settings.address.state,
+          postalCode: settings.address.zip,
+          addressCountry: "BR",
+        },
+        ...(settings.service_hours ? { openingHours: settings.service_hours } : {}),
+      }
+    : null;
   const waNumber = (settings?.social?.whatsapp || settings?.whatsapp || "").replace(/\D/g, "");
   return (
     <html lang="pt-BR" suppressHydrationWarning>
@@ -175,8 +194,15 @@ export default async function RootLayout({
         />
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(siteJsonLd) }}
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(siteJsonLd).replace(/</g, "\\u003c") }}
         />
+        {localBusinessJsonLd && (
+          <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{ __html: JSON.stringify(localBusinessJsonLd).replace(/</g, "\\u003c") }}
+          />
+        )}
+        <WebVitals />
         <AutoLayout />
         <ThemeSync />
         {children}

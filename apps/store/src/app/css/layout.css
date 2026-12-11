@@ -14,6 +14,7 @@
   --ink: #f4f5f2;
   --dim: #929890;
   min-height: 100vh;
+  min-height: 100svh;
   display: flex;
   flex-direction: column;
   background: var(--base);
@@ -326,7 +327,31 @@
   .header-action--account { display: none; }
   .header-action__label { display: none; }
   .header-burger { display: inline-flex; }
-  .header-mobile { display: flex; }
+  /* Painel vira gaveta fixa sob o header sticky: cobre até o fim da tela
+     sem empurrar o conteúdo nem encolher pela medição do AutoLayout
+     (antes, em fluxo, o header inchava com o menu aberto e o
+     max-height calc(100dvh - var(--header-h)) cortava o painel no meio). */
+  .header-mobile {
+    display: flex;
+    position: fixed;
+    top: var(--header-h, 120px);
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 60;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-bottom: 1px solid var(--line);
+    box-shadow: 0 24px 48px rgb(0 0 0 / 0.45);
+    padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+  }
+  /* Com o aviso de cookies aberto (fixo no rodapé), o último item da
+     gaveta não pode ficar escondido atrás dele. */
+  html:not(.aa-cookie-dismissed) .header-mobile {
+    padding-bottom: calc(var(--cookie-h, 96px) + 1rem + env(safe-area-inset-bottom, 0px));
+  }
+  /* Flutuante de WhatsApp não cobre o fim da gaveta aberta. */
+  body:has(.header-mobile) .wa-float { display: none; }
 }
 
 /* ——————— Mega menu: complementos ——————— */
@@ -395,12 +420,17 @@
 .dept-strip {
   display: flex;
   align-items: stretch;
-  justify-content: center;
-  flex-wrap: wrap; /* só como rede: os cortes abaixo evitam a segunda fileira */
+  /* safe center: centraliza quando cabe; quando estoura (taxonomia grande),
+     alinha ao início e rola — nada fica cortado fora do alcance. */
+  justify-content: safe center;
+  flex-wrap: nowrap;
   border-top: 1px solid var(--line);
   background: #050605;
   overflow-x: auto;
   scrollbar-width: none;
+  /* Fade na direita sinaliza que há mais categorias rolando para o lado. */
+  -webkit-mask-image: linear-gradient(to right, #000 94%, transparent);
+  mask-image: linear-gradient(to right, #000 94%, transparent);
 }
 .dept-strip::-webkit-scrollbar { display: none; }
 .dept-strip__item {
@@ -425,7 +455,7 @@
 .dept-strip__item:hover,
 .dept-strip__item.is-open { color: var(--primary); background: #0a0c0a; }
 /* Slot da categoria: âncora de hover; o painel fica fora do scroll da barra. */
-.dept-strip__slot { display: flex; flex: 0 1 auto; min-width: 0; }
+.dept-strip__slot { display: flex; flex: 0 0 auto; }
 /* Chevron pequeno no lugar da seta grande — gira quando o painel abre. */
 .dept-strip__chev {
   flex: none;
@@ -743,7 +773,7 @@ address.footer__line { font-style: normal; }
 }
 .footer__pay--stack { flex-direction: column; gap: 3px; }
 .footer__pay__art { width: 34px; height: 17px; display: block; flex: none; }
-.footer__pay__img { height: 15px; width: auto; max-width: 52px; object-fit: contain; display: block; flex: none; }
+.footer__pay img { height: 15px; width: auto; max-width: 52px; object-fit: contain; display: block; flex: none; }
 .footer__pay--stack .footer__pay__art { width: 30px; height: 14px; }
 .footer__pay__word {
   display: grid;
@@ -764,17 +794,17 @@ address.footer__line { font-style: normal; }
   background: #ffffff;
   color: #2e77bc;
   font-family: Arial, Helvetica, sans-serif;
-  font-size: 0.58rem;
+  font-size: 0.66rem;
   font-weight: 700;
   letter-spacing: 0.1em;
 }
 .footer__pay__elo { font-family: Arial, Helvetica, sans-serif; font-size: 0.92rem; font-weight: 800; }
-.footer__pay__hyper { font-family: Arial, Helvetica, sans-serif; font-size: 0.6rem; font-weight: 800; line-height: 0.95; text-align: center; }
-.footer__pay__boleto { font-family: Arial, Helvetica, sans-serif; font-size: 0.5rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
-.footer__pay__pix { font-family: Arial, Helvetica, sans-serif; font-size: 0.62rem; font-weight: 800; }
-.footer__pay__diners { font-family: Arial, Helvetica, sans-serif; font-size: 0.55rem; font-weight: 700; letter-spacing: 0.04em; }
-.footer__pay__discover { font-family: Arial, Helvetica, sans-serif; font-size: 0.52rem; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; }
-.footer__pay__aura { font-family: Arial, Helvetica, sans-serif; font-size: 0.62rem; font-weight: 800; }
+.footer__pay__hyper { font-family: Arial, Helvetica, sans-serif; font-size: 0.66rem; font-weight: 800; line-height: 0.95; text-align: center; }
+.footer__pay__boleto { font-family: Arial, Helvetica, sans-serif; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.footer__pay__pix { font-family: Arial, Helvetica, sans-serif; font-size: 0.68rem; font-weight: 800; }
+.footer__pay__diners { font-family: Arial, Helvetica, sans-serif; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.04em; }
+.footer__pay__discover { font-family: Arial, Helvetica, sans-serif; font-size: 0.68rem; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; }
+.footer__pay__aura { font-family: Arial, Helvetica, sans-serif; font-size: 0.68rem; font-weight: 800; }
 
 @media (max-width: 900px) {
   .footer__grid { grid-template-columns: 1fr 1fr; gap: 1.5rem; }
@@ -1039,7 +1069,7 @@ address.footer__line { font-style: normal; }
 .pcard-pix {
   font-family: var(--font-mono);
   font-size: 0.75rem;
-  color: #4d7a08;
+  color: var(--primary-dark);
   font-weight: 600;
   background: rgb(122 154 90 / 0.14);
   padding: 0.125rem 0.5rem;
@@ -1998,10 +2028,11 @@ address.footer__line { font-style: normal; }
   cursor: pointer;
 }
 .checkout-checkbox__input {
-  width: 18px;
-  height: 18px;
+  /* 18px ficava abaixo do mínimo de 24px da WCAG 2.5.8 (alvo de toque). */
+  width: 24px;
+  height: 24px;
   flex: none;
-  margin-top: 2px;
+  margin-top: 0;
   accent-color: var(--primary);
   border: 1px solid var(--border);
   border-radius: 2px;
@@ -3200,6 +3231,229 @@ address.footer__line { font-style: normal; }
 .qv__actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; }
 .qv__actions .btn-primary,
 .qv__actions .btn-ghost { padding: 0.7rem 1.1rem; font-size: 0.75rem; }
+
+/* ————— Link dentro de texto: área de toque ≥ 24px (WCAG 2.5.8) ————— */
+.text-link-inline { display: inline-block; padding-block: 0.3rem; }
+
+/* ——— Checkout form: base + focus-visible ——— */
+.checkout-form { 
+  max-width: 100%; 
+  padding: 0 clamp(1rem, 4vw, 2.5rem);
+  background: var(--background);
+  color: var(--foreground);
+}
+.checkout-form__main {
+  gap: 1.5rem;
+}
+
+/* Seções do checkout com fundo levemente elevado e border sutil */
+.checkout-section {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1.5rem;
+  margin-bottom: 1.5rem;
+}
+.checkout-section__title {
+  font-size: 0.875rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted-foreground);
+  margin-bottom: 1rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--line);
+}
+
+/* Grid de campos: 2 colunas em desktop, 1 em mobile */
+.checkout-grid {
+  display: grid;
+  gap: 1rem;
+}
+@media (min-width: 640px) {
+  .checkout-grid { grid-template-columns: 1fr 1fr; }
+}
+.checkout-field--full { grid-column: 1 / -1; }
+
+/* Labels e inputs com touch-friendly sizes */
+.checkout-label {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  margin-bottom: 0.375rem;
+  color: var(--foreground);
+}
+.checkout-input {
+  width: 100%;
+  padding: 0.625rem 0.75rem;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--foreground);
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.checkout-input:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(var(--primary-rgb), 0.15);
+}
+.checkout-input::placeholder {
+  color: var(--muted-foreground);
+}
+
+/* Checkboxes stylizados com tamanho mínimo 24px */
+.checkout-checkbox__input {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  flex-grow: 0;
+  flex-basis: 24px;
+}
+.checkout-checkbox__input:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.checkout-checkbox__input:checked {
+  background-color: var(--primary);
+  border-color: var(--primary);
+}
+
+/* Opções de pagamento (radios stylizados) */
+.checkout-pay-option {
+  padding: 0.75rem 1rem;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--foreground);
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  transition: all 0.15s ease;
+}
+.checkout-pay-option:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+.checkout-pay-option.is-active {
+  border-color: var(--primary);
+  color: var(--primary);
+  background: rgb(var(--primary-rgb) / 0.08);
+}
+.checkout-pay-option:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* Resumo do pedido */
+.checkout-summary {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1.25rem;
+}
+.checkout-summary__title {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted-foreground);
+  margin-bottom: 1rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--line);
+}
+.checkout-summary__row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.checkout-summary__row:last-child {
+  border-bottom: 0;
+  font-weight: 600;
+}
+.checkout-summary__label {
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+}
+.checkout-summary__value {
+  font-weight: 500;
+}
+.checkout-summary__value--highlight {
+  color: var(--primary);
+}
+.checkout-summary__value--total {
+  color: var(--foreground);
+  font-size: 1.125rem;
+}
+
+/* Barra fixa com total */
+.checkout-stickybar {
+  position: sticky;
+  bottom: 0;
+  background: var(--background);
+  padding: 1rem;
+  border-top: 1px solid var(--border);
+}
+.checkout-stickybar__label {
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.checkout-stickybar__btn {
+  width: 100%;
+  margin-top: 0.5rem;
+}
+
+/* Estados de erro e sucesso */
+.checkout-error {
+  padding: 0.75rem 1rem;
+  background: rgb(220 38 38 / 0.1);
+  border: 1px solid var(--destructive);
+  border-radius: var(--radius);
+  color: var(--destructive);
+  margin-bottom: 1rem;
+}
+.checkout-success-panel {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1.5rem;
+  text-align: center;
+}
+.checkout-success-panel__icon {
+  width: 44px;
+  height: 44px;
+  margin: 0 auto 1rem;
+  color: var(--primary);
+}
+.checkout-success-panel__title {
+  font-size: 1.25rem;
+  margin-bottom: 0.5rem;
+}
+.checkout-success-panel__text {
+  font-size: 0.875rem;
+  color: var(--muted-foreground);
+  margin-bottom: 1.5rem;
+}
+.checkout-alert__actions .btn-primary,
+.checkout-alert__actions .btn-ghost {
+  margin-right: 0.5rem;
+}
+
+/* Perks list */
+.checkout-perk {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0;
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+}
 
 
 

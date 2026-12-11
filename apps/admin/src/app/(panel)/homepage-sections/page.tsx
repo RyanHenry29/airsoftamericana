@@ -191,7 +191,7 @@ export default function HomepageSectionsPage() {
   if (loading) {
     return (
       <main className="px-6 pb-24">
-        <p className="font-mono text-xs text-[#666]" role="status">Carregando seções…</p>
+        <p className="font-mono text-xs text-muted-foreground" role="status">Carregando seções…</p>
       </main>
     );
   }
@@ -277,7 +277,7 @@ export default function HomepageSectionsPage() {
           </div>
         ) : null}
         <div className="field flex items-end">
-          <label className="font-mono text-[0.75rem] uppercase tracking-widest text-[#666] flex items-center gap-2">
+          <label className="font-mono text-[0.75rem] uppercase tracking-widest text-muted-foreground flex items-center gap-2">
             <input
               type="checkbox"
               checked={form.active}
@@ -295,7 +295,7 @@ export default function HomepageSectionsPage() {
 
       {items.length === 0 ? (
         <div className="admin-empty">
-          <p className="text-[#666] font-mono text-xs">
+          <p className="text-muted-foreground font-mono text-xs">
             Nenhuma seção cadastrada — a home usa o layout padrão até você criar a primeira.
           </p>
         </div>
@@ -358,14 +358,14 @@ export default function HomepageSectionsPage() {
                             {s.title || KIND_LABELS[s.kind] || s.kind}
                           </div>
                           {s.subtitle ? (
-                            <span className="font-mono text-[0.75rem] uppercase tracking-widest text-[#666] mt-1 block">
+                            <span className="font-mono text-[0.75rem] uppercase tracking-widest text-muted-foreground mt-1 block">
                               {s.subtitle}
                             </span>
                           ) : null}
                         </>
                       )}
                     </td>
-                    <td className="p-3 font-mono text-xs text-[#666]">
+                    <td className="p-3 font-mono text-xs text-muted-foreground">
                       {isEditing ? (
                         <select
                           className="select"
@@ -380,7 +380,7 @@ export default function HomepageSectionsPage() {
                         KIND_LABELS[s.kind] ?? s.kind
                       )}
                     </td>
-                    <td className="p-3 font-mono text-sm text-[#666]">
+                    <td className="p-3 font-mono text-sm text-muted-foreground">
                       {isEditing ? (
                         <input
                           className="input"
@@ -422,7 +422,7 @@ export default function HomepageSectionsPage() {
                           </button>
                           <button
                             type="button"
-                            className="font-mono text-xs underline text-[#666]"
+                            className="font-mono text-xs underline text-muted-foreground"
                             onClick={() => setEditing(null)}
                           >
                             Cancelar
@@ -432,7 +432,7 @@ export default function HomepageSectionsPage() {
                         <>
                           <button
                             type="button"
-                            className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#111] text-[#666]"
+                            className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#111] text-muted-foreground"
                             onClick={() => {
                               setEditing(s.id);
                               setForm(formFrom(s));
@@ -442,7 +442,7 @@ export default function HomepageSectionsPage() {
                           </button>
                           <button
                             type="button"
-                            className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#dc2626]/40 text-[#dc2626]"
+                            className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#dc2626]/40 text-destructive"
                             onClick={() => remove(s)}
                             disabled={busy}
                           >

@@ -378,7 +378,7 @@ export default function UsersPage() {
           </ul>
           <div className="flex gap-4 mt-6 flex-wrap">
             <button type="button" onClick={copyRegenCodes} className="btn-secondary px-6 py-3 border border-[#8bcf16] text-[#8bcf16]">{copiedCodes ? "Copiado" : "Copiar códigos"}</button>
-            <button type="button" onClick={() => setRegenCodes(null)} className="btn-secondary px-6 py-3 border border-[#111] text-[#666]">Fechar</button>
+            <button type="button" onClick={() => setRegenCodes(null)} className="btn-secondary px-6 py-3 border border-[#111] text-muted-foreground">Fechar</button>
           </div>
         </section>
       ) : null}
@@ -416,10 +416,10 @@ export default function UsersPage() {
                     <td>
                       <div className="font-mono text-sm font-bold text-white">
                         {u.name}
-                        {u.id === actorId ? <span className="text-[#666] font-normal"> (você)</span> : null}
+                        {u.id === actorId ? <span className="text-muted-foreground font-normal"> (você)</span> : null}
                       </div>
                       {u.needsRoleReview ? (
-                        <span className="font-mono text-[0.75rem] uppercase tracking-widest text-[#dc2626] block mt-1">
+                        <span className="font-mono text-[0.75rem] uppercase tracking-widest text-destructive block mt-1">
                           needs_role_review
                         </span>
                       ) : null}
@@ -439,7 +439,7 @@ export default function UsersPage() {
                         </select>
                       ) : (
                         <span
-                          className="font-mono text-sm text-[#666]"
+                          className="font-mono text-sm text-muted-foreground"
                           title={u.id === actorId ? "Você não pode alterar o próprio papel" : undefined}
                         >
                           {u.role}
@@ -457,7 +457,7 @@ export default function UsersPage() {
                         {u.mfaEnabled ? "Ativo" : "Pendente"}
                       </span>
                     </td>
-                    <td className="font-mono text-sm text-[#666]">{fmt(u.lastLoginAt)}</td>
+                    <td className="font-mono text-sm text-muted-foreground">{fmt(u.lastLoginAt)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -516,13 +516,13 @@ export default function UsersPage() {
                   {invites.map((i) => (
                     <tr key={i.id}>
                       <td className="font-mono text-sm text-white">{i.email}</td>
-                      <td className="font-mono text-sm text-[#666]">{i.role}</td>
-                      <td className="font-mono text-sm text-[#666]">{fmt(i.expiresAt)}</td>
-                      <td className="font-mono text-[0.75rem] uppercase text-[#666]">{i.status === "active" ? "Ativo" : i.status === "expired" ? "Expirado" : "Usado"}</td>
+                      <td className="font-mono text-sm text-muted-foreground">{i.role}</td>
+                      <td className="font-mono text-sm text-muted-foreground">{fmt(i.expiresAt)}</td>
+                      <td className="font-mono text-[0.75rem] uppercase text-muted-foreground">{i.status === "active" ? "Ativo" : i.status === "expired" ? "Expirado" : "Usado"}</td>
                       <td>
                         {i.status === "active" ? (
-                          <button type="button" onClick={() => revokeInvite(i.id, i.email)} className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#111] text-[#666] hover:border-[#dc2626] hover:text-[#dc2626]">Revogar</button>
-                        ) : <span className="font-mono text-[0.75rem] text-[#333]">—</span>}
+                          <button type="button" onClick={() => revokeInvite(i.id, i.email)} className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#111] text-muted-foreground hover:border-[#dc2626] hover:text-destructive">Revogar</button>
+                        ) : <span className="font-mono text-[0.75rem] text-muted-foreground">—</span>}
                       </td>
                     </tr>
                   ))}
@@ -540,13 +540,13 @@ export default function UsersPage() {
             <h2 className="admin-section-head__title">Minhas sessões</h2>
           </div>
           {sessions.length > 1 ? (
-            <button type="button" onClick={revokeOthers} className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#111] text-[#666] hover:border-[#dc2626] hover:text-[#dc2626]">
+            <button type="button" onClick={revokeOthers} className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#111] text-muted-foreground hover:border-[#dc2626] hover:text-destructive">
               Revogar outras sessões
             </button>
           ) : null}
         </div>
         {sessions.length === 0 ? (
-          <p className="font-mono text-xs text-[#666]">Nenhuma sessão ativa registrada.</p>
+          <p className="font-mono text-xs text-muted-foreground">Nenhuma sessão ativa registrada.</p>
         ) : (
           <div className="admin-table-wrap">
             <table className="admin-table">
@@ -560,12 +560,12 @@ export default function UsersPage() {
                       <span className="block max-w-[260px] truncate" title={s.userAgent ?? ""}>{s.userAgent ?? "desconhecido"}</span>
                       {s.current ? <span className="font-mono text-[0.75rem] uppercase tracking-widest text-[#8bcf16] block mt-1">sessão atual</span> : null}
                     </td>
-                    <td className="font-mono text-sm text-[#666]">{s.ip ?? "—"}</td>
-                    <td className="font-mono text-sm text-[#666]">{fmt(s.createdAt)}</td>
-                    <td className="font-mono text-sm text-[#666]">{fmt(s.lastSeenAt)}</td>
-                    <td className="font-mono text-sm text-[#666]">{fmt(s.expiresAt)}</td>
+                    <td className="font-mono text-sm text-muted-foreground">{s.ip ?? "—"}</td>
+                    <td className="font-mono text-sm text-muted-foreground">{fmt(s.createdAt)}</td>
+                    <td className="font-mono text-sm text-muted-foreground">{fmt(s.lastSeenAt)}</td>
+                    <td className="font-mono text-sm text-muted-foreground">{fmt(s.expiresAt)}</td>
                     <td>
-                      <button type="button" onClick={() => revokeSession(s.id)} disabled={s.current} className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#111] text-[#666] hover:border-[#dc2626] hover:text-[#dc2626] transition-colors disabled:text-[#333] disabled:hover:border-[#111]">
+                      <button type="button" onClick={() => revokeSession(s.id)} disabled={s.current} className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#111] text-muted-foreground hover:border-[#dc2626] hover:text-destructive transition-colors disabled:text-muted-foreground disabled:hover:border-[#111]">
                         {s.current ? "Atual" : "Revogar"}
                       </button>
                     </td>
@@ -584,16 +584,16 @@ export default function UsersPage() {
             <h2 className="admin-section-head__title">Minhas passkeys</h2>
           </div>
           <div className="flex gap-2 flex-wrap">
-            <button type="button" onClick={registerPasskey} disabled={busy} className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#111] text-[#666] hover:border-[#8bcf16] hover:text-[#8bcf16] disabled:text-[#333]">
+            <button type="button" onClick={registerPasskey} disabled={busy} className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#111] text-muted-foreground hover:border-[#8bcf16] hover:text-[#8bcf16] disabled:text-muted-foreground">
               {busy ? "Aguarde..." : "Cadastrar passkey"}
             </button>
-            <button type="button" onClick={regenerateRecovery} className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#111] text-[#666] hover:border-[#8bcf16] hover:text-[#8bcf16]">
+            <button type="button" onClick={regenerateRecovery} className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#111] text-muted-foreground hover:border-[#8bcf16] hover:text-[#8bcf16]">
               Regenerar códigos de recuperação
             </button>
           </div>
         </div>
         {passkeys.length === 0 ? (
-          <p className="font-mono text-xs text-[#666]">Nenhuma passkey registrada. Use "Cadastrar passkey" neste dispositivo compatível (cancelamento e incompatibilidade são tratados).</p>
+          <p className="font-mono text-xs text-muted-foreground">Nenhuma passkey registrada. Use "Cadastrar passkey" neste dispositivo compatível (cancelamento e incompatibilidade são tratados).</p>
         ) : (
           <div className="admin-table-wrap">
             <table className="admin-table">
@@ -604,11 +604,11 @@ export default function UsersPage() {
                 {passkeys.map((p) => (
                   <tr key={p.id}>
                     <td className="font-mono text-sm text-white">{p.label || "Passkey"}</td>
-                    <td className="font-mono text-sm text-[#666]">{fmt(p.createdAt)}</td>
-                    <td className="font-mono text-sm text-[#666]">{fmt(p.lastUsedAt)}</td>
+                    <td className="font-mono text-sm text-muted-foreground">{fmt(p.createdAt)}</td>
+                    <td className="font-mono text-sm text-muted-foreground">{fmt(p.lastUsedAt)}</td>
                     <td className="flex gap-2">
-                      <button type="button" onClick={() => renamePasskey(p.id, p.label)} className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#111] text-[#666] hover:border-[#8bcf16] hover:text-[#8bcf16]">Renomear</button>
-                      <button type="button" onClick={() => removePasskey(p.id, p.label)} className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#111] text-[#666] hover:border-[#dc2626] hover:text-[#dc2626]">Remover</button>
+                      <button type="button" onClick={() => renamePasskey(p.id, p.label)} className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#111] text-muted-foreground hover:border-[#8bcf16] hover:text-[#8bcf16]">Renomear</button>
+                      <button type="button" onClick={() => removePasskey(p.id, p.label)} className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#111] text-muted-foreground hover:border-[#dc2626] hover:text-destructive">Remover</button>
                     </td>
                   </tr>
                 ))}

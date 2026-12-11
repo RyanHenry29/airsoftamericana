@@ -130,7 +130,7 @@ export default async function InstitucionalPage() {
                 <strong>Trocas e devoluções</strong>
                 <span>
                   7 dias corridos para desistência, com produto sem uso e embalagem original. Veja os{" "}
-                  <Link href="/termos">termos de compra</Link>.
+                  <Link href="/termos" className="text-link-inline">termos de compra</Link>.
                 </span>
               </div>
             </li>

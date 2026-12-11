@@ -40,7 +40,7 @@ function brl(cents: number) {
 
 export default function ChargebacksPage() {
   return (
-    <Suspense fallback={<main className="px-6 pb-24"><p className="font-mono text-xs text-[#666]" role="status">Carregando chargebacks…</p></main>}>
+    <Suspense fallback={<main className="px-6 pb-24"><p className="font-mono text-xs text-muted-foreground" role="status">Carregando chargebacks…</p></main>}>
       <ChargebacksInner />
     </Suspense>
   );
@@ -151,7 +151,7 @@ function ChargebacksInner() {
   if (loading) {
     return (
       <main className="px-6 pb-24">
-        <p className="font-mono text-xs text-[#666]" role="status">Carregando chargebacks…</p>
+        <p className="font-mono text-xs text-muted-foreground" role="status">Carregando chargebacks…</p>
       </main>
     );
   }
@@ -165,7 +165,7 @@ function ChargebacksInner() {
           <p className="admin-section-head__subtitle">Disputas notificadas por webhook/gateway. Atualize status, registre evidências e exporte PDF para contestação.</p>
         </div>
         <div className="field">
-          <label htmlFor="cb-filter" className="font-mono text-[0.75rem] uppercase tracking-widest text-[#666] block mb-1">Filtrar status</label>
+          <label htmlFor="cb-filter" className="font-mono text-[0.75rem] uppercase tracking-widest text-muted-foreground block mb-1">Filtrar status</label>
           <select id="cb-filter" className="select" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
             <option value="">Todos</option>
             {STATUSES.map((s) => <option key={s} value={s}>{s.replace(/_/g, " ")}</option>)}
@@ -188,7 +188,7 @@ function ChargebacksInner() {
 
       {items.length === 0 ? (
         <div className="admin-empty">
-          <p className="text-[#666] font-mono text-xs">
+          <p className="text-muted-foreground font-mono text-xs">
             {dueFilter
               ? "Nenhuma disputa em aberto com prazo de resposta nos próximos 7 dias ou vencida."
               : `Nenhum chargeback registrado${statusFilter ? " para este filtro" : ""}.`}
@@ -212,16 +212,16 @@ function ChargebacksInner() {
                 <tr key={c.id}>
                   <td className="p-3">
                     <div className="font-mono text-xs text-white">{c.provider} · {c.providerDisputeId}</div>
-                    <div className="font-mono text-[0.75rem] text-[#444] mt-1">{c.reason || "—"}</div>
+                    <div className="font-mono text-[0.75rem] text-muted-foreground mt-1">{c.reason || "—"}</div>
                   </td>
-                  <td className="p-3 font-mono text-xs text-[#666]">{c.orderId.slice(0, 8)}…</td>
+                  <td className="p-3 font-mono text-xs text-muted-foreground">{c.orderId.slice(0, 8)}…</td>
                   <td className="p-3 font-mono text-sm font-bold text-white">{brl(c.amountCents)}</td>
                   <td className="p-3">
                     <span className={`admin-badge ${c.status === "ganho" ? "admin-badge--ok" : c.status === "perdido" ? "admin-badge--err" : "admin-badge--warn"}`}>
                       {c.status.replace(/_/g, " ")}
                     </span>
                   </td>
-                  <td className="p-3 font-mono text-[0.75rem] text-[#666]">{c.respondBy ? new Date(c.respondBy).toLocaleDateString("pt-BR") : "—"}</td>
+                  <td className="p-3 font-mono text-[0.75rem] text-muted-foreground">{c.respondBy ? new Date(c.respondBy).toLocaleDateString("pt-BR") : "—"}</td>
                   <td className="p-3">
                     <div className="flex flex-wrap gap-2">
                       <button type="button" className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#333] text-white" onClick={() => openDetail(c.id)}>Detalhar</button>
@@ -240,34 +240,34 @@ function ChargebacksInner() {
           <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
             <div>
               <h2 className="admin-form__title">Disputa {detail.chargeback.providerDisputeId}</h2>
-              <p className="font-mono text-[0.75rem] uppercase tracking-widest text-[#666] mt-1">
+              <p className="font-mono text-[0.75rem] uppercase tracking-widest text-muted-foreground mt-1">
                 Pedido {detail.order?.number ?? detail.chargeback.orderId} · {brl(detail.chargeback.amountCents)} · {detail.chargeback.provider}
               </p>
             </div>
-            <button type="button" className="font-mono text-xs underline text-[#666]" onClick={() => setDetail(null)}>Fechar</button>
+            <button type="button" className="font-mono text-xs underline text-muted-foreground" onClick={() => setDetail(null)}>Fechar</button>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
             <div className="border border-[#111] p-4">
-              <span className="font-mono text-[0.75rem] uppercase tracking-widest text-[#666] block mb-1">Cliente</span>
+              <span className="font-mono text-[0.75rem] uppercase tracking-widest text-muted-foreground block mb-1">Cliente</span>
               <p className="font-mono text-xs text-white">{detail.customer?.name ?? "—"}</p>
-              <p className="font-mono text-[0.75rem] text-[#666]">{detail.customer?.email ?? "—"}</p>
+              <p className="font-mono text-[0.75rem] text-muted-foreground">{detail.customer?.email ?? "—"}</p>
             </div>
             <div className="border border-[#111] p-4">
-              <span className="font-mono text-[0.75rem] uppercase tracking-widest text-[#666] block mb-1">Antifraude (pedido)</span>
+              <span className="font-mono text-[0.75rem] uppercase tracking-widest text-muted-foreground block mb-1">Antifraude (pedido)</span>
               <p className="font-mono text-xs text-white">{detail.assessment ? `${detail.assessment.level.toUpperCase()} (${detail.assessment.score}) · ${detail.assessment.action}` : "Sem avaliação"}</p>
             </div>
             <div className="border border-[#111] p-4">
-              <span className="font-mono text-[0.75rem] uppercase tracking-widest text-[#666] block mb-1">Prazo de resposta</span>
+              <span className="font-mono text-[0.75rem] uppercase tracking-widest text-muted-foreground block mb-1">Prazo de resposta</span>
               <p className="font-mono text-xs text-white">{detail.chargeback.respondBy ? new Date(detail.chargeback.respondBy).toLocaleString("pt-BR") : "Não informado pelo provedor"}</p>
             </div>
           </div>
 
           <div className="mb-6">
-            <span className="font-mono text-[0.75rem] uppercase tracking-widest text-[#666] block mb-2">Atualizar status</span>
+            <span className="font-mono text-[0.75rem] uppercase tracking-widest text-muted-foreground block mb-2">Atualizar status</span>
             <div className="flex flex-wrap gap-2">
               {STATUSES.map((s) => (
-                <button key={s} type="button" disabled={busy || detail.chargeback.status === s} className={`font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border ${detail.chargeback.status === s ? "border-[#8bcf16] text-[#8bcf16]" : "border-[#333] text-[#666]"}`} onClick={() => updateStatus(detail.chargeback.id, s)}>
+                <button key={s} type="button" disabled={busy || detail.chargeback.status === s} className={`font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border ${detail.chargeback.status === s ? "border-[#8bcf16] text-[#8bcf16]" : "border-[#333] text-muted-foreground"}`} onClick={() => updateStatus(detail.chargeback.id, s)}>
                   {s.replace(/_/g, " ")}
                 </button>
               ))}
@@ -277,11 +277,11 @@ function ChargebacksInner() {
           <div className="mb-6">
             <h3 className="font-display font-black text-lg uppercase text-white mb-3">Evidências ({detail.evidences.length})</h3>
             {detail.evidences.length === 0 ? (
-              <p className="font-mono text-xs text-[#666]">Nenhuma evidência registrada.</p>
+              <p className="font-mono text-xs text-muted-foreground">Nenhuma evidência registrada.</p>
             ) : (
               <ul className="space-y-2 mb-4">
                 {detail.evidences.map((ev) => (
-                  <li key={ev.id} className="border border-[#111] p-3 font-mono text-xs text-[#999]">
+                  <li key={ev.id} className="border border-[#111] p-3 font-mono text-xs text-muted-foreground">
                     <span className="text-white font-bold">{ev.label}</span> · {ev.kind} {ev.fileUrl ? `· ${ev.fileUrl}` : ""}
                   </li>
                 ))}
@@ -289,7 +289,7 @@ function ChargebacksInner() {
             )}
             <form onSubmit={addEvidence} className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end border border-[#111] p-4">
               <div className="field">
-                <label htmlFor="ev-kind" className="font-mono text-[0.75rem] uppercase tracking-widest text-[#666] block mb-1">Tipo</label>
+                <label htmlFor="ev-kind" className="font-mono text-[0.75rem] uppercase tracking-widest text-muted-foreground block mb-1">Tipo</label>
                 <select id="ev-kind" className="select w-full" value={evForm.kind} onChange={e => setEvForm({ ...evForm, kind: e.target.value })}>
                   <option value="documento">Documento</option>
                   <option value="rastreio">Rastreio</option>
@@ -299,11 +299,11 @@ function ChargebacksInner() {
                 </select>
               </div>
               <div className="field md:col-span-2">
-                <label htmlFor="ev-label" className="font-mono text-[0.75rem] uppercase tracking-widest text-[#666] block mb-1">Rótulo</label>
+                <label htmlFor="ev-label" className="font-mono text-[0.75rem] uppercase tracking-widest text-muted-foreground block mb-1">Rótulo</label>
                 <input id="ev-label" className="input w-full" required value={evForm.label} onChange={e => setEvForm({ ...evForm, label: e.target.value })} placeholder="Ex.: Comprovante de entrega Correios" />
               </div>
               <div className="field">
-                <label htmlFor="ev-url" className="font-mono text-[0.75rem] uppercase tracking-widest text-[#666] block mb-1">URL arquivo (opcional)</label>
+                <label htmlFor="ev-url" className="font-mono text-[0.75rem] uppercase tracking-widest text-muted-foreground block mb-1">URL arquivo (opcional)</label>
                 <input id="ev-url" className="input w-full" value={evForm.fileUrl} onChange={e => setEvForm({ ...evForm, fileUrl: e.target.value })} placeholder="https://…" />
               </div>
               <div className="md:col-span-4">
@@ -316,7 +316,7 @@ function ChargebacksInner() {
           {detail.items?.length ? (
             <div>
               <h3 className="font-display font-black text-lg uppercase text-white mb-3">Itens do pedido</h3>
-              <ul className="font-mono text-xs text-[#999] space-y-1">
+              <ul className="font-mono text-xs text-muted-foreground space-y-1">
                 {detail.items.map((it, i) => (
                   <li key={i}>{it.quantity}x {it.sku} — {it.name} ({brl(it.unitPriceCents)})</li>
                 ))}

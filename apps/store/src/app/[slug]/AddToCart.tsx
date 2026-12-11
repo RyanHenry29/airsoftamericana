@@ -7,10 +7,11 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Minus, Plus, ShoppingCart, Zap } from "lucide-react";
 import { API_URL, formatBRL, pixPrice, type CommercialSettings, type StoreProduct } from "../lib/store";
 import { effectiveVariantPrice, maxAddQuantity, nextCartQuantity, variantChips } from "../lib/buy";
+import { trackEvent } from "../lib/analytics";
 
 type Props = {
   product: StoreProduct;
@@ -68,6 +69,13 @@ export function AddToCart({ product, settings }: Props) {
       alive = false;
     };
   }, []);
+
+  const viewedRef = useRef(false);
+  useEffect(() => {
+    if (viewedRef.current) return;
+    viewedRef.current = true;
+    trackEvent("view_product", { product_slug: product.slug, price_cents: product.priceCents });
+  }, [product.slug, product.priceCents]);
 
   // Rede de segurança do link /{slug}#comprar: se a âncora não rolar sozinha
   // (render dinâmico atrasado), rola agora — evita brigar com o scroll nativo.
@@ -127,6 +135,12 @@ export function AddToCart({ product, settings }: Props) {
         return;
       }
 
+      trackEvent("add_to_cart", {
+        product_slug: product.slug,
+        variant_id: selected.id,
+        quantity: qty,
+        value_cents: unit * qty,
+      });
       if (goToCart) {
         router.push("/cart");
         return;

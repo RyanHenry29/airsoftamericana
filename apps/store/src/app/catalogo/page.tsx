@@ -25,10 +25,13 @@ export const revalidate = 60;
 // Canonical fixo em /catalogo: as variantes com ?categoria/?brand/?q vivem todas
 // nesta raiz (o redirect de /departamento/* aponta para cá) — nenhuma outra URL
 // disputa a mesma grade.
+const CATALOG_TITLE = "Catálogo de airsoft, réplicas e equipamentos táticos";
+const CATALOG_DESCRIPTION =
+  "Catálogo da Airsoft Americana: réplicas, pistolas, coletes, BBs e acessórios com filtros de marca, categoria, condição, disponibilidade e preço. Envio para todo o Brasil.";
+
 export const metadata: Metadata = {
-  title: "Catálogo de airsoft, réplicas e equipamentos táticos",
-  description:
-    "Catálogo da Airsoft Americana: réplicas, pistolas, coletes, BBs e acessórios com filtros de marca, categoria, condição, disponibilidade e preço. Envio para todo o Brasil.",
+  title: CATALOG_TITLE,
+  description: CATALOG_DESCRIPTION,
   keywords: [
     "catálogo de airsoft",
     "réplica de airsoft",
@@ -38,6 +41,17 @@ export const metadata: Metadata = {
     "loja de airsoft",
   ],
   alternates: { canonical: "/catalogo" },
+  openGraph: {
+    type: "website",
+    title: CATALOG_TITLE,
+    description: CATALOG_DESCRIPTION,
+    url: "/catalogo",
+  },
+  twitter: {
+    card: "summary",
+    title: CATALOG_TITLE,
+    description: CATALOG_DESCRIPTION,
+  },
 };
 
 const SORTS = [
@@ -206,6 +220,40 @@ export default async function CatalogPage({
       </nav>
 
       <div className="catalog">
+        {/* O título vem antes dos filtros no HTML: a hierarquia de cabeçalhos
+            começa no h1 da página e os filtros ficam depois dele. */}
+        <header className="catalog__head">
+          <div>
+            <h1 className="catalog__title">
+              {activeCategory?.name ?? activeBrand?.name ?? (q ? `“${q}”` : "Catálogo")}
+            </h1>
+            <p className="catalog__count">
+              {total} {total === 1 ? "produto encontrado" : "produtos encontrados"}
+            </p>
+          </div>
+
+          <form className="catalog__sort" method="get">
+            {categoria && <input type="hidden" name="categoria" value={categoria} />}
+            {brand && <input type="hidden" name="brand" value={brand} />}
+            {q && <input type="hidden" name="q" value={q} />}
+            {minPrice && <input type="hidden" name="minPrice" value={minPrice} />}
+            {maxPrice && <input type="hidden" name="maxPrice" value={maxPrice} />}
+            {disponivel && <input type="hidden" name="disponivel" value={disponivel} />}
+            {condicao && <input type="hidden" name="condicao" value={condicao} />}
+            <label htmlFor="sort">Ordenar</label>
+            <select id="sort" name="sort" defaultValue={sort}>
+              {SORTS.map((s) => (
+                <option key={s.key} value={s.key}>
+                  {s.label}
+                </option>
+              ))}
+            </select>
+            <button type="submit" className="btn-primary btn-sm">
+              Aplicar
+            </button>
+          </form>
+        </header>
+
         <aside className="catalog__side">
           <CatalogFiltersToggle activeCount={activeCount}>
           <div className="filters__head">
@@ -385,38 +433,6 @@ export default async function CatalogPage({
         </aside>
 
         <div className="catalog__main">
-          <header className="catalog__head">
-            <div>
-              <h1 className="catalog__title">
-                {activeCategory?.name ?? activeBrand?.name ?? (q ? `“${q}”` : "Catálogo")}
-              </h1>
-              <p className="catalog__count">
-                {total} {total === 1 ? "produto encontrado" : "produtos encontrados"}
-              </p>
-            </div>
-
-            <form className="catalog__sort" method="get">
-              {categoria && <input type="hidden" name="categoria" value={categoria} />}
-              {brand && <input type="hidden" name="brand" value={brand} />}
-              {q && <input type="hidden" name="q" value={q} />}
-              {minPrice && <input type="hidden" name="minPrice" value={minPrice} />}
-              {maxPrice && <input type="hidden" name="maxPrice" value={maxPrice} />}
-              {disponivel && <input type="hidden" name="disponivel" value={disponivel} />}
-              {condicao && <input type="hidden" name="condicao" value={condicao} />}
-              <label htmlFor="sort">Ordenar</label>
-              <select id="sort" name="sort" defaultValue={sort}>
-                {SORTS.map((s) => (
-                  <option key={s.key} value={s.key}>
-                    {s.label}
-                  </option>
-                ))}
-              </select>
-              <button type="submit" className="btn-primary btn-sm">
-                Aplicar
-              </button>
-            </form>
-          </header>
-
           {products.length === 0 ? (
             <div className="catalog__empty">
               <p className="catalog__empty-num">0</p>

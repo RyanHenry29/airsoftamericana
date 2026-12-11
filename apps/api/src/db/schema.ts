@@ -828,7 +828,7 @@ export const auditLogs = pgTable(
   (t) => [
     index("audit_logs_actor_idx").on(t.actorUserId),
     index("audit_logs_entity_idx").on(t.entity, t.entityId),
-    index("audit_logs_created_idx").on(t.createdAt),
+    index("audit_logs_created_idx ").on(t.createdAt),
   ],
 );
 

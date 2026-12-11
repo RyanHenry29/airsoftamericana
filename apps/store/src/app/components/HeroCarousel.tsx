@@ -212,7 +212,7 @@ export function HeroCarousel({ slides, heading }: { slides: HeroSlide[]; heading
                 className="hero-carousel__bg"
                 aria-hidden="true"
                 style={{
-                  backgroundImage: `url("/_next/image?url=${encodeURIComponent(slide.image)}&w=64&q=40")`,
+                  backgroundImage: `url("/_next/image?url=${encodeURIComponent(slide.image)}&w=64&q=75")`,
                 }}
               />
             );

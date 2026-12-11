@@ -14,6 +14,7 @@ export default function NewProductPage() {
   const [cats, setCats] = useState<Category[]>([]);
   const [brands, setBrands] = useState<Brand[]>([]);
   const [busy, setBusy] = useState(false);
+  const [metaState, setMetaState] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState("");
   const [fotoUploadId, setFotoUploadId] = useState("");
   const [fotoBusy, setFotoBusy] = useState(false);
@@ -47,19 +48,27 @@ export default function NewProductPage() {
   useEffect(() => {
     async function load() {
       fetch(`${API_URL}/api/admin/me`, { credentials: "include" }).then(r=>r.json()).then(j=>setMeRole(j?.user?.role??null)).catch(()=>{});
-      const [c, b] = await Promise.all([
-        fetch(`${API_URL}/api/store/categories`, { credentials: "include" }).then((r) => r.json().catch(() => [])),
-        fetch(`${API_URL}/api/store/brands`, { credentials: "include" }).then((r) => r.json().catch(() => [])),
-      ]);
-      setCats(Array.isArray(c) ? c : []);
-      setBrands(Array.isArray(b) ? b : []);
-      if (Array.isArray(c) && c[0]) setData((d) => ({ ...d, categoryId: c[0].id, ageRestricted: !!c[0].ageRestricted }));
+      try {
+        const [c, b] = await Promise.all([
+          fetch(`${API_URL}/api/store/categories`, { credentials: "include" }).then((r) => r.json().catch(() => null)),
+          fetch(`${API_URL}/api/store/brands`, { credentials: "include" }).then((r) => r.json().catch(() => null)),
+        ]);
+        if (!Array.isArray(c) || !Array.isArray(b)) throw new Error("meta");
+        setCats(c);
+        setBrands(b);
+        if (c[0]) setData((d) => ({ ...d, categoryId: c[0].id, ageRestricted: !!c[0].ageRestricted }));
+        setMetaState("ready");
+      } catch {
+        setMetaState("error");
+        setError("Não foi possível carregar categorias e marcas. Recarregue a página — sem elas o cadastro não é enviado.");
+      }
     }
     load();
   }, []);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (metaState !== "ready") return;
     setError("");
     if ((data.condicao==="usado"||data.condicao==="seminovo") && !data.estadoConservacao.trim()) { setError("Produtos usados/seminovos exigem estado de conservação."); return; }
     setBusy(true);
@@ -82,7 +91,7 @@ export default function NewProductPage() {
           tags: data.tags,
           seoTitle: data.seoTitle,
           seoDescription: data.seoDescription,
-          ...(canCost && data.costCents!=="" ? { costCents: Math.round(Number(data.costCents)) } : {}),
+          ...(canCost && data.costCents!=="" ? { costCents: Math.round(Number(data.costCents) * 100) } : {}),
           variants: [
             {
               sku: data.sku.trim(),
@@ -268,7 +277,7 @@ export default function NewProductPage() {
         <div className="field"><label htmlFor="acess">Acessórios incluídos</label><input id="acess" className="input" value={data.acessoriosIncluidos} onChange={e=>setData({...data,acessoriosIncluidos:e.target.value})} /></div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div className="field"><label htmlFor="tags">Tags (v?rgula)</label><input id="tags" className="input" value={data.tags} onChange={e=>setData({...data,tags:e.target.value})} /></div>
-          {canCost ? <div className="field"><label htmlFor="cost">Custo interno (R$)</label><input id="cost" className="input" inputMode="decimal" value={data.costCents} onChange={e=>setData({...data,costCents:e.target.value})} /><p className="font-mono text-[0.75rem] text-muted-foreground mt-1">Apenas pap?is autorizados; nunca p?blico.</p></div> : <p className="font-mono text-[0.75rem] text-muted-foreground self-end">Custo interno oculto (papel sem permiss?o).</p>}
+          {canCost ? <div className="field"><label htmlFor="cost">Custo interno (centavos)* </label><input id="cost" className="input" type="number" min={0} value={data.costCents ?? ""} onChange={e=>setData({...data,costCents:e.target.value})} /><p className="font-mono text-[0.75rem] text-muted-foreground mt-1">Apenas para papéis autorizados (superadmin, gerente, financeiro); nunca público.</p></div> : <p className="font-mono text-[0.75rem] text-muted-foreground self-end">Custo interno oculto (papel sem permissão).</p>}
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div className="field"><label htmlFor="seot">Título para o Google</label><input id="seot" className="input" value={data.seoTitle} onChange={e=>setData({...data,seoTitle:e.target.value})} /></div>
@@ -280,8 +289,8 @@ export default function NewProductPage() {
           <p role="alert" className="text-destructive font-mono text-xs font-bold mb-4">{error}</p>
         )}
         <div className="flex gap-4">
-          <button type="submit" className="btn-primary px-8 py-3" disabled={busy || fotoBusy}>
-            {busy ? "Cadastrando..." : "Cadastrar produto"}
+          <button type="submit" className="btn-primary px-8 py-3" disabled={busy || fotoBusy || metaState !== "ready"}>
+            {busy ? "Cadastrando..." : metaState === "loading" ? "Carregando categorias..." : "Cadastrar produto"}
           </button>
           <Link href="/products" className="font-mono text-[0.75rem] uppercase tracking-widest text-muted-foreground hover:text-[#8bcf16] transition-colors underline underline-offset-4">
             Cancelar

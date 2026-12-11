@@ -1,8 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { and, asc, desc, eq, gte, inArray, lt, or, sql } from "drizzle-orm";
 import { appendProductHistory, canSeeCost } from "../services/product-history.js";
-import { moderateQuestion } from "../services/questions.js";
-import { uploadProductImageToStorage } from "../services/supabase-connect.js";
 import { createHash, randomUUID } from "node:crypto";
 import type { Db } from "../db/index.js";
 import { schema } from "../db/index.js";
@@ -18,8 +16,12 @@ import { refundPayment, RefundError } from "../services/payments/refund.js";
 import { parseImageSize } from "../lib/image-dims.js";
 import { listAudit } from "../lib/audit.js";
 import { validateAndPreview, confirmAndApply } from "../services/catalog-import.js";
-import { encryptCredentials, decryptCredentials, clearCredentialFailure } from "../services/payments/types.js";
+import { encryptCredentials, decryptCredentials, clearCredentialFailure, listAdapters, getCredentialFailure } from "../services/payments/types.js";
+import { config } from "../config.js";
+import { mailConfigured } from "../services/password-reset.js";
 import { initAdapters } from "../services/payments/index.js";
+import { GenericGatewayConfigSchema } from "../services/payments/gateway-config-schema.js";
+import { moderateQuestion } from "../services/questions.js";
 import { listChargebacks, getChargebackWithEvidence, updateChargebackStatus, addEvidence, exportEvidencePdf } from "../services/chargebacks.js";
 import { transitionOrder, transitionOrderInTx } from "../services/orders.js";
 import { getDashboard } from "../services/dashboard.js";
@@ -640,61 +642,6 @@ export function registerAdminRoutes(app: FastifyInstance, db: Db): void {
     await audit(request, "product.image.uploaded", "banner_images", row?.id);
     reply.status(201);
     reply.send({ uploadId: row?.id, mime: row?.mime, sizeBytes: row?.sizeBytes });
-  });
-
-  // Upload de foto de produto DIRETO ao Supabase Storage (bucket `produtos`):
-  // credencial curta via Vercel Connect (connector supabase/airsoft-americana)
-  // com fallback para SUPABASE_SERVICE_ROLE_KEY em dev. Devolve a URL pública
-  // pronta para gravar em product_images — sem passar pela tabela de blobs.
-  app.post("/api/admin/products/images/storage-upload", { bodyLimit: 4 * 1024 * 1024, preHandler: [A, csrfGuard, adminGuard("products","create")] }, async (request, reply) => {
-    const body = request.body as { image: string };
-    if (!body?.image) {
-      reply.status(400);
-      reply.send({ error: { code: "invalid_input", message: "Campo 'image' (base64) é obrigatório" } });
-      return;
-    }
-    const MAX_BYTES = 1024 * 1024;
-    const b64 = body.image.startsWith("data:") ? body.image.slice(body.image.indexOf(",") + 1) : body.image;
-    if (!b64 || b64.length > Math.ceil((MAX_BYTES * 4) / 3) + 1024) {
-      reply.status(400);
-      reply.send({ error: { code: "image_too_large", message: "Imagem excede 1 MB. Comprima antes de enviar." } });
-      return;
-    }
-    let buf: Buffer;
-    try {
-      buf = Buffer.from(b64, "base64");
-    } catch {
-      reply.status(400);
-      reply.send({ error: { code: "image_invalid", message: "Imagem em base64 inválida." } });
-      return;
-    }
-    if (buf.length === 0 || buf.length > MAX_BYTES) {
-      reply.status(400);
-      reply.send({ error: { code: "image_too_large", message: "Imagem excede 1 MB." } });
-      return;
-    }
-    const mime = sniffImageMime(buf);
-    if (!mime) {
-      reply.status(400);
-      reply.send({ error: { code: "image_type", message: "Formato não suportado: envie JPEG, PNG ou WebP." } });
-      return;
-    }
-    try {
-      const stored = await uploadProductImageToStorage({ buf, mime, userId: userIdOf(request) });
-      await audit(request, "product.image.storage_uploaded", "products", stored.path);
-      reply.status(201);
-      reply.send({ url: stored.url, path: stored.path, mime, sizeBytes: buf.length, via: stored.via });
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      if (msg.startsWith("storage_not_configured")) {
-        reply.status(503);
-        reply.send({ error: { code: "storage_not_configured", message: "Armazenamento não configurado (Connect ou chave de serviço ausentes)." } });
-        return;
-      }
-      request.log.error({ err }, "storage upload falhou");
-      reply.status(502);
-      reply.send({ error: { code: "storage_upload_failed", message: "Falha ao enviar a imagem ao armazenamento." } });
-    }
   });
 
   // Arte pública do banner: a loja carrega /api/banners/image/:id direto.
@@ -1816,10 +1763,57 @@ await db.delete(schema.categories).where(eq(schema.categories.id, id));
     });
   });
 
+  // Saúde das integrações (ADM-06): gateway, e-mail e frete num relance —
+  // o endpoint só respondeu porque o banco está de pé; o resto é diagnóstico.
+  app.get("/api/admin/integrations/health", { preHandler: [A, adminGuard("settings", "read")] }, async (_request, reply) => {
+    const enabledRows = await db
+      .select({ provider: schema.gatewayConfigs.provider })
+      .from(schema.gatewayConfigs)
+      .where(eq(schema.gatewayConfigs.enabled, true));
+    const enabledProviders = enabledRows.map((r) => r.provider);
+    const credentialFailures = enabledProviders
+      .map((provider) => ({ provider, reason: getCredentialFailure(provider) }))
+      .filter((f): f is { provider: string; reason: string } => Boolean(f.reason));
+    const emailOk = mailConfigured(config);
+    const shippingTokenConfigured = Boolean(config.MELHOR_ENVIO_TOKEN?.trim());
+    reply.send({
+      generatedAt: new Date().toISOString(),
+      integrations: {
+        database: { status: "ok", detail: "Banco respondendo a esta requisição" },
+        gateway: {
+          status: credentialFailures.length > 0 ? "unhealthy" : "ok",
+          detail:
+            credentialFailures.length > 0
+              ? `${credentialFailures.length} provedor(es) com credencial ilegível`
+              : enabledProviders.length > 0
+                ? "Provedores habilitados carregados"
+                : "Nenhum provedor habilitado",
+          enabledProviders,
+          registeredAdapters: listAdapters().map((a) => a.provider),
+          credentialFailures,
+        },
+        email: {
+          status: emailOk ? "ok" : "unhealthy",
+          detail: emailOk ? "Resend configurado" : "RESEND_API_KEY ausente — e-mails transacionais não saem",
+        },
+        shipping: {
+          status: shippingTokenConfigured ? "ok" : "degraded",
+          detail: shippingTokenConfigured ? "Melhor Envio configurado" : "Sem token do Melhor Envio — tabela interna de frete",
+        },
+      },
+    });
+  });
+
   app.put("/api/admin/gateways/:provider", { preHandler: [A, adminGuard("settings", "update")] }, async (request, reply) => {
     const { provider } = request.params as { provider: string };
     const allowed = new Set(["mercadopago", "pagbank", "cielo"]);
-    if (!allowed.has(provider)) {
+    // PAG-01: gateway genérico (qualquer outro provedor HTTP configurado pelo
+    // lojista) entra pelo mesmo caminho — credenciais cifradas em
+    // credentialsEncrypted, carregado como GenericPaymentAdapter no boot.
+    // "sandbox" nunca é criável pelo painel (só existe na suíte de testes).
+    const isGenericProvider =
+      provider !== "sandbox" && /^[a-z][a-z0-9_-]{1,30}$/.test(provider);
+    if (!allowed.has(provider) && !isGenericProvider) {
       return reply.status(400).send({ error: { code: "invalid_provider", message: "Provedor inválido." } });
     }
     const body = (request.body ?? {}) as Record<string, unknown>;
@@ -1834,16 +1828,70 @@ await db.delete(schema.categories).where(eq(schema.categories.id, id));
     if (body.require3ds !== undefined) patch.require3ds = Boolean(body.require3ds);
     if (body.pixDiscountPercent !== undefined) patch.pixDiscountPercent = normalizePixPercent(body.pixDiscountPercent);
 
+    // Credenciais: strings são aparadas; número/booleano viram texto e
+    // objeto/array (mapeamentos do gateway genérico) são serializados em
+    // JSON — o loader lê tudo como Record<string,string> após decifrar.
+    let cleanedCreds: Record<string, string> | null = null;
     if (body.credentials && typeof body.credentials === "object" && !Array.isArray(body.credentials)) {
-      const creds = body.credentials as Record<string, string>;
       const cleaned: Record<string, string> = {};
-      for (const [k, v] of Object.entries(creds)) {
+      for (const [k, v] of Object.entries(body.credentials as Record<string, unknown>)) {
         if (typeof v === "string" && v.trim()) cleaned[k] = v.trim();
+        else if (typeof v === "number" || typeof v === "boolean") cleaned[k] = String(v);
+        else if (v && typeof v === "object") {
+          const serialized = JSON.stringify(v);
+          if (serialized.length <= 10000) cleaned[k] = serialized;
+        }
       }
-      if (Object.keys(cleaned).length > 0) {
-        patch.credentialsEncrypted = encryptCredentials(cleaned);
-        clearCredentialFailure(provider);
+      if (Object.keys(cleaned).length > 0) cleanedCreds = cleaned;
+    }
+
+    // Gateway genérico: habilitar (ou gravar credenciais) exige o essencial
+    // válido — baseUrl bem-formada, apiKey e métodos conhecidos (PAG-01).
+    // Sem isso o loader nem registra o adapter; melhor recusar na escrita.
+    if (!allowed.has(provider)) {
+      let effectiveCreds: Record<string, string> = cleanedCreds ?? {};
+      if (!cleanedCreds && prev?.credentialsEncrypted) {
+        try {
+          effectiveCreds = decryptCredentials(prev as never);
+        } catch {
+          effectiveCreds = {};
+        }
       }
+      const willBeEnabled = Boolean(patch.enabled ?? prev?.enabled ?? false);
+      if (willBeEnabled || Object.keys(effectiveCreds).length > 0) {
+        const rawMethods = (patch.methods ?? prev?.methods ?? ["pix", "cartao", "boleto"]) as unknown;
+        const methods = Array.isArray(rawMethods)
+          ? rawMethods.map(String).filter((m) => m === "pix" || m === "cartao" || m === "boleto")
+          : [];
+        const parsed = GenericGatewayConfigSchema.safeParse({
+          provider,
+          baseUrl: effectiveCreds.baseUrl ?? "",
+          apiKey: effectiveCreds.apiKey ?? effectiveCreds.token ?? "",
+          accountId: effectiveCreds.accountId,
+          webhookSecret: effectiveCreds.webhookSecret,
+          webhookSignatureHeader: effectiveCreds.webhookSignatureHeader,
+          createPaymentPath: effectiveCreds.createPaymentPath,
+          capturePath: effectiveCreds.capturePath,
+          refundPath: effectiveCreds.refundPath,
+          queryPath: effectiveCreds.queryPath,
+          queryByOrderPath: effectiveCreds.queryByOrderPath,
+          methods,
+        });
+        if (!parsed.success) {
+          return reply.status(400).send({
+            error: {
+              code: "invalid_gateway_config",
+              message: "Configuração do gateway genérico inválida (baseUrl, apiKey e métodos são obrigatórios para habilitar).",
+              details: parsed.error.flatten(),
+            },
+          });
+        }
+      }
+    }
+
+    if (cleanedCreds) {
+      patch.credentialsEncrypted = encryptCredentials(cleanedCreds);
+      clearCredentialFailure(provider);
     }
 
     // Se este virar default, remove default dos outros
@@ -2044,7 +2092,7 @@ await db.delete(schema.categories).where(eq(schema.categories.id, id));
       lt(schema.orders.createdAt, toExclusive),
     );
 
-    const [paidOrders, refundRows, topProductRows, outOfStockRow, lowStockRow, deadCount, deadList, publishedRows, marginRows] =
+    const [paidOrders, refundRows, topProductRows, outOfStockRow, lowStockRow, deadCount, deadList, publishedRows, marginRows, abandonedAgg, abandonedList] =
       await Promise.all([
         db
           .select({
@@ -2129,6 +2177,44 @@ await db.delete(schema.categories).where(eq(schema.categories.id, id));
           LEFT JOIN product_variants pv ON pv.id = oi.variant_id
           LEFT JOIN products p ON p.id = pv.product_id
           WHERE o.status IN (${sql.raw(PAID_SQL)}) AND o.created_at >= ${from.toISOString()}::timestamptz AND o.created_at < ${toExclusive.toISOString()}::timestamptz`),
+        // Carrinhos abandonados (ADM-03/CAR-06): cliente com itens, parado há
+        // 1h+ e sem pedido depois — mesmo recorte do job de lembrete, sem a
+        // exigência de newsletter (relatório interno não envia nada).
+        db.execute(sql`
+          SELECT count(*)::int AS n,
+                 coalesce(sum(s.total_cents), 0)::int AS value_cents,
+                 count(*) FILTER (WHERE s.reminder_1h_at IS NOT NULL)::int AS reminded_1h,
+                 count(*) FILTER (WHERE s.reminder_24h_at IS NOT NULL)::int AS reminded_24h
+          FROM (
+            SELECT c.id, c.reminder_1h_at, c.reminder_24h_at,
+                   coalesce(sum(coalesce(pv.promo_price_cents, pv.price_cents) * ci.quantity), 0)::int AS total_cents
+            FROM carts c
+            JOIN cart_items ci ON ci.cart_id = c.id
+            JOIN product_variants pv ON pv.id = ci.variant_id
+            WHERE c.customer_id IS NOT NULL
+              AND c.updated_at <= now() - interval '1 hour'
+              AND NOT EXISTS (
+                SELECT 1 FROM orders o WHERE o.customer_id = c.customer_id AND o.created_at >= c.updated_at
+              )
+            GROUP BY c.id
+          ) s`),
+        db.execute(sql`
+          SELECT c.id AS cart_id, c.updated_at, c.reminder_1h_at, c.reminder_24h_at,
+                 cu.name AS customer_name, cu.email AS customer_email,
+                 coalesce(sum(ci.quantity), 0)::int AS items_count,
+                 coalesce(sum(coalesce(pv.promo_price_cents, pv.price_cents) * ci.quantity), 0)::int AS total_cents
+          FROM carts c
+          JOIN customers cu ON cu.id = c.customer_id
+          JOIN cart_items ci ON ci.cart_id = c.id
+          JOIN product_variants pv ON pv.id = ci.variant_id
+          WHERE c.customer_id IS NOT NULL
+            AND c.updated_at <= now() - interval '1 hour'
+            AND NOT EXISTS (
+              SELECT 1 FROM orders o WHERE o.customer_id = c.customer_id AND o.created_at >= c.updated_at
+            )
+          GROUP BY c.id, cu.id
+          ORDER BY c.updated_at DESC
+          LIMIT 20`),
       ]);
 
     const rowsOf = (result: unknown): Array<Record<string, unknown>> =>
@@ -2238,6 +2324,22 @@ await db.delete(schema.categories).where(eq(schema.categories.id, id));
       },
       content,
       margin,
+      abandonedCarts: {
+        count: num(rowsOf(abandonedAgg)[0]?.n),
+        valueCents: num(rowsOf(abandonedAgg)[0]?.value_cents),
+        reminded1h: num(rowsOf(abandonedAgg)[0]?.reminded_1h),
+        reminded24h: num(rowsOf(abandonedAgg)[0]?.reminded_24h),
+        recent: rowsOf(abandonedList).map((r) => ({
+          cartId: String(r.cart_id),
+          customerName: String(r.customer_name),
+          customerEmail: String(r.customer_email),
+          itemsCount: num(r.items_count),
+          totalCents: num(r.total_cents),
+          updatedAt: r.updated_at ? new Date(String(r.updated_at)).toISOString() : null,
+          reminder1hAt: r.reminder_1h_at ? new Date(String(r.reminder_1h_at)).toISOString() : null,
+          reminder24hAt: r.reminder_24h_at ? new Date(String(r.reminder_24h_at)).toISOString() : null,
+        })),
+      },
     });
   });
 

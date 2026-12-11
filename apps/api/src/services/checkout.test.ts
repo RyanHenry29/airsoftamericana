@@ -493,6 +493,117 @@ describe("checkout service", () => {
       ),
     ).rejects.toMatchObject({ code: "invalid_coupon", status: 400 });
   });
+
+  it("CHK-01: visitante sem conta cria o cliente pelo e-mail e fecha o pedido", async () => {
+    const variant = await getPublishedVariantId();
+    await seedSandboxGateway();
+    const email = `guest-${Date.now()}@t.local`;
+
+    const result = await handleCheckout(
+      db,
+      {
+        items: [{ variantId: variant.id, quantity: 1 }],
+        address: addr("100"),
+        paymentMethod: "pix",
+        acceptedTerms: true,
+        ageConfirmed: true,
+        birthDate: "1990-05-10",
+        guest: { name: "Visitante Teste", email },
+      } as any,
+      { customerId: "", ip: "127.0.0.1", correlationId: "test-guest-001" },
+    );
+
+    expect(result.orderId).toBeDefined();
+    const [guest] = await db.select().from(schema.customers).where(eq(schema.customers.email, email));
+    expect(guest).toBeDefined();
+    expect(guest!.passwordHash).toBeFalsy();
+    expect(guest!.bornAt).toBeTruthy();
+  });
+
+  it("CHK-01: e-mail de conta com senha como visitante é recusado (anti-takeover)", async () => {
+    await getCustomerId(); // customerEmail já tem passwordHash
+    const variant = await getPublishedVariantId();
+    await seedSandboxGateway();
+
+    await expect(
+      handleCheckout(
+        db,
+        {
+          items: [{ variantId: variant.id, quantity: 1 }],
+          address: addr("100"),
+          paymentMethod: "pix",
+          acceptedTerms: true,
+          ageConfirmed: true,
+          birthDate: "1990-01-01",
+          guest: { name: "Visitante Teste", email: customerEmail },
+        } as any,
+        { customerId: "", ip: "127.0.0.1", correlationId: "test-guest-002" },
+      ),
+    ).rejects.toMatchObject({ code: "guest_email_registered", status: 409 });
+  });
+
+  it("CHK-04: restrito sem nascimento informado nem no cadastro é recusado", async () => {
+    const variant = await getPublishedVariantId();
+    await seedSandboxGateway();
+    const email = `guest-semdata-${Date.now()}@t.local`;
+
+    await expect(
+      handleCheckout(
+        db,
+        {
+          items: [{ variantId: variant.id, quantity: 1 }],
+          address: addr("100"),
+          paymentMethod: "pix",
+          acceptedTerms: true,
+          ageConfirmed: true,
+          guest: { name: "Visitante Teste", email },
+        } as any,
+        { customerId: "", ip: "127.0.0.1", correlationId: "test-guest-003" },
+      ),
+    ).rejects.toMatchObject({ code: "age_verification_required", status: 400 });
+  });
+
+  it("CHK-04: menor é recusado; adulto que informa o nascimento grava bornAt/ageVerifiedAt", async () => {
+    const variant = await getPublishedVariantId();
+    await seedSandboxGateway();
+
+    await expect(
+      handleCheckout(
+        db,
+        {
+          items: [{ variantId: variant.id, quantity: 1 }],
+          address: addr("100"),
+          paymentMethod: "pix",
+          acceptedTerms: true,
+          ageConfirmed: true,
+          birthDate: "2015-01-01",
+          guest: { name: "Menor Teste", email: `guest-menor-${Date.now()}@t.local` },
+        } as any,
+        { customerId: "", ip: "127.0.0.1", correlationId: "test-guest-004" },
+      ),
+    ).rejects.toMatchObject({ code: "age_verification_required", status: 400 });
+
+    const [cust] = await db
+      .insert(schema.customers)
+      .values({ name: "Sem Nascimento", email: `sem-nasc-${Date.now()}@t.local`, passwordHash: "hash" })
+      .returning();
+    const ok = await handleCheckout(
+      db,
+      {
+        items: [{ variantId: variant.id, quantity: 1 }],
+        address: addr("100"),
+        paymentMethod: "pix",
+        acceptedTerms: true,
+        ageConfirmed: true,
+        birthDate: "1988-03-15",
+      } as any,
+      { customerId: cust!.id, ip: "127.0.0.1", correlationId: "test-guest-005" },
+    );
+    expect(ok.orderId).toBeDefined();
+    const [after] = await db.select().from(schema.customers).where(eq(schema.customers.id, cust!.id));
+    expect(after!.bornAt).toBeTruthy();
+    expect(after!.ageVerifiedAt).toBeTruthy();
+  });
 });
 
 describe("estoque transacional", () => {

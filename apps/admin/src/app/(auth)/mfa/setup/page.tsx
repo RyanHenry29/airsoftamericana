@@ -192,10 +192,10 @@ export default function MfaSetupPage() {
           <h1 className="font-display font-black text-4xl md:text-5xl uppercase leading-none tracking-tighter text-foreground">
             Guarde os códigos de recuperação
           </h1>
-          <p className="font-mono text-xs text-[#dc2626] mt-4 font-bold uppercase tracking-wider">
+          <p className="font-mono text-xs text-destructive mt-4 font-bold uppercase tracking-wider">
             Aviso: estes códigos são exibidos uma única vez e não poderão ser mostrados novamente.
           </p>
-          <p className="font-mono text-xs text-[#666] mt-2">
+          <p className="font-mono text-xs text-muted-foreground mt-2">
             Cada código funciona uma vez quando o aplicativo autenticador estiver indisponível.
           </p>
         </header>
@@ -215,7 +215,7 @@ export default function MfaSetupPage() {
             <button
               type="button"
               onClick={downloadCodes}
-              className="btn-secondary px-6 py-3 border border-[#111] text-[#666]"
+              className="btn-secondary px-6 py-3 border border-[#111] text-muted-foreground"
             >
               Baixar arquivo
             </button>
@@ -227,7 +227,7 @@ export default function MfaSetupPage() {
               Entrar no painel
             </button>
           </div>
-          {error ? <p role="alert" className="text-[#dc2626] font-mono text-xs font-bold mt-4">{error}</p> : null}
+          {error ? <p role="alert" className="text-destructive font-mono text-xs font-bold mt-4">{error}</p> : null}
         </div>
         </div>
       </main>
@@ -244,7 +244,7 @@ export default function MfaSetupPage() {
         <h1 className="font-display font-black text-4xl md:text-5xl uppercase leading-none tracking-tighter text-foreground">
           Ative a verificação em duas etapas
         </h1>
-        <p className="font-mono text-xs text-[#666] mt-4">
+        <p className="font-mono text-xs text-muted-foreground mt-4">
           O painel só abre com o segundo fator confirmado. Use Google
           Authenticator, Microsoft Authenticator ou 1Password.
         </p>
@@ -269,13 +269,13 @@ export default function MfaSetupPage() {
           )}
           {secret ? (
             <div className="mt-6">
-              <span className="font-mono text-[0.75rem] uppercase tracking-widest text-[#666] block mb-2">
+              <span className="font-mono text-[0.75rem] uppercase tracking-widest text-muted-foreground block mb-2">
                 Chave manual
               </span>
               <code className="block font-mono text-xs tracking-[0.2em] text-foreground border border-border bg-muted px-3 py-2 break-all">
                 {secret}
               </code>
-              <p className="font-mono text-[0.75rem] text-[#333] mt-2">
+              <p className="font-mono text-[0.75rem] text-muted-foreground mt-2">
                 Digite essa chave em "Configurar conta manualmente" no app.
               </p>
             </div>
@@ -308,7 +308,7 @@ export default function MfaSetupPage() {
               />
             </div>
             {error ? (
-              <p role="alert" className="text-[#dc2626] font-mono text-xs font-bold">
+              <p role="alert" className="text-destructive font-mono text-xs font-bold">
                 {error}
               </p>
             ) : null}
@@ -321,7 +321,7 @@ export default function MfaSetupPage() {
             <span className="font-mono text-xs uppercase tracking-widest text-[#8bcf16] block mb-2">
               Alternativa
             </span>
-            <p className="font-mono text-xs text-[#666] mb-4">
+            <p className="font-mono text-xs text-muted-foreground mb-4">
               Registre uma passkey (impressão digital ou Face ID) neste
               dispositivo.
             </p>

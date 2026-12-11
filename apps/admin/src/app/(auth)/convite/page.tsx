@@ -73,7 +73,7 @@ export default function AcceptInvitePage() {
 
         {done ? (
           <>
-            <p className="font-mono text-xs text-[#666] mb-8">
+            <p className="font-mono text-xs text-muted-foreground mb-8">
               Entre no painel com o e-mail convidado e a senha que você definiu.
               Na primeira entrada o painel pede a ativação do segundo fator.
             </p>
@@ -129,7 +129,7 @@ export default function AcceptInvitePage() {
               />
             </div>
             {error ? (
-              <p role="alert" className="text-[#dc2626] font-mono text-xs font-bold">
+              <p role="alert" className="text-destructive font-mono text-xs font-bold">
                 {error}
               </p>
             ) : null}

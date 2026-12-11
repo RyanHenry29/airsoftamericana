@@ -87,12 +87,19 @@ export function registerStorefrontRoutes(app: FastifyInstance, db: Db): void {
     }
 
     // Relacionados/compatíveis completos (preço, foto, estoque) para vitrine.
+    // Sem relação curada, cai para a mesma categoria (comportamento do
+    // WooCommerce do site real): PDP de produto novo não nasce sem relacionados.
     const relatedIds = found.related.map((r) => r.id);
     const compatibleIds = (found.compatibleIds ?? []) as string[];
-    const [relatedFull, compatibleFull] = await Promise.all([
+    const [relatedInit, compatibleFull] = await Promise.all([
       relatedIds.length ? (await listProducts(db, { ids: relatedIds, page: 1, limit: relatedIds.length })).products : Promise.resolve([]),
       compatibleIds.length ? (await listProducts(db, { ids: compatibleIds, page: 1, limit: compatibleIds.length })).products : Promise.resolve([]),
     ]);
+    let relatedFull = relatedInit;
+    if (!relatedFull.length && found.product.categorySlug) {
+      const fb = await listProducts(db, { category: found.product.categorySlug, sort: "featured_first", page: 1, limit: 5 });
+      relatedFull = fb.products.filter((p) => p.slug !== slug).slice(0, 4);
+    }
     const orderR = new Map(relatedIds.map((id, index) => [id, index]));
     relatedFull.sort((a, b) => (orderR.get(a.id) ?? 0) - (orderR.get(b.id) ?? 0));
     const orderC = new Map(compatibleIds.map((id, index) => [id, index]));

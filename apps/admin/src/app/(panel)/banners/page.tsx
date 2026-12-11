@@ -206,7 +206,7 @@ export default function BannersPage() {
   if (loading) {
     return (
       <main className="px-6 pb-24">
-        <p className="font-mono text-xs text-[#666]" role="status">Carregando banners…</p>
+        <p className="font-mono text-xs text-muted-foreground" role="status">Carregando banners…</p>
       </main>
     );
   }
@@ -238,7 +238,7 @@ export default function BannersPage() {
         <div className="field md:col-span-5">
           <label htmlFor="bn-title">Nome do banner</label>
           <input id="bn-title" className="input w-full" required value={form.title ?? ""} placeholder="Ex.: Promoção de rifles" onChange={e => setForm({ ...form, title: e.target.value })} />
-          <p className="font-mono text-[0.75rem] text-[#666] mt-1">Só para você achar o banner depois na lista.</p>
+          <p className="font-mono text-[0.75rem] text-muted-foreground mt-1">Só para você achar o banner depois na lista.</p>
         </div>
         <div className="field md:col-span-3">
           <label htmlFor="bn-kind">Tipo</label>
@@ -251,7 +251,7 @@ export default function BannersPage() {
         <div className="field md:col-span-2">
           <label htmlFor="bn-position">Posição</label>
           <input id="bn-position" className="input w-full" type="number" min={0} value={form.position ?? 0} onChange={e => setForm({ ...form, position: Number(e.target.value) })} />
-          <p className="font-mono text-[0.75rem] text-[#666] mt-1">Ordem no carrossel: 0 aparece primeiro.</p>
+          <p className="font-mono text-[0.75rem] text-muted-foreground mt-1">Ordem no carrossel: 0 aparece primeiro.</p>
         </div>
         <div className="md:col-span-2 flex items-center pb-3">
           <label className="text-sm text-[#a8ada8] flex items-center gap-2 cursor-pointer">
@@ -269,7 +269,7 @@ export default function BannersPage() {
             currentUploadId={form.imageUploadId ?? null}
             onRemove={() => setForm({ ...form, imageUploadId: "" })}
           />
-          <p className="font-mono text-[0.75rem] text-[#666] mt-1">Ideal: 1920×720 (8:3), texto e logo nos 1200px centrais. Outra proporção entra inteira com fundo desfocado, sem corte. Convertida para WebP · máx. 1 MB final.</p>
+          <p className="font-mono text-[0.75rem] text-muted-foreground mt-1">Ideal: 1920×720 (8:3), texto e logo nos 1200px centrais. Outra proporção entra inteira com fundo desfocado, sem corte. Convertida para WebP · máx. 1 MB final.</p>
           {bannerSizeWarning ? (
             <p className="font-mono text-[0.75rem] text-[#fbbf24] mt-1" role="alert">{bannerSizeWarning}</p>
           ) : null}
@@ -277,13 +277,13 @@ export default function BannersPage() {
         <div className="field md:col-span-12">
           <label htmlFor="bn-alt">Texto alternativo da imagem (obrigatório)</label>
           <input id="bn-alt" className="input w-full" value={form.imageAlt ?? ""} placeholder="Ex.: Rifle de airsoft em promoção, com Frete Grátis" onChange={e => setForm({ ...form, imageAlt: e.target.value })} />
-          <p className="font-mono text-[0.75rem] text-[#666] mt-1">Descreva a imagem em uma frase: aparece se ela não carregar e é o que leitores de tela leem para quem não enxerga.</p>
+          <p className="font-mono text-[0.75rem] text-muted-foreground mt-1">Descreva a imagem em uma frase: aparece se ela não carregar e é o que leitores de tela leem para quem não enxerga.</p>
         </div>
         <details className="md:col-span-12 field">
-          <summary className="font-mono text-[0.75rem] uppercase tracking-widest text-[#666] cursor-pointer py-1">
+          <summary className="font-mono text-[0.75rem] uppercase tracking-widest text-muted-foreground cursor-pointer py-1">
             Imagem para celular (opcional)
           </summary>
-          <p className="font-mono text-[0.75rem] text-[#666] mt-2 mb-3">
+          <p className="font-mono text-[0.75rem] text-muted-foreground mt-2 mb-3">
             No celular a imagem principal pode ficar pequena e o texto sumir. Envie uma versão alta (4:5) com o texto legível; sem ela, a loja usa a imagem principal inteira, sem corte.
           </p>
           <ImagePicker
@@ -302,7 +302,7 @@ export default function BannersPage() {
         </details>
         <div className="field md:col-span-12">
           <fieldset>
-            <legend className="font-mono text-[0.75rem] uppercase tracking-widest text-[#666] mb-2">Como a imagem preenche o palco</legend>
+            <legend className="font-mono text-[0.75rem] uppercase tracking-widest text-muted-foreground mb-2">Como a imagem preenche o palco</legend>
             <div className="flex flex-wrap gap-4">
               <label className="text-sm text-[#a8ada8] flex items-center gap-2 cursor-pointer">
                 <input type="radio" name="bn-fit" checked={(form.fit ?? "contain") === "contain"} onChange={() => setForm({ ...form, fit: "contain" })} />
@@ -313,12 +313,12 @@ export default function BannersPage() {
                 Preencher (pode cortar as bordas)
               </label>
             </div>
-            <p className="font-mono text-[0.75rem] text-[#666] mt-1">Inteira nunca corta. Preencher pode cortar texto da arte — marque o foco no ponto que não pode sumir.</p>
+            <p className="font-mono text-[0.75rem] text-muted-foreground mt-1">Inteira nunca corta. Preencher pode cortar texto da arte — marque o foco no ponto que não pode sumir.</p>
           </fieldset>
         </div>
         {previewSrc ? (
           <div className="md:col-span-12">
-            <span className="font-mono text-[0.75rem] uppercase tracking-widest text-[#666]">Prévia</span>
+            <span className="font-mono text-[0.75rem] uppercase tracking-widest text-muted-foreground">Prévia</span>
             <div className="flex flex-wrap gap-4 items-start mt-2">
               <div className="flex-1 min-w-[260px]">
                 <div
@@ -352,7 +352,7 @@ export default function BannersPage() {
                     />
                   ) : null}
                 </div>
-                <p className="font-mono text-[0.75rem] text-[#666] mt-1">
+                <p className="font-mono text-[0.75rem] text-muted-foreground mt-1">
                   Desktop{form.fit === "cover" ? " — clique na imagem para marcar o ponto que nunca pode sumir no corte" : ""}
                 </p>
               </div>
@@ -366,7 +366,7 @@ export default function BannersPage() {
                     style={form.fit === "cover" ? { objectPosition: form.imageMobileUploadId ? "50% 50%" : "68% 50%" } : undefined}
                   />
                 </div>
-                <p className="font-mono text-[0.75rem] text-[#666] mt-1">Celular</p>
+                <p className="font-mono text-[0.75rem] text-muted-foreground mt-1">Celular</p>
               </div>
             </div>
           </div>
@@ -374,12 +374,12 @@ export default function BannersPage() {
         <div className="field md:col-span-6">
           <label htmlFor="bn-cta">Texto do botão sobre a imagem (opcional)</label>
           <input id="bn-cta" className="input w-full" value={form.ctaLabel ?? ""} placeholder="Ex.: Ver ofertas" onChange={e => setForm({ ...form, ctaLabel: e.target.value })} />
-          <p className="font-mono text-[0.75rem] text-[#666] mt-1">Só aparece na loja se preenchido — sem ele, nenhum botão sobre a arte. O nome do banner nunca aparece para o cliente.</p>
+          <p className="font-mono text-[0.75rem] text-muted-foreground mt-1">Só aparece na loja se preenchido — sem ele, nenhum botão sobre a arte. O nome do banner nunca aparece para o cliente.</p>
         </div>
         <div className="field md:col-span-6">
           <label htmlFor="bn-link">Ao clicar no banner, ir para (opcional)</label>
           <input id="bn-link" className="input w-full" value={form.link ?? ""} placeholder="/catalogo" onChange={e => setForm({ ...form, link: e.target.value })} />
-          <p className="font-mono text-[0.75rem] text-[#666] mt-1">Ex.: /catalogo para abrir a lista de produtos.</p>
+          <p className="font-mono text-[0.75rem] text-muted-foreground mt-1">Ex.: /catalogo para abrir a lista de produtos.</p>
         </div>
         <div className="md:col-span-12 flex justify-end pr-28">
           <button type="submit" className="btn-primary px-8 py-3" disabled={busy}>{busy ? "Criando…" : "Criar banner"}</button>
@@ -388,7 +388,7 @@ export default function BannersPage() {
 
       {items.length === 0 ? (
         <div className="admin-empty">
-          <p className="text-[#666] font-mono text-xs">Nenhum banner cadastrado. Crie o primeiro para ativar o hero da loja.</p>
+          <p className="text-muted-foreground font-mono text-xs">Nenhum banner cadastrado. Crie o primeiro para ativar o hero da loja.</p>
         </div>
       ) : (
         <div className="admin-table-wrap">
@@ -419,9 +419,9 @@ export default function BannersPage() {
                             currentUploadId={form.imageUploadId ?? null}
                             onRemove={() => setForm((f) => ({ ...f, imageUploadId: "" }))}
                           />
-                          <p className="font-mono text-[0.75rem] text-[#666] mt-1">A nova imagem vale ao clicar em Salvar.</p>
+                          <p className="font-mono text-[0.75rem] text-muted-foreground mt-1">A nova imagem vale ao clicar em Salvar.</p>
                           <details className="mt-3">
-                            <summary className="font-mono text-[0.7rem] uppercase tracking-widest text-[#666] cursor-pointer py-1">
+                            <summary className="font-mono text-[0.7rem] uppercase tracking-widest text-muted-foreground cursor-pointer py-1">
                               Imagem para celular (opcional)
                             </summary>
                             <ImagePicker
@@ -439,14 +439,14 @@ export default function BannersPage() {
                       ) : b.imageDesktop ? (
                         <img src={b.imageDesktop} alt={b.title} className="w-28 h-14 object-cover border border-[#111]" />
                       ) : (
-                        <span className="w-28 h-14 flex items-center justify-center border border-[#111] text-[#666] font-mono text-xs">sem imagem</span>
+                        <span className="w-28 h-14 flex items-center justify-center border border-[#111] text-muted-foreground font-mono text-xs">sem imagem</span>
                       )}
                     </td>
                     <td className="p-3">
                       {isEditing ? (
                         <>
                           <input className="input" value={form.title ?? b.title} onChange={e => setForm({ ...form, title: e.target.value })} />
-                          <label className="font-mono text-[0.7rem] uppercase tracking-widest text-[#666] block mt-3 mb-1" htmlFor={`bn-alt-${b.id}`}>
+                          <label className="font-mono text-[0.7rem] uppercase tracking-widest text-muted-foreground block mt-3 mb-1" htmlFor={`bn-alt-${b.id}`}>
                             Texto alternativo (obrigatório)
                           </label>
                           <input
@@ -460,14 +460,14 @@ export default function BannersPage() {
                       ) : (
                         <>
                           <div className="font-mono text-sm font-bold text-white">{b.title}</div>
-                          {b.subtitle ? <span className="font-mono text-[0.75rem] uppercase tracking-widest text-[#666] mt-1 block">{b.subtitle}</span> : null}
+                          {b.subtitle ? <span className="font-mono text-[0.75rem] uppercase tracking-widest text-muted-foreground mt-1 block">{b.subtitle}</span> : null}
                         </>
                       )}
                     </td>
-                    <td className="p-3 font-mono text-xs text-[#666]">
+                    <td className="p-3 font-mono text-xs text-muted-foreground">
                       {kindLabels[(b.kind as keyof typeof kindLabels) ?? "hero"] ?? b.kind}
                     </td>
-                    <td className="p-3 font-mono text-sm text-[#666]">{b.position ?? 0}</td>
+                    <td className="p-3 font-mono text-sm text-muted-foreground">{b.position ?? 0}</td>
                     <td className="p-3">
                       {isEditing ? (
                         <label className="font-mono text-xs"><input type="checkbox" checked={form.active ?? true} onChange={e => setForm({ ...form, active: e.target.checked })} /> ativo</label>
@@ -481,12 +481,12 @@ export default function BannersPage() {
                       {isEditing ? (
                         <>
                           <button type="button" className="btn-primary px-3 py-1 text-xs" onClick={() => saveEdit(b.id)} disabled={busy}>Salvar</button>
-                          <button type="button" className="font-mono text-xs underline text-[#666]" onClick={() => setEditing(null)}>Cancelar</button>
+                          <button type="button" className="font-mono text-xs underline text-muted-foreground" onClick={() => setEditing(null)}>Cancelar</button>
                         </>
                       ) : (
                         <>
-                          <button type="button" className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#111] text-[#666]" onClick={() => { setEditing(b.id); setForm({ ...b, active: !!b.active, imageUploadId: b.imageUploadId ?? "", imageMobileUploadId: b.imageMobileUploadId ?? "", imageAlt: b.imageAlt ?? "" }); }}>Editar</button>
-                          <button type="button" className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#dc2626]/40 text-[#dc2626]" onClick={() => remove(b)} disabled={busy}>Excluir</button>
+                          <button type="button" className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#111] text-muted-foreground" onClick={() => { setEditing(b.id); setForm({ ...b, active: !!b.active, imageUploadId: b.imageUploadId ?? "", imageMobileUploadId: b.imageMobileUploadId ?? "", imageAlt: b.imageAlt ?? "" }); }}>Editar</button>
+                          <button type="button" className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#dc2626]/40 text-destructive" onClick={() => remove(b)} disabled={busy}>Excluir</button>
                         </>
                       )}
                     </td>

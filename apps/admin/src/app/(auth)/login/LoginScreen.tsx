@@ -12,8 +12,10 @@ import { AdminLoginForm } from "./AdminLoginForm";
 export function LoginScreen() {
   return (
     <main className="grid min-h-screen grid-cols-1 bg-background text-foreground lg:grid-cols-[1.05fr_1fr]">
-      {/* Área institucional — identidade da loja, sem dados operacionais */}
-      <section className="relative flex flex-col justify-between border-b border-border p-7 sm:p-10 lg:border-b-0 lg:border-r lg:p-14">
+      {/* Área institucional — no celular vem DEPOIS do formulário: o operador
+          precisa ver o campo de acesso sem rolar. Em desktop mantém a coluna
+          de identidade à esquerda. */}
+      <section className="relative order-2 flex flex-col justify-between border-b border-border p-6 sm:p-10 lg:order-1 lg:border-b-0 lg:border-r lg:p-14">
         <div>
           <Image
             src="/logo.png"
@@ -22,21 +24,21 @@ export function LoginScreen() {
             height={64}
             className="h-16 w-16 object-contain"
           />
-          <p className="mt-8 font-mono text-xs uppercase tracking-[0.28em] text-[#8bcf16]">
+          <p className="mt-6 font-mono text-xs uppercase tracking-[0.28em] text-primary lg:mt-8">
             Painel Administrativo
           </p>
           <h1 className="mt-3 text-4xl font-black uppercase leading-none tracking-tight sm:text-5xl lg:text-6xl">
-            Airsoft <span className="text-[#8bcf16]">Americana</span>
+            Airsoft <span className="text-primary">Americana</span>
           </h1>
-          <span className="mt-5 block h-px w-24 bg-[#8bcf16]" aria-hidden="true" />
+          <span className="mt-5 block h-px w-24 bg-primary" aria-hidden="true" />
           <p className="mt-5 max-w-md text-base leading-relaxed text-muted-foreground">
             Gestão de catálogo, estoque, pedidos, pagamentos e antifraude.
             Identidade tática, operação profissional.
           </p>
 
-          <ul className="mt-10 space-y-4 max-w-md list-none" style={{ padding: 0 }}>
+          <ul className="mt-10 hidden max-w-md list-none space-y-4 p-0 lg:block">
             <li className="flex items-center gap-4">
-              <span className="grid place-items-center w-11 h-11 border border-border bg-muted text-[#8bcf16] shrink-0">
+              <span className="grid h-11 w-11 shrink-0 place-items-center border border-border bg-muted text-primary">
                 <Boxes size={20} strokeWidth={2} aria-hidden />
               </span>
               <span>
@@ -45,7 +47,7 @@ export function LoginScreen() {
               </span>
             </li>
             <li className="flex items-center gap-4">
-              <span className="grid place-items-center w-11 h-11 border border-border bg-muted text-[#8bcf16] shrink-0">
+              <span className="grid h-11 w-11 shrink-0 place-items-center border border-border bg-muted text-primary">
                 <ShoppingBag size={20} strokeWidth={2} aria-hidden />
               </span>
               <span>
@@ -54,7 +56,7 @@ export function LoginScreen() {
               </span>
             </li>
             <li className="flex items-center gap-4">
-              <span className="grid place-items-center w-11 h-11 border border-border bg-muted text-[#8bcf16] shrink-0">
+              <span className="grid h-11 w-11 shrink-0 place-items-center border border-border bg-muted text-primary">
                 <CreditCard size={20} strokeWidth={2} aria-hidden />
               </span>
               <span>
@@ -75,8 +77,8 @@ export function LoginScreen() {
         </div>
       </section>
 
-      {/* Área de autenticação — formulário único, hierarquia direta */}
-      <section className="flex items-center justify-center p-6 sm:p-10">
+      {/* Área de autenticação — vem primeiro no celular, sem rolagem até o campo */}
+      <section className="order-1 flex items-center justify-center p-6 sm:p-10 lg:order-2">
         <div className="w-full max-w-sm">
           <h2 className="text-2xl font-black uppercase tracking-tight text-foreground">
             Acesso ao Painel

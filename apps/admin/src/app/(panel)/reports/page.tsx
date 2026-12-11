@@ -43,6 +43,22 @@ type Report = {
     marginPercent: number | null;
     itemsWithoutCost: number;
   };
+  abandonedCarts?: {
+    count: number;
+    valueCents: number;
+    reminded1h: number;
+    reminded24h: number;
+    recent: Array<{
+      cartId: string;
+      customerName: string;
+      customerEmail: string;
+      itemsCount: number;
+      totalCents: number;
+      updatedAt: string | null;
+      reminder1hAt: string | null;
+      reminder24hAt: string | null;
+    }>;
+  };
 };
 
 function brl(cents: number) {
@@ -214,6 +230,18 @@ export default function ReportsPage() {
               ["Produto", "Variante", "SKU", "Disponível", "Última venda"],
               ...data.stock.deadStock.map((d) => [d.product, d.variant, d.sku, d.available, d.lastSoldAt ?? "nunca"]),
               [],
+              ["CARRINHOS ABANDONADOS (parados há 1h+, sem pedido depois)"],
+              ["Cliente", "E-mail", "Itens", "Valor (centavos)", "Parado desde", "Lembrete 1h", "Lembrete 24h"],
+              ...(data.abandonedCarts?.recent ?? []).map((c) => [
+                c.customerName,
+                c.customerEmail,
+                c.itemsCount,
+                c.totalCents,
+                c.updatedAt ?? "",
+                c.reminder1hAt ?? "",
+                c.reminder24hAt ?? "",
+              ]),
+              [],
               ["CONTEÚDO"],
               ["Publicados", data.content.published],
               ["Sem foto", data.content.noImage],
@@ -262,7 +290,7 @@ export default function ReportsPage() {
         </div>
       ) : data ? (
         <>
-          <p className="font-mono text-xs text-[#666] mb-6">
+          <p className="font-mono text-xs text-muted-foreground mb-6">
             Período {brDate(data.period.from)} a {brDate(data.period.to)} · fuso {data.timezone} · atualizado às{" "}
             {new Date(data.generatedAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
           </p>
@@ -302,7 +330,7 @@ export default function ReportsPage() {
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mt-6">
               <div>
-                <h3 className="font-mono text-xs uppercase text-[#666] mb-3">Por dia</h3>
+                <h3 className="font-mono text-xs uppercase text-muted-foreground mb-3">Por dia</h3>
                 {daysWithSales.length === 0 ? (
                   <div className="admin-empty">
                     <p className="admin-empty__text">Nenhuma venda paga no período.</p>
@@ -312,16 +340,16 @@ export default function ReportsPage() {
                     <ul className="list-none">
                       {daysWithSales.map((day) => (
                         <li key={day.date} className="flex items-center gap-3 mb-1">
-                          <span className="font-mono text-[0.7rem] text-[#666] w-16">{brDate(day.date).slice(0, 5)}</span>
+                          <span className="font-mono text-[0.7rem] text-muted-foreground w-16">{brDate(day.date).slice(0, 5)}</span>
                           <span className="flex-1 h-2 bg-[#111]" aria-hidden="true">
                             <span className="block h-2 bg-[#8bcf16]" style={{ width: `${Math.max(2, Math.round((day.cents / maxDay) * 100))}%` }} />
                           </span>
                           <span className="font-mono text-xs text-white w-24 text-right">{brl(day.cents)}</span>
-                          <span className="font-mono text-[0.7rem] text-[#666] w-10 text-right">{day.orders} p.</span>
+                          <span className="font-mono text-[0.7rem] text-muted-foreground w-10 text-right">{day.orders} p.</span>
                         </li>
                       ))}
                     </ul>
-                    <p className="font-mono text-[0.7rem] text-[#666] mt-2">
+                    <p className="font-mono text-[0.7rem] text-muted-foreground mt-2">
                       {data.sales.daily.length - daysWithSales.length} dia(s) sem venda no período.
                     </p>
                   </>
@@ -329,7 +357,7 @@ export default function ReportsPage() {
               </div>
 
               <div>
-                <h3 className="font-mono text-xs uppercase text-[#666] mb-3">Por meio de pagamento</h3>
+                <h3 className="font-mono text-xs uppercase text-muted-foreground mb-3">Por meio de pagamento</h3>
                 {data.sales.byPaymentMethod.length === 0 ? (
                   <div className="admin-empty">
                     <p className="admin-empty__text">Nenhum pagamento no período.</p>
@@ -348,7 +376,7 @@ export default function ReportsPage() {
                         {data.sales.byPaymentMethod.map((m) => (
                           <tr key={m.method}>
                             <td className="font-mono text-sm text-white">{METHOD_LABEL[m.method] ?? m.method}</td>
-                            <td className="font-mono text-sm text-[#666]">{m.orders}</td>
+                            <td className="font-mono text-sm text-muted-foreground">{m.orders}</td>
                             <td className="font-mono text-sm text-white">{brl(m.cents)}</td>
                           </tr>
                         ))}
@@ -384,9 +412,9 @@ export default function ReportsPage() {
                   <tbody>
                     {data.topProducts.map((p, i) => (
                       <tr key={`${p.sku}-${i}`}>
-                        <td className="font-mono text-sm text-[#666]">{i + 1}</td>
+                        <td className="font-mono text-sm text-muted-foreground">{i + 1}</td>
                         <td className="font-mono text-sm text-white">{p.name}</td>
-                        <td className="font-mono text-xs text-[#666]">{p.sku}</td>
+                        <td className="font-mono text-xs text-muted-foreground">{p.sku}</td>
                         <td className="font-mono text-sm text-white">{p.qty}</td>
                         <td className="font-mono text-sm text-[#8bcf16]">{brl(p.revenueCents)}</td>
                       </tr>
@@ -427,7 +455,7 @@ export default function ReportsPage() {
                   <span className="admin-card__sub">linhas vendidas sem custo cadastrado</span>
                 </div>
               </div>
-              <p className="font-mono text-[0.7rem] text-[#666] mt-3">
+              <p className="font-mono text-[0.7rem] text-muted-foreground mt-3">
                 A margem considera só itens com custo cadastrado na variante. Custo ausente não é tratado como zero.
               </p>
             </section>
@@ -460,7 +488,7 @@ export default function ReportsPage() {
               </div>
             </div>
 
-            <h3 className="font-mono text-xs uppercase text-[#666] mb-3">Estoque parado (top {data.stock.deadStock.length})</h3>
+            <h3 className="font-mono text-xs uppercase text-muted-foreground mb-3">Estoque parado (top {data.stock.deadStock.length})</h3>
             {data.stock.deadStock.length === 0 ? (
               <div className="admin-empty">
                 <p className="admin-empty__text">Nenhuma variante com estoque parado há {data.stock.deadStockDays} dias.</p>
@@ -481,11 +509,11 @@ export default function ReportsPage() {
                       <tr key={d.sku}>
                         <td className="font-mono text-sm text-white">
                           {d.product}
-                          <span className="block text-xs text-[#666]">{d.variant}</span>
+                          <span className="block text-xs text-muted-foreground">{d.variant}</span>
                         </td>
-                        <td className="font-mono text-xs text-[#666]">{d.sku}</td>
+                        <td className="font-mono text-xs text-muted-foreground">{d.sku}</td>
                         <td className="font-mono text-sm text-[#fbbf24]">{d.available}</td>
-                        <td className="font-mono text-xs text-[#666]">{when(d.lastSoldAt)}</td>
+                        <td className="font-mono text-xs text-muted-foreground">{when(d.lastSoldAt)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -493,6 +521,73 @@ export default function ReportsPage() {
               </div>
             )}
           </section>
+
+          {/* ------------------------------------------------ Carrinhos abandonados */}
+          {data.abandonedCarts ? (
+            <section aria-labelledby="rep-abandonados" className="mb-12">
+              <h2 id="rep-abandonados" className="admin-section-head__kicker" style={{ display: "block", marginBottom: "0.5rem" }}>
+                Carrinhos abandonados
+              </h2>
+              <div className="admin-grid mb-6">
+                <div className="admin-card">
+                  <span className="admin-card__kicker">Abandonados agora</span>
+                  <div className="admin-card__value">{data.abandonedCarts.count}</div>
+                  <span className="admin-card__sub">com itens, parados há 1h+ e sem pedido desde então</span>
+                </div>
+                <div className="admin-card">
+                  <span className="admin-card__kicker">Valor em aberto</span>
+                  <div className="admin-card__value">{brl(data.abandonedCarts.valueCents)}</div>
+                  <span className="admin-card__sub">soma dos carrinhos abandonados</span>
+                </div>
+                <div className="admin-card">
+                  <span className="admin-card__kicker">Lembrete 1h enviado</span>
+                  <div className="admin-card__value">{data.abandonedCarts.reminded1h}</div>
+                  <span className="admin-card__sub">clientes com newsletter ativa</span>
+                </div>
+                <div className="admin-card">
+                  <span className="admin-card__kicker">Lembrete 24h enviado</span>
+                  <div className="admin-card__value">{data.abandonedCarts.reminded24h}</div>
+                  <span className="admin-card__sub">segunda tentativa registrada</span>
+                </div>
+              </div>
+
+              {data.abandonedCarts.recent.length === 0 ? (
+                <div className="admin-empty">
+                  <p className="admin-empty__text">Nenhum carrinho abandonado no momento.</p>
+                </div>
+              ) : (
+                <div className="admin-table-wrap">
+                  <table className="admin-table">
+                    <thead>
+                      <tr>
+                        <th>Cliente</th>
+                        <th>Itens</th>
+                        <th>Valor</th>
+                        <th>Parado desde</th>
+                        <th>Lembretes</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {data.abandonedCarts.recent.map((c) => (
+                        <tr key={c.cartId}>
+                          <td className="font-mono text-sm text-white">
+                            {c.customerName}
+                            <span className="block text-xs text-muted-foreground">{c.customerEmail}</span>
+                          </td>
+                          <td className="font-mono text-sm text-white">{c.itemsCount}</td>
+                          <td className="font-mono text-sm text-[#fbbf24]">{brl(c.totalCents)}</td>
+                          <td className="font-mono text-xs text-muted-foreground">{when(c.updatedAt)}</td>
+                          <td className="font-mono text-xs text-muted-foreground">
+                            1h: {c.reminder1hAt ? "enviado" : "—"} · 24h: {c.reminder24hAt ? "enviado" : "—"}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+          ) : null}
 
           {/* -------------------------------------------------------- Conteúdo */}
           <section aria-labelledby="rep-conteudo">

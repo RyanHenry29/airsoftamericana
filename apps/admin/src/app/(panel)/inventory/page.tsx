@@ -293,7 +293,7 @@ function InventoryInner() {
                     onMouseDown={(e) => { e.preventDefault(); pickItem(i); }}
                   >
                     <span className="font-mono text-xs text-white font-bold">{i.sku}</span>{" "}
-                    <span className="font-mono text-xs text-[#999]">— {i.name} · para vender: {i.available}</span>
+                    <span className="font-mono text-xs text-muted-foreground">— {i.name} · para vender: {i.available}</span>
                   </button>
                 </li>
               ))}
@@ -304,18 +304,17 @@ function InventoryInner() {
               Selecionado: {selectedItem.sku} · no estoque: {selectedItem.physical} · para vender: {selectedItem.available}
             </p>
           ) : (
-            <p className="font-mono text-[0.75rem] text-[#666] mt-1">Digite parte do código ou do nome e escolha na lista.</p>
+            <p className="font-mono text-[0.75rem] text-muted-foreground mt-1">Digite parte do código ou do nome e escolha na lista.</p>
           )}
         </div>
 
         <fieldset className="field md:col-span-2" style={{ border: 0, padding: 0, margin: 0 }}>
-          <legend className="font-mono text-[0.75rem] uppercase tracking-widest text-[#666] mb-2">O que aconteceu?</legend>
+          <legend className="font-mono text-[0.75rem] uppercase tracking-widest text-muted-foreground mb-2">O que aconteceu?</legend>
           <div className="flex flex-wrap gap-2">
             {MOVEMENT_KINDS.map((k) => (
               <label
                 key={k.value}
-                className="cursor-pointer border px-3 py-2"
-                style={{ borderColor: form.type === k.value ? "#8bcf16" : "#222", background: form.type === k.value ? "#12160e" : undefined }}
+                className={`inv-kind cursor-pointer border px-3 py-2${form.type === k.value ? " inv-kind--on" : ""}`}
               >
                 <input
                   type="radio"
@@ -324,8 +323,8 @@ function InventoryInner() {
                   checked={form.type === k.value}
                   onChange={() => setForm((f) => ({ ...f, type: k.value }))}
                 />
-                <span className="font-bold text-sm text-white block">{k.label}</span>
-                <span className="font-mono text-[0.7rem] text-[#666] block">{k.hint}</span>
+                <span className="inv-kind__title font-bold text-sm block">{k.label}</span>
+                <span className="inv-kind__hint font-mono text-[0.75rem] block">{k.hint}</span>
               </label>
             ))}
           </div>
@@ -343,7 +342,7 @@ function InventoryInner() {
             onChange={e => setForm({ ...form, quantity: Number(e.target.value) })}
           />
           {form.type === "ajuste" ? (
-            <p className="font-mono text-[0.75rem] text-[#666] mt-1">O número que você contou no estoque — ele substitui o atual.</p>
+            <p className="font-mono text-[0.75rem] text-muted-foreground mt-1">O número que você contou no estoque — ele substitui o atual.</p>
           ) : null}
         </div>
         <div className="field">
@@ -397,7 +396,7 @@ function InventoryInner() {
                 type="button"
                 onClick={() => { setChip(c.value); setPage(1); }}
                 className={`font-mono text-[0.75rem] uppercase font-bold px-3 py-2 border transition-colors ${
-                  chip === c.value ? "bg-[#8bcf16] text-black border-[#8bcf16]" : "border-[#222] text-[#999] hover:border-[#8bcf16] hover:text-[#8bcf16]"
+                  chip === c.value ? "bg-[#8bcf16] text-black border-[#8bcf16]" : "border-[#222] text-muted-foreground hover:border-[#8bcf16] hover:text-[#8bcf16]"
                 }`}
                 aria-pressed={chip === c.value}
               >
@@ -405,16 +404,16 @@ function InventoryInner() {
               </button>
             ))}
           </div>
-          <span className="font-mono text-[0.75rem] text-[#666] pb-2">{visible.length} produto(s)</span>
+          <span className="font-mono text-[0.75rem] text-muted-foreground pb-2">{visible.length} produto(s)</span>
         </div>
 
         {itemsState.kind === "loading" ? (
-          <p className="font-mono text-xs text-[#666]" role="status">Carregando saldo…</p>
+          <p className="font-mono text-xs text-muted-foreground" role="status">Carregando saldo…</p>
         ) : itemsState.kind === "error" ? (
           <SectionError message={itemsState.message} onRetry={() => void loadItems()} />
         ) : visible.length === 0 ? (
           <div className="admin-empty">
-            <p className="text-[#666] font-mono text-xs">
+            <p className="text-muted-foreground font-mono text-xs">
               {items.length === 0
                 ? "Nenhum produto com estoque cadastrado ainda."
                 : "Nada neste recorte — limpe a busca ou escolha outro filtro acima."}
@@ -442,16 +441,16 @@ function InventoryInner() {
                       <tr key={i.variantId} className="border-b border-[#111]">
                         <td className="p-3">
                           <div className="font-mono text-sm text-white">{i.name}</div>
-                          <div className="font-mono text-[0.7rem] text-[#666]">{i.sku}</div>
+                          <div className="font-mono text-[0.7rem] text-muted-foreground">{i.sku}</div>
                         </td>
-                        <td className={`p-3 font-mono text-sm font-bold ${isOut ? "text-[#dc2626]" : isLow ? "text-[#fbbf24]" : "text-[#8bcf16]"}`}>{i.available}</td>
+                        <td className={`p-3 font-mono text-sm font-bold ${isOut ? "text-destructive" : isLow ? "text-[#fbbf24]" : "text-[#8bcf16]"}`}>{i.available}</td>
                         <td className="p-3 font-mono text-sm text-white">{i.physical}</td>
-                        <td className="p-3 font-mono text-sm text-[#666]">{i.reserved}</td>
-                        <td className="p-3 font-mono text-xs text-[#666]">{i.minQuantity ?? 0}</td>
+                        <td className="p-3 font-mono text-sm text-muted-foreground">{i.reserved}</td>
+                        <td className="p-3 font-mono text-xs text-muted-foreground">{i.minQuantity ?? 0}</td>
                         <td className="p-3">
                           <button
                             type="button"
-                            className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#111] text-[#666] hover:border-[#8bcf16] hover:text-[#8bcf16] transition-colors"
+                            className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#111] text-muted-foreground hover:border-[#8bcf16] hover:text-[#8bcf16] transition-colors"
                             onClick={() => quickEntrada(i)}
                           >
                             Dar entrada
@@ -468,7 +467,7 @@ function InventoryInner() {
                 <button type="button" className="btn-secondary px-5 py-2" disabled={currentPage <= 1} onClick={() => setPage(currentPage - 1)}>
                   Anterior
                 </button>
-                <span className="min-w-0 font-mono text-xs text-[#666]">Página {currentPage} de {pageCount}</span>
+                <span className="min-w-0 font-mono text-xs text-muted-foreground">Página {currentPage} de {pageCount}</span>
                 <button type="button" className="btn-secondary px-5 py-2" disabled={currentPage >= pageCount} onClick={() => setPage(currentPage + 1)}>
                   Próxima
                 </button>
@@ -481,12 +480,12 @@ function InventoryInner() {
       <section aria-label="Movimentos recentes">
         <h2 className="admin-section-head__kicker" style={{ marginBottom: "0.5rem", display: "block" }}>Movimentos recentes</h2>
         {movementsState.kind === "loading" ? (
-          <p className="font-mono text-xs text-[#666]" role="status">Carregando movimentações…</p>
+          <p className="font-mono text-xs text-muted-foreground" role="status">Carregando movimentações…</p>
         ) : movementsState.kind === "error" ? (
           <SectionError message={movementsState.message} onRetry={() => void loadMovements()} />
         ) : movements.length === 0 ? (
           <div className="admin-empty">
-            <p className="text-[#666] font-mono text-xs">Nenhuma movimentação registrada</p>
+            <p className="text-muted-foreground font-mono text-xs">Nenhuma movimentação registrada</p>
           </div>
         ) : (
           <div className="admin-table-wrap">
@@ -503,15 +502,15 @@ function InventoryInner() {
               <tbody>
                 {movements.map((m) => (
                   <tr key={m.id} className="border-b border-[#111]">
-                    <td className="p-3 font-mono text-[0.75rem] text-[#666]">{m.createdAt ? new Date(m.createdAt).toLocaleString("pt-BR") : "—"}</td>
+                    <td className="p-3 font-mono text-[0.75rem] text-muted-foreground">{m.createdAt ? new Date(m.createdAt).toLocaleString("pt-BR") : "—"}</td>
                     <td className="p-3 font-mono text-xs uppercase text-white">
-                      {m.type === "entrada" ? "Entrou" : m.type === "saida" ? "Saiu" : m.type === "ajuste" ? "Correção" : m.type === "reserva" ? "Em pedido" : m.type === "transferencia" ? "Entrou" : m.type}
+                      {m.type === "entrada" ? "Entrou" : m.type === "saida" ? "Saiu" : m.type === "ajuste" ? "Correção" : m.type === "reserva" ? "Em pedido" : m.type === "transferencia" ? "Transferência" : m.type}
                     </td>
                     <td className="p-3 font-mono text-sm text-white">
                       {m.type === "entrada" || m.type === "transferencia" ? `+${m.quantity}` : m.type === "saida" ? `−${m.quantity}` : m.quantity}
                     </td>
-                    <td className="p-3 font-mono text-xs text-[#666]">{m.beforePhysical ?? "—"} → {m.afterPhysical ?? "—"}</td>
-                    <td className="p-3 font-mono text-xs text-[#666]">{m.reason || "—"}</td>
+                    <td className="p-3 font-mono text-xs text-muted-foreground">{m.beforePhysical ?? "—"} → {m.afterPhysical ?? "—"}</td>
+                    <td className="p-3 font-mono text-xs text-muted-foreground">{m.reason || "—"}</td>
                   </tr>
                 ))}
               </tbody>
@@ -528,7 +527,7 @@ export default function InventoryPage() {
     <Suspense
       fallback={
         <main className="px-6 pb-24">
-          <p className="font-mono text-xs text-[#666]" role="status">Carregando estoque…</p>
+          <p className="font-mono text-xs text-muted-foreground" role="status">Carregando estoque…</p>
         </main>
       }
     >

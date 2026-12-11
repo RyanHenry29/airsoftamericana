@@ -74,13 +74,13 @@ export default function CustomersPage() {
   if (error) {
     return (
       <main className="px-6 py-24 text-center">
-        <div className="font-mono font-black text-6xl uppercase tracking-tighter text-[#dc2626] mb-6">
+        <div className="font-mono font-black text-6xl uppercase tracking-tighter text-destructive mb-6">
           ERR
         </div>
         <h1 className="font-display font-black text-4xl md:text-5xl uppercase leading-none tracking-tighter text-white mb-6">
           Erro ao carregar
         </h1>
-        <p className="text-[#666] font-mono text-xs mb-10 max-w-md mx-auto">{error}</p>
+        <p className="text-muted-foreground font-mono text-xs mb-10 max-w-md mx-auto">{error}</p>
       </main>
     );
   }
@@ -141,9 +141,9 @@ export default function CustomersPage() {
                 <tr key={c.id} className="group">
                   <td className="font-mono text-sm font-bold text-white">{c.name}</td>
                   <td className="font-mono text-sm text-white">{c.email}</td>
-                  <td className="font-mono text-sm text-[#666]">{maskCpf(c.cpf)}</td>
-                  <td className="font-mono text-sm text-[#666]">{maskPhone(c.phone)}</td>
-                  <td className="font-mono text-sm text-[#666]">
+                  <td className="font-mono text-sm text-muted-foreground">{maskCpf(c.cpf)}</td>
+                  <td className="font-mono text-sm text-muted-foreground">{maskPhone(c.phone)}</td>
+                  <td className="font-mono text-sm text-muted-foreground">
                     {c.createdAt ? new Date(c.createdAt).toLocaleDateString("pt-BR") : "—"}
                   </td>
                 </tr>

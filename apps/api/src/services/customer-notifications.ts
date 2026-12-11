@@ -19,6 +19,7 @@ import { mailConfigured, MailSendError, MailNotConfiguredError } from "./passwor
 
 /** Statuses que geram alerto ao cliente. Qualquer outro → sem e-mail. */
 export const CUSTOMER_ALERT_STATUSES: readonly string[] = [
+  "aguardando_pagamento",
   "pagamento_aprovado",
   "separacao",
   "enviado",
@@ -59,6 +60,13 @@ function trackingLine(input: CustomerAlertInput): string {
 
 export function buildCustomerAlert(input: CustomerAlertInput): CustomerAlert | null {
   switch (input.toStatus) {
+    case "aguardando_pagamento":
+      return {
+        kind: "order.recebido",
+        title: "Pedido recebido",
+        severity: "info",
+        body: `Recebemos o pedido ${input.order.number}. O pagamento ainda está pendente — assim que ele for confirmado, avisamos por aqui.`,
+      };
     case "pagamento_aprovado":
       return {
         kind: "order.pagamento_aprovado",

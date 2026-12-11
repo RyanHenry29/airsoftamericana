@@ -49,14 +49,16 @@ export async function resolveShippingOptions(
   input: ShippingInput,
   deps: ResolveShippingDeps = {},
 ): Promise<ShippingQuoteResult> {
-  const fallback = calculateShipping(input);
+  const settings = await getCommercialSettings(db).catch(() => null);
+  const handlingDays = Math.max(0, Math.floor(settings?.handling_days ?? 0));
+  // FRE-04: retirada na loja — opção própria, gratuita, sempre presente.
+  const pickup: ShippingOption = { carrier: "Loja", service: "Retirar na loja", days: handlingDays, priceCents: 0, free: true };
+  const fallback = [...calculateShipping({ ...input, handlingDays }), pickup];
   const runtime = melhorEnvioFromProcessEnv(deps.env ?? process.env);
   if (!runtime) {
     console.warn("[shipping-quote] sem token do Melhor Envio no ambiente — tabela interna");
     return { options: fallback, source: "fallback-token" };
   }
-
-  const settings = await getCommercialSettings(db).catch(() => null);
   const fromZip = (settings?.address?.zip ?? "").replace(/\D/g, "");
   if (fromZip.length !== 8) {
     const detail = `[shipping-quote] CEP de origem inválido (len=${fromZip.length}) — tabela interna`;
@@ -89,7 +91,7 @@ export async function resolveShippingOptions(
       .map((o) => ({
         carrier: o.company ?? "Melhor Envio",
         service: o.name,
-        days: o.deliveryDays,
+        days: o.deliveryDays + handlingDays,
         priceCents: isFree ? 0 : o.priceCents,
         free: isFree,
       }));
@@ -99,7 +101,7 @@ export async function resolveShippingOptions(
 
     mapped.sort((a, b) => a.priceCents - b.priceCents);
     const local = fallback.find((o) => o.service === "Entrega local");
-    return { options: local ? [...mapped, local] : mapped, source: "melhor-envio" };
+    return { options: [...mapped, ...(local ? [local] : []), pickup], source: "melhor-envio" };
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
     console.warn("[shipping-quote] cotação real falhou, usando tabela interna:", message);

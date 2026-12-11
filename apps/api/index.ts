@@ -128,7 +128,11 @@ function isDelegatedPath(path: string, method: string): boolean {
     (method === "GET" && path === "/health/detailed") ||
     // Reviews/perguntas da PDP: implementação única no Fastify (moderação no
     // painel); sem delegar, a loja recebia 404 em produção.
-    (path.startsWith("/api/store/products/") && (path.endsWith("/reviews") || path.endsWith("/questions")))
+    (path.startsWith("/api/store/products/") && (path.endsWith("/reviews") || path.endsWith("/questions"))) ||
+    // Arte pública de banner/foto: implementação única no Fastify (vínculo
+    // com banner/produto + mime allowlist). O handler cru servia qualquer
+    // upload órfão, com cache curto e CORS aberto.
+    (method === "GET" && path.startsWith("/api/banners/image/"))
   );
 }
 
@@ -815,13 +819,18 @@ async function route(
     const body = (await readBody(req)) as { zip?: string; items?: { variantId: string; quantity: number }[]; subtotalCents?: number };
     const zip = (body.zip ?? "").replace(/\D/g, "");
     if (zip.length !== 8) return json(res, 400, { error: { code: "invalid_input", message: "CEP inválido" } });
-    let subtotalCents = body.subtotalCents ?? 0;
+    // Subtotal/peso nascem SEMPRE do banco a partir dos itens — o
+    // subtotalCents do corpo é ignorado (antes somava ao dos itens e um
+    // subtotal forjado liberava frete grátis na cotação). Idêntico ao Fastify.
+    let subtotalCents = 0;
     let weight = 0;
     if (body.items?.length) {
-      for (const item of body.items) {
+      for (const item of body.items.slice(0, 100)) {
+        const qty = Number.isInteger(item.quantity) ? Math.min(999, Math.max(0, item.quantity)) : 0;
+        if (qty === 0) continue;
         const vRows = await db.select().from(schema.productVariants).where(eq(schema.productVariants.id, item.variantId)).limit(1);
         const v = vRows[0];
-        if (v) { subtotalCents += (v.promoPriceCents ?? v.priceCents) * item.quantity; weight += v.weightGrams * item.quantity; }
+        if (v) { subtotalCents += (v.promoPriceCents ?? v.priceCents) * qty; weight += v.weightGrams * qty; }
       }
     }
     // Mesma engine do checkout (services/shipping.ts): cotação em produção

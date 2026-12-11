@@ -179,7 +179,7 @@ export default function CuponsPage() {
   if (loading) {
     return (
       <main className="px-6 pb-24">
-        <p className="font-mono text-xs text-[#666]" role="status">Carregando cupons…</p>
+        <p className="font-mono text-xs text-muted-foreground" role="status">Carregando cupons…</p>
       </main>
     );
   }
@@ -233,20 +233,20 @@ export default function CuponsPage() {
           <input id="cp-end" className="input w-full" type="datetime-local" value={form.endsAt} onChange={e => setForm({ ...form, endsAt: e.target.value })} />
         </div>
         <div className="field flex items-end">
-          <label className="font-mono text-[0.75rem] uppercase tracking-widest text-[#666] flex items-center gap-2">
+          <label className="font-mono text-[0.75rem] uppercase tracking-widest text-muted-foreground flex items-center gap-2">
             <input type="checkbox" checked={form.active} onChange={e => setForm({ ...form, active: e.target.checked })} />
             Ativo
           </label>
         </div>
         <div className="md:col-span-4 flex items-end gap-3">
           <button type="submit" className="btn-primary px-6 py-2" disabled={busy}>{busy ? "Salvando…" : editing ? "Salvar alterações" : "Criar cupom"}</button>
-          {editing ? <button type="button" className="font-mono text-xs underline text-[#666]" onClick={() => { setEditing(null); setForm(emptyForm); }}>Cancelar edição</button> : null}
+          {editing ? <button type="button" className="font-mono text-xs underline text-muted-foreground" onClick={() => { setEditing(null); setForm(emptyForm); }}>Cancelar edição</button> : null}
         </div>
       </form>
 
       {items.length === 0 ? (
         <div className="admin-empty">
-          <p className="text-[#666] font-mono text-xs">Nenhum cupom cadastrado.</p>
+          <p className="text-muted-foreground font-mono text-xs">Nenhum cupom cadastrado.</p>
         </div>
       ) : (
         <div className="admin-table-wrap">
@@ -267,11 +267,11 @@ export default function CuponsPage() {
               {items.map((c) => (
                 <tr key={c.id}>
                   <td className="p-3 font-mono text-sm font-bold text-white">{c.code}</td>
-                  <td className="p-3 font-mono text-xs text-[#666]">{kindLabels[c.kind as keyof typeof kindLabels] ?? c.kind}</td>
+                  <td className="p-3 font-mono text-xs text-muted-foreground">{kindLabels[c.kind as keyof typeof kindLabels] ?? c.kind}</td>
                   <td className="p-3 font-mono text-sm text-white">{fmtValue(c)}</td>
-                  <td className="p-3 font-mono text-xs text-[#666]">{c.minOrderCents ? (c.minOrderCents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }) : "—"}</td>
-                  <td className="p-3 font-mono text-xs text-[#666]">{c.usedCount}{c.maxUses == null ? "" : ` / ${c.maxUses}`}</td>
-                  <td className="p-3 font-mono text-[0.75rem] text-[#666]">
+                  <td className="p-3 font-mono text-xs text-muted-foreground">{c.minOrderCents ? (c.minOrderCents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }) : "—"}</td>
+                  <td className="p-3 font-mono text-xs text-muted-foreground">{c.usedCount}{c.maxUses == null ? "" : ` / ${c.maxUses}`}</td>
+                  <td className="p-3 font-mono text-[0.75rem] text-muted-foreground">
                     <div>{fmtDate(c.startsAt)}</div>
                     <div>{fmtDate(c.endsAt)}</div>
                   </td>
@@ -282,9 +282,9 @@ export default function CuponsPage() {
                   </td>
                   <td className="p-3">
                     <div className="flex flex-wrap gap-2 items-center">
-                      <button type="button" className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#111] text-[#666]" onClick={() => { setEditing(c.id); setForm(formFrom(c)); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Editar</button>
-                      <button type="button" className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#111] text-[#666]" onClick={() => toggleActive(c)} disabled={busy}>{c.active ? "Desativar" : "Ativar"}</button>
-                      <button type="button" className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#dc2626]/40 text-[#dc2626]" onClick={() => remove(c)} disabled={busy}>Excluir</button>
+                      <button type="button" className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#111] text-muted-foreground" onClick={() => { setEditing(c.id); setForm(formFrom(c)); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Editar</button>
+                      <button type="button" className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#111] text-muted-foreground" onClick={() => toggleActive(c)} disabled={busy}>{c.active ? "Desativar" : "Ativar"}</button>
+                      <button type="button" className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#dc2626]/40 text-destructive" onClick={() => remove(c)} disabled={busy}>Excluir</button>
                     </div>
                   </td>
                 </tr>

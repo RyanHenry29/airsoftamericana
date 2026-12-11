@@ -19,9 +19,12 @@
 }
 :root[data-theme="light"] .dept-strip__item--all:hover { color: #a3c47f; }
 
-/* ——— Hero/cards de produto: título estava branco sobre branco ——— */
+/* ——— Hero/cards de produto: título estava branco sobre branco ———
+   O chip da marca (`.pcard-brand`) continua ESCURO por identidade: ele
+   fica sobre a foto do produto. Só o texto precisa de variante clara
+   por tema — no claro, texto escuro sobre o chip escuro sumia. */
 :root[data-theme="light"] .hero__sub { color: var(--muted-foreground); }
-:root[data-theme="light"] .pcard-brand { color: var(--muted-foreground); }
+:root[data-theme="light"] .pcard-brand { color: #dfe3da; }
 :root[data-theme="light"] .pcard-title { color: var(--foreground); }
 :root[data-theme="light"] .pcard-title a:hover { color: var(--primary-strong); }
 :root[data-theme="light"] .pcard-pix { color: var(--primary-strong); }
@@ -117,9 +120,37 @@
 :root[data-theme="light"] .compare-table thead th { background: var(--surface); }
 :root[data-theme="light"] .inst-facts strong,
 :root[data-theme="light"] .compare-table thead th { color: var(--foreground); }
+/* Rótulo de linha da tabela comparativa: --primary sobre --secondary dava 4,05:1. */
+:root[data-theme="light"] .compare-table tbody th { color: var(--primary-strong); }
 :root[data-theme="light"] .inst-facts a { color: var(--primary-strong); }
 :root[data-theme="light"] .sec-kicker,
 :root[data-theme="light"] .guia-link { color: var(--primary-strong); }
+/* Link de orientação: verde militar (--primary) sobre branco ficava em
+   4,05:1 — abaixo de 4,5:1. O tom forte do tema claro resolve. */
+:root[data-theme="light"] .orientacao-link { color: var(--primary-strong); }
+/* Auth: mesmo verde do tema claro sobre --secondary (4,05:1) nos links do
+   fluxo de esqueci/cadastro/entrar — usa o tom forte também. */
+:root[data-theme="light"] .auth-link,
+:root[data-theme="light"] .auth-switch a,
+:root[data-theme="light"] .auth-back,
+:root[data-theme="light"] .auth-note-link,
+:root[data-theme="light"] .auth-legal a,
+:root[data-theme="light"] .auth-hint--ok { color: var(--primary-strong); }
+:root[data-theme="light"] .auth-link:hover,
+:root[data-theme="light"] .auth-switch a:hover,
+:root[data-theme="light"] .auth-back:hover,
+:root[data-theme="light"] .auth-note-link:hover { color: var(--primary-strong); }
+/* Ficha técnica (auth): --accent dourado sobre --secondary dava 4,23:1.
+   Tom escurecido só no tema claro (>= 4,5:1 sobre #edf0e9). */
+:root[data-theme="light"] .spec-plate__v { color: #7a5c26; }
+/* Erros sobre superfície clara: #fca5a5 é tom de tema escuro (1,4:1 no claro).
+   No tema claro usa o vermelho escuro (5,5:1). Rodapé é escuro fixo — não entra. */
+:root[data-theme="light"] .auth-error,
+:root[data-theme="light"] .cart__error,
+:root[data-theme="light"] .checkout-error,
+:root[data-theme="light"] .conta-msg--err,
+:root[data-theme="light"] .conta-err,
+:root[data-theme="light"] .conta-order__btn--danger { color: #b91c1c; }
 :root[data-theme="light"] .ticket input,
 :root[data-theme="light"] .ticket textarea,
 :root[data-theme="light"] .track__form input { color: var(--foreground); background: var(--card); }
@@ -165,3 +196,23 @@
 :root[data-theme="light"] .omodal__failure,
 :root[data-theme="light"] .omodal__item-error { color: #b91c1c; }
 :root[data-theme="light"] .omodal__pay-status.is-bad { color: #b91c1c; }
+
+/* ——— Auditoria a11y: textos presos ao tema escuro sobre fundo claro
+   (frete/avaliações do PDP, destaque do mega-menu, status e erros).
+   Branco/#c8cbc8 sobre --panel branco = ~1:1; verdes/ vermelhos claros
+   sobre cartões brancos = 1,7–2,8:1. ——— */
+:root[data-theme="light"] .ship__label,
+:root[data-theme="light"] .ship__carrier { color: var(--muted-foreground); }
+:root[data-theme="light"] .ship__option { color: var(--foreground); }
+:root[data-theme="light"] .pdp__rating,
+:root[data-theme="light"] .pdp__review-body { color: var(--foreground); }
+:root[data-theme="light"] .mega-highlight h4 { color: var(--foreground); }
+:root[data-theme="light"] .mega-highlight p { color: var(--muted-foreground); }
+:root[data-theme="light"] .buy__error,
+:root[data-theme="light"] .conta-order__status[data-status="cancelado"],
+:root[data-theme="light"] .conta-order__status[data-status="reembolsado"],
+:root[data-theme="light"] .conta-order__status[data-status="em_disputa"],
+:root[data-theme="light"] .conta-order__status[data-status="chargeback_recebido"] { color: #b91c1c; }
+:root[data-theme="light"] .conta-order__status[data-status="entregue"],
+:root[data-theme="light"] .omodal__added,
+:root[data-theme="light"] .pcard-notify__msg { color: #15803d; }

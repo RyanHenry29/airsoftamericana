@@ -503,6 +503,7 @@ export default function OrderDetailPage() {
   if (!data) {
     return (
       <main className="px-6 pb-24">
+        <h1 className="sr-only">Pedido não encontrado</h1>
         <div className="admin-notice admin-notice--err" role="alert">
           {error || "Pedido não encontrado."}{" "}
           <button type="button" onClick={() => void load()} className="underline font-bold">
@@ -580,7 +581,7 @@ export default function OrderDetailPage() {
             </button>
           ) : null}
           {awaitingPaymentConfirmation ? (
-            <span className="font-mono text-xs text-[#666] self-center">
+            <span className="font-mono text-xs text-muted-foreground self-center">
               O botão de aprovar aparece quando o gateway confirmar o pagamento.
             </span>
           ) : null}
@@ -598,7 +599,7 @@ export default function OrderDetailPage() {
           {isCancellable ? (
             <button
               type="button"
-              className="font-mono text-xs uppercase font-bold py-2 px-4 border border-[#111] text-[#dc2626] hover:bg-[#dc2626] hover:text-white transition-colors"
+              className="font-mono text-xs uppercase font-bold py-2 px-4 border border-[#111] text-destructive hover:bg-[#dc2626] hover:text-white transition-colors"
               disabled={busy}
               onClick={() => void transition("cancelado")}
             >
@@ -647,14 +648,14 @@ export default function OrderDetailPage() {
                           // eslint-disable-next-line @next/next/no-img-element
                           <img src={item.imageUrl} alt="" width={40} height={40} className="object-contain border border-[#111]" />
                         ) : (
-                          <span className="w-10 h-10 border border-[#111] flex items-center justify-center text-[#333]" aria-hidden="true">
+                          <span className="w-10 h-10 border border-[#111] flex items-center justify-center text-muted-foreground" aria-hidden="true">
                             ?
                           </span>
                         )}
                         {item.name}
                       </div>
                     </td>
-                    <td className="font-mono text-xs text-[#666]">{item.sku}</td>
+                    <td className="font-mono text-xs text-muted-foreground">{item.sku}</td>
                     <td className="font-mono text-sm text-white">{item.quantity}</td>
                   </tr>
                 ))}
@@ -670,7 +671,7 @@ export default function OrderDetailPage() {
             >
               Finalizar separação
             </button>
-            <span className="font-mono text-xs text-[#666]">
+            <span className="font-mono text-xs text-muted-foreground">
               {allChecked ? "Todos os itens conferidos." : "Marque todos os itens para finalizar."}
             </span>
           </div>
@@ -721,7 +722,7 @@ export default function OrderDetailPage() {
               </button>
             </div>
           </form>
-          <p className="font-mono text-xs text-[#666] mt-3">
+          <p className="font-mono text-xs text-muted-foreground mt-3">
             Registrar a expedição muda o pedido para enviado e cria o evento de rastreio na mesma transação.
           </p>
         </section>
@@ -733,7 +734,7 @@ export default function OrderDetailPage() {
             Etiqueta Melhor Envio
           </h2>
           <div className="admin-card">
-            <p className="font-mono text-xs text-[#666]">
+            <p className="font-mono text-xs text-muted-foreground">
               A cotação usa o endereço do pedido e os dados da loja. A compra recota no servidor e debita a carteira
               Melhor Envio. Sem credencial configurada, a API responde erro explícito — nada é simulado.
             </p>
@@ -748,7 +749,7 @@ export default function OrderDetailPage() {
                 >
                   {meBusy === "sync" ? "Sincronizando…" : "Sincronizar rastreio"}
                 </button>
-                <span className="font-mono text-xs text-[#666]">
+                <span className="font-mono text-xs text-muted-foreground">
                   {shipment?.externalStatus
                     ? `Status no provedor: ${shipmentEventLabel(shipment.externalStatus)}`
                     : "Etiqueta já gerada para este pedido."}
@@ -782,7 +783,7 @@ export default function OrderDetailPage() {
                             {meQuote.options.map((option) => (
                               <tr key={option.id}>
                                 <td className="font-mono text-sm text-white">{quoteOptionTitle(option)}</td>
-                                <td className="font-mono text-sm text-[#666]">{quoteOptionDeadline(option)}</td>
+                                <td className="font-mono text-sm text-muted-foreground">{quoteOptionDeadline(option)}</td>
                                 <td className="font-mono text-sm text-white">{brl(option.priceCents)}</td>
                                 <td>
                                   <button
@@ -801,7 +802,7 @@ export default function OrderDetailPage() {
                       </div>
                     ) : null}
                     {meQuote.rejected.length > 0 ? (
-                      <p className="font-mono text-xs text-[#666] mt-3">
+                      <p className="font-mono text-xs text-muted-foreground mt-3">
                         Indisponíveis: {meQuote.rejected.map((r) => `${r.name} (${r.error})`).join(" · ")}
                       </p>
                     ) : null}
@@ -840,9 +841,9 @@ export default function OrderDetailPage() {
                 {items.map((item) => (
                   <tr key={item.id}>
                     <td className="font-mono text-sm text-white">{item.name}</td>
-                    <td className="font-mono text-xs text-[#666]">{item.sku}</td>
+                    <td className="font-mono text-xs text-muted-foreground">{item.sku}</td>
                     <td className="font-mono text-sm text-white">{item.quantity}</td>
-                    <td className="font-mono text-sm text-[#666]">{brl(item.unitPriceCents)}</td>
+                    <td className="font-mono text-sm text-muted-foreground">{brl(item.unitPriceCents)}</td>
                     <td className="font-mono text-sm text-white">{brl(item.totalCents)}</td>
                   </tr>
                 ))}
@@ -865,9 +866,9 @@ export default function OrderDetailPage() {
                     className={`absolute -left-[1.35rem] top-1 w-2 h-2 ${entry.source === "expedição" ? "bg-[#fbbf24]" : "bg-[#8bcf16]"}`}
                     aria-hidden="true"
                   />
-                  <div className="font-mono text-xs text-[#666]">{when(entry.at)} · {entry.source}</div>
+                  <div className="font-mono text-xs text-muted-foreground">{when(entry.at)} · {entry.source}</div>
                   <div className="font-mono text-sm text-white">{entry.title}</div>
-                  {entry.detail ? <div className="font-mono text-xs text-[#666]">{entry.detail}</div> : null}
+                  {entry.detail ? <div className="font-mono text-xs text-muted-foreground">{entry.detail}</div> : null}
                 </li>
               ))}
             </ol>
@@ -881,7 +882,7 @@ export default function OrderDetailPage() {
           <div className="admin-card mb-6">
             <span className="admin-card__kicker">Total do pedido</span>
             <div className="admin-card__value">{brl(order.totalCents)}</div>
-            <dl className="font-mono text-xs text-[#666] mt-3 space-y-1">
+            <dl className="font-mono text-xs text-muted-foreground mt-3 space-y-1">
               <div className="flex justify-between"><dt>Subtotal</dt><dd>{brl(order.subtotalCents)}</dd></div>
               <div className="flex justify-between"><dt>Desconto{order.couponCode ? ` (${order.couponCode})` : ""}</dt><dd>-{brl(order.discountCents)}</dd></div>
               <div className="flex justify-between"><dt>Frete</dt><dd>{brl(order.shippingCents)}</dd></div>
@@ -893,7 +894,7 @@ export default function OrderDetailPage() {
             {payment ? (
               <>
                 <div className="admin-card__value">{brl(payment.amountCents)}</div>
-                <p className="font-mono text-xs text-[#666] mt-2">
+                <p className="font-mono text-xs text-muted-foreground mt-2">
                   {payment.provider} · {payment.method} · {payment.status}
                   <br />
                   {payment.capturedAt ? `capturado em ${when(payment.capturedAt)}` : `criado em ${when(payment.createdAt)}`}
@@ -906,7 +907,7 @@ export default function OrderDetailPage() {
                       void refundPaymentAction();
                     }}
                   >
-                    <label className="font-mono text-[0.7rem] uppercase tracking-widest text-[#666]" htmlFor="refund-amount">
+                    <label className="font-mono text-[0.7rem] uppercase tracking-widest text-muted-foreground" htmlFor="refund-amount">
                       Estornar (R$ — vazio = total)
                     </label>
                     <input
@@ -917,7 +918,7 @@ export default function OrderDetailPage() {
                       onChange={(e) => setRefundForm({ ...refundForm, amount: e.target.value })}
                       placeholder="0,00"
                     />
-                    <label className="font-mono text-[0.7rem] uppercase tracking-widest text-[#666]" htmlFor="refund-reason">
+                    <label className="font-mono text-[0.7rem] uppercase tracking-widest text-muted-foreground" htmlFor="refund-reason">
                       Motivo *
                     </label>
                     <input
@@ -935,19 +936,19 @@ export default function OrderDetailPage() {
                 ) : null}
               </>
             ) : (
-              <p className="font-mono text-xs text-[#666]">Nenhum pagamento registrado para este pedido.</p>
+              <p className="font-mono text-xs text-muted-foreground">Nenhum pagamento registrado para este pedido.</p>
             )}
           </div>
 
           <div className="admin-card mb-6">
             <span className="admin-card__kicker">Cliente</span>
             <p className="font-mono text-sm text-white">{customer?.name ?? order.customerName}</p>
-            <p className="font-mono text-xs text-[#666]">
+            <p className="font-mono text-xs text-muted-foreground">
               {customer?.email ?? order.customerEmail}
               <br />
               CPF: {customer?.cpf ?? "—"} · Tel.: {customer?.phone ?? "—"}
             </p>
-            <div className="font-mono text-xs text-[#666] mt-3">
+            <div className="font-mono text-xs text-muted-foreground mt-3">
               {addressLines(order.addressJson).map((line) => (
                 <div key={line}>{line}</div>
               ))}
@@ -970,7 +971,7 @@ export default function OrderDetailPage() {
           <div className="admin-card">
             <span className="admin-card__kicker">Expedição</span>
             {shipment ? (
-              <p className="font-mono text-xs text-[#666]">
+              <p className="font-mono text-xs text-muted-foreground">
                 {shipment.carrier}
                 <br />
                 Rastreio: {shipment.trackingCode || "sem código"}
@@ -980,7 +981,7 @@ export default function OrderDetailPage() {
                 Postado em {when(shipment.shippedAt ?? shipment.createdAt)}
               </p>
             ) : (
-              <p className="font-mono text-xs text-[#666]">Nenhuma etiqueta registrada.</p>
+              <p className="font-mono text-xs text-muted-foreground">Nenhuma etiqueta registrada.</p>
             )}
             {shipment?.trackingCode ? (
               <button
@@ -1008,7 +1009,7 @@ export default function OrderDetailPage() {
                 void saveInvoice();
               }}
             >
-              <span className="font-mono text-[0.7rem] uppercase tracking-widest text-[#666]">Nota fiscal (manual)</span>
+              <span className="font-mono text-[0.7rem] uppercase tracking-widest text-muted-foreground">Nota fiscal (manual)</span>
               <input
                 className="input"
                 aria-label="Chave da NF-e (44 dígitos)"
@@ -1033,7 +1034,7 @@ export default function OrderDetailPage() {
           {order.customerNotes ? (
             <div className="admin-card mt-6">
               <span className="admin-card__kicker">Observação do cliente</span>
-              <p className="font-mono text-xs text-[#666]">{order.customerNotes}</p>
+              <p className="font-mono text-xs text-muted-foreground">{order.customerNotes}</p>
             </div>
           ) : null}
         </aside>

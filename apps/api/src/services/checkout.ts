@@ -15,6 +15,8 @@ import { initAdapters } from "./payments/index.js";
 import { applyPendingEventsForPayment } from "./payments/webhook-events.js";
 import { sha256, CredentialDecryptionError } from "../lib/crypto.js";
 import { audit } from "../lib/audit.js";
+import type { Config } from "../config.js";
+import { notifyCustomerOrderStatus } from "./customer-notifications.js";
 import type { CheckoutInput, OrderStatus, PaymentMethod, PaymentStatus } from "@airsoft/shared";
 
 export interface CheckoutResult {
@@ -79,6 +81,8 @@ export async function handleCheckout(
     customerId: string;
     ip?: string;
     correlationId?: string;
+    /** Presente só na rota HTTP: habilita o e-mail "pedido recebido" (RAS-03). */
+    config?: Config;
     /** Header Idempotency-Key da requisição (opcional; o fingerprint cobre retry). */
     idempotencyKey?: string;
   },
@@ -98,9 +102,15 @@ export async function handleCheckout(
     }
     if (existingGuest) {
       customerId = existingGuest.id;
+      // Anti-takeover: e-mail sem senha NÃO prova posse da conta — só preenche
+      // campo que estiver vazio, nunca sobrescreve nome/CPF/telefone existentes.
       await db
         .update(schema.customers)
-        .set({ name: guest.name, cpf: guest.cpf ?? existingGuest.cpf, phone: guest.phone ?? existingGuest.phone })
+        .set({
+          name: existingGuest.name ?? guest.name,
+          cpf: existingGuest.cpf ?? guest.cpf ?? null,
+          phone: existingGuest.phone ?? guest.phone ?? null,
+        })
         .where(eq(schema.customers.id, existingGuest.id));
     } else {
       try {
@@ -445,6 +455,18 @@ export async function handleCheckout(
       throw conflict("checkout_duplicate", "Checkout idêntico já em processamento");
     }
     throw e;
+  }
+
+  // RAS-03: "pedido recebido" — só no caminho novo (replays retornaram antes).
+  if (context.config) {
+    try {
+      await notifyCustomerOrderStatus(db, context.config, {
+        order: { id: orderId, number: orderNumber, customerId, status: "aguardando_pagamento", totalCents: amountCents },
+        toStatus: "aguardando_pagamento",
+      });
+    } catch (err) {
+      console.error("[checkout] alerta de pedido recebido falhou:", err);
+    }
   }
 
   const priorOrdersLast24h = (

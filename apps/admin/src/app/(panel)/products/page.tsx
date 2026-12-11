@@ -5,6 +5,8 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { adminJson, messageOf } from "../../../lib/api";
 import { useGateRedirect } from "../../../lib/useGate";
+import { Eye, EyeOff, Pencil, Star } from "lucide-react";
+import { Badge } from "../../../components/ui/badge";
 
 type Variant = {
   id: string;
@@ -45,6 +47,7 @@ function ProductsInner() {
   const [loading, setLoading] = useState(true);
   const [failure, setFailure] = useState<unknown>(null);
   const [error, setError] = useState("");
+  const [busyId, setBusyId] = useState<string | null>(null);
   const [q, setQ] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "published" | "draft">("all");
   const [readyFilter, setReadyFilter] = useState<"all" | "ready" | "blocked" | "noimage" | "nodesc" | "noweight">(
@@ -110,6 +113,8 @@ function ProductsInner() {
   }
 
   async function toggle(id: string, field: "published" | "featured", value: boolean) {
+    if (busyId) return;
+    setBusyId(id);
     setError("");
     try {
       await adminJson(`/api/admin/products/${id}`, {
@@ -120,6 +125,8 @@ function ProductsInner() {
     } catch (e) {
       setFailure(e);
       setError(messageOf(e, "Falha ao atualizar o produto."));
+    } finally {
+      setBusyId(null);
     }
   }
 
@@ -137,13 +144,13 @@ function ProductsInner() {
   if (error && items.length === 0) {
     return (
       <main className="px-6 py-24 text-center">
-        <div className="font-mono font-black text-6xl uppercase tracking-tighter text-[#dc2626] mb-6">
+        <div className="font-mono font-black text-6xl uppercase tracking-tighter text-destructive mb-6">
           ERR
         </div>
         <h1 className="font-display font-black text-4xl md:text-5xl uppercase leading-none tracking-tighter text-white mb-6">
           Erro ao carregar
         </h1>
-        <p className="text-[#666] font-mono text-xs mb-10 max-w-md mx-auto">{error}</p>
+        <p className="text-muted-foreground font-mono text-xs mb-10 max-w-md mx-auto">{error}</p>
       </main>
     );
   }
@@ -224,7 +231,7 @@ function ProductsInner() {
             </div>
           ) : (
             <div className="admin-table-wrap">
-              <table className="admin-table">
+              <table className="admin-table admin-table--cards">
                 <thead>
                   <tr>
                     <th>Nome</th>
@@ -251,51 +258,54 @@ function ProductsInner() {
                       <tr key={p.id} className="group">
                         <td>
                           <div className="p-name font-display font-black text-white">{p.name}</div>
-                          <span className="p-slug font-mono uppercase tracking-widest text-[#666] block mt-1">{p.slug}</span>
+                          <span className="p-slug font-mono uppercase tracking-widest text-muted-foreground block mt-1">{p.slug}</span>
                         </td>
-                        <td className="font-mono text-sm font-bold text-white">{first?.sku ?? "—"}</td>
-                        <td className="font-mono text-sm text-white">{price}</td>
-                        <td className={`font-mono text-sm font-bold ${available === 0 ? "text-[#dc2626]" : "text-white"}`}>{available}</td>
-                        <td>
-                          <span className={`font-mono text-[0.75rem] uppercase font-bold ${p.published ? "text-[#8bcf16]" : "text-[#666]"}`}>
+                        <td data-label="SKU" className="font-mono text-sm font-bold text-white">{first?.sku ?? "—"}</td>
+                        <td data-label="Preço" className="font-mono text-sm font-bold text-white">{price}</td>
+                        <td data-label="Estoque disp." className={`font-mono text-sm font-bold ${available === 0 ? "text-destructive" : "text-white"}`}>{available}</td>
+                        <td data-label="Status">
+                          <span className={`font-mono text-[0.75rem] uppercase font-bold ${p.published ? "text-[#8bcf16]" : "text-muted-foreground"}`}>
                             {p.published ? "Publicado" : "Rascunho"}{p.featured ? " · Destaque" : ""}
                           </span>
                         </td>
-                        <td>
+                        <td data-label="Pronto p/ venda">
                           {readiness?.ready ? (
-                            <span className="admin-badge admin-badge--ok admin-badge--sm">Pronto</span>
+                            <Badge variant="success" size="sm">Pronto</Badge>
                           ) : missingLabels.length ? (
-                            <span
-                              className="admin-badge admin-badge--warn admin-badge--sm"
+                            <Badge
+                              variant="warning"
+                              size="sm"
                               title={`Falta para vender: ${missingLabels.join(", ")}`}
                             >
                               Falta {missingLabels[0]}{missingLabels.length > 1 ? ` +${missingLabels.length - 1}` : ""}
-                            </span>
+                            </Badge>
                           ) : (
-                            <span className="admin-badge admin-badge--err admin-badge--sm">Bloqueado</span>
+                            <Badge variant="destructive" size="sm">Bloqueado</Badge>
                           )}
                         </td>
-                        <td>
-                          <span className={`admin-badge ${p.ageRestricted ? "admin-badge--warn" : "admin-badge--ok"}`}>
+                        <td data-label="18+">
+                          <Badge variant={p.ageRestricted ? "warning" : "success"}>
                             {p.ageRestricted ? "Sim" : "Não"}
-                          </span>
+                          </Badge>
                         </td>
-                        <td>
-                          <div className="flex flex-wrap gap-2 whitespace-nowrap">
-                          <Link href={`/products/${p.id}`} className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#111] text-[#666] hover:border-[#8bcf16] hover:text-[#8bcf16] transition-colors">Editar</Link>
+                        <td data-label="Ações">
+                          <div className="flex flex-wrap gap-2">
+                          <Link href={`/products/${p.id}`} className="inline-flex items-center gap-1.5 font-mono text-[0.75rem] uppercase font-bold min-h-11 py-1 px-3 border border-[#111] text-muted-foreground hover:border-[#8bcf16] hover:text-[#8bcf16] transition-colors"><Pencil size={12} aria-hidden="true" /> Editar</Link>
                           <button
                             type="button"
-                            className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#111] text-[#666] hover:border-[#8bcf16] hover:text-[#8bcf16] transition-colors"
+                            className="inline-flex items-center gap-1.5 font-mono text-[0.75rem] uppercase font-bold min-h-11 py-1 px-3 border border-[#111] text-muted-foreground hover:border-[#8bcf16] hover:text-[#8bcf16] transition-colors"
                             onClick={() => { if (p.published && !confirm("Despublicar este produto?")) return; toggle(p.id, "published", p.published); }}
+                            disabled={busyId !== null}
                           >
-                            {p.published ? "Despublicar" : "Publicar"}
+                            {p.published ? <EyeOff size={12} aria-hidden="true" /> : <Eye size={12} aria-hidden="true" />} {p.published ? "Despublicar" : "Publicar"}
                           </button>
                           <button
                             type="button"
-                            className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#111] text-[#666] hover:border-[#8bcf16] hover:text-[#8bcf16] transition-colors"
+                            className="inline-flex items-center gap-1.5 font-mono text-[0.75rem] uppercase font-bold min-h-11 py-1 px-3 border border-[#111] text-muted-foreground hover:border-[#8bcf16] hover:text-[#8bcf16] transition-colors"
                             onClick={() => toggle(p.id, "featured", p.featured)}
+                            disabled={busyId !== null}
                           >
-                            {p.featured ? "Sem destaque" : "Destacar"}
+                            <Star size={12} aria-hidden="true" fill={p.featured ? "currentColor" : "none"} /> {p.featured ? "Sem destaque" : "Destacar"}
                           </button>
                           </div>
                         </td>
@@ -312,7 +322,7 @@ function ProductsInner() {
               <button type="button" className="btn-secondary px-6 py-2" disabled={currentPage <= 1} onClick={() => setPage(currentPage - 1)}>
                 Anterior
               </button>
-              <span className="min-w-0 font-mono text-xs text-[#666]">Página {currentPage} de {pageCount} · {filtered.length} produto(s)</span>
+              <span className="min-w-0 font-mono text-xs text-muted-foreground">Página {currentPage} de {pageCount} · {filtered.length} produto(s)</span>
               <button type="button" className="btn-secondary px-6 py-2" disabled={currentPage >= pageCount} onClick={() => setPage(currentPage + 1)}>
                 Próxima
               </button>
@@ -329,7 +339,7 @@ export default function ProductsPage() {
     <Suspense
       fallback={
         <main className="px-6 pb-24">
-          <p className="font-mono text-xs text-[#666]" role="status">Carregando produtos…</p>
+          <p className="font-mono text-xs text-muted-foreground" role="status">Carregando produtos…</p>
         </main>
       }
     >

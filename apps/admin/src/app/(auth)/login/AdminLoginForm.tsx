@@ -157,7 +157,7 @@ export function AdminLoginForm() {
           placeholder="operador@airsoftamericana.com.br"
         />
         {fieldErrors.email && (
-          <p id="email-error" className="mt-1.5 text-xs font-semibold text-[#fca5a5]">
+          <p id="email-error" className="mt-1.5 text-xs font-semibold text-destructive">
             {fieldErrors.email}
           </p>
         )}
@@ -183,7 +183,7 @@ export function AdminLoginForm() {
             onClick={() => setReveal((v) => !v)}
             aria-label={reveal ? "Ocultar" : "Exibir"}
             title={reveal ? "Ocultar senha" : "Mostrar senha"}
-            className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-[#666] transition-colors hover:text-[#8bcf16] focus-visible:text-[#8bcf16]"
+            className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-muted-foreground transition-colors hover:text-[#8bcf16] focus-visible:text-[#8bcf16]"
           >
             {reveal ? <EyeOff size={18} /> : <Eye size={18} />}
           </button>
@@ -191,7 +191,7 @@ export function AdminLoginForm() {
         {fieldErrors.password && (
           <p
             id="password-error"
-            className="mt-1.5 text-xs font-semibold text-[#fca5a5]"
+            className="mt-1.5 text-xs font-semibold text-destructive"
           >
             {fieldErrors.password}
           </p>
@@ -229,7 +229,7 @@ export function AdminLoginForm() {
         )}
       </button>
 
-      <p className="text-center font-mono text-[0.7rem] uppercase tracking-widest text-[#444]">
+      <p className="text-center font-mono text-[0.7rem] uppercase tracking-widest text-muted-foreground">
         Acesso restrito a operadores · verificação em duas etapas obrigatória
       </p>
     </form>

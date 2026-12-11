@@ -51,7 +51,7 @@
   font-weight: 600;
   letter-spacing: 0.02em;
 }
-.breadcrumb span { margin: 0 0.45rem; color: var(--gw-border-strong); }
+.breadcrumb span { margin: 0 0.45rem; color: var(--gw-subtle); }
 
 .header h1 {
   margin: 0;
@@ -416,7 +416,7 @@
 .credentialsNotice p { max-width: 90ch; margin: 0; font-size: 0.74rem; line-height: 1.55; }
 .credentialsGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
 .credentialField { min-width: 0; }
-.credentialField > p { margin: 0.35rem 0 0; color: var(--gw-subtle); font-size: 0.68rem; line-height: 1.45; }
+.credentialField > p { margin: 0.35rem 0 0; color: var(--gw-subtle); font-size: 0.6875rem; line-height: 1.45; }
 .secretInput { position: relative; }
 .secretInput input,
 .select {
@@ -501,7 +501,7 @@
   --gw-border-strong: #aebba2;
   --gw-text: #192015;
   --gw-muted: #4d5947;
-  --gw-subtle: #687562;
+  --gw-subtle: #5a6555;
   --gw-accent: #4f7808;
   --gw-accent-hover: #3c5d05;
   --gw-accent-ink: #ffffff;
@@ -549,8 +549,8 @@
   .notice button { margin-left: 1.65rem; }
   /* Nesta rota longa, o botão global de ajuda vira um alvo compacto de 44px
      em vez de cobrir rótulos e ações do formulário no celular. */
-  :global(.admin-help-fab) { width: 44px; min-height: 44px; padding: 0; }
-  :global(.admin-help-fab) span { display: none; }
+  .page :global(.admin-help-fab) { width: 44px; min-height: 44px; padding: 0; }
+  .page :global(.admin-help-fab) span { display: none; }
 }
 
 @media (max-width: 420px) {
@@ -575,3 +575,23 @@
   .skeletonButton,
   .skeletonCopy i { animation: none; }
 }
+
+/* Gateway personalizado (PAG-01): mesmo sistema visual dos provedores oficiais. */
+.genericBlock { margin-top: 1.5rem; }
+.genericHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.75rem;
+}
+.genericHeader h2 { margin: 0; color: var(--gw-text); font-size: 1.05rem; }
+.genericHeader p { margin: 0.3rem 0 0; color: var(--gw-muted); font-size: 0.84rem; max-width: 72ch; }
+.genericEmpty { padding: 1.25rem 1.5rem; color: var(--gw-muted); font-size: 0.88rem; }
+.genericEmpty p { margin: 0; }
+.integrationRows { display: flex; flex-direction: column; gap: 0.55rem; padding: 0 1.5rem 1.25rem; }
+.integrationRow { display: flex; align-items: baseline; gap: 0.75rem; flex-wrap: wrap; font-size: 0.85rem; }
+.integrationRow strong { min-width: 170px; color: var(--gw-text); font-weight: 600; }
+.integrationRow small { color: var(--gw-muted); font-size: 0.6875rem; }
+.integrationBad { color: var(--gw-danger); font-size: 0.75rem; font-weight: 600; }

@@ -185,7 +185,38 @@ export default async function BuscaPage({
         </nav>
 
         <div className="catalog">
-          <aside className="catalog__filters filters" aria-label="Filtros">
+          {/* O título vem antes dos filtros no HTML (igual em /catalogo): a
+              hierarquia de cabeçalhos começa no h1 da página e os filtros
+              vêm depois dele — sem salto h1 -> h3 no meio da lista. */}
+          <header className="catalog__head">
+            <div>
+              <h1 className="catalog__title">{title}</h1>
+              <p className="catalog__count">
+                {loadError ? "Não foi possível carregar os resultados agora." : `${total} ${total === 1 ? "produto encontrado" : "produtos encontrados"}`}
+              </p>
+            </div>
+
+            <form className="catalog__sort" method="get" action="/busca">
+              {q && <input type="hidden" name="q" value={q} />}
+              {categoria && <input type="hidden" name="categoria" value={categoria} />}
+              {brand && <input type="hidden" name="brand" value={brand} />}
+              {minPrice && <input type="hidden" name="minPrice" value={minPrice} />}
+              {maxPrice && <input type="hidden" name="maxPrice" value={maxPrice} />}
+              {disponivel && <input type="hidden" name="disponivel" value={disponivel} />}
+              {condicao && <input type="hidden" name="condicao" value={condicao} />}
+              {specKey && <input type="hidden" name="specKey" value={specKey} />}
+              {specValue && <input type="hidden" name="specValue" value={specValue} />}
+              <label htmlFor="sort">Ordenar</label>
+              <select id="sort" name="sort" defaultValue={sort}>
+                {SORTS.map((s) => (
+                  <option key={s.key} value={s.key}>{s.label}</option>
+                ))}
+              </select>
+              <button type="submit" className="btn-primary btn-sm">Aplicar</button>
+            </form>
+          </header>
+
+          <aside className="catalog__side" aria-label="Filtros">
             <div className="filters__head">
               <span className="filters__head-title">
                 <SlidersHorizontal size={15} strokeWidth={1.8} aria-hidden="true" /> Filtros
@@ -339,34 +370,6 @@ export default async function BuscaPage({
           </aside>
 
           <div className="catalog__main">
-            <header className="catalog__head">
-              <div>
-                <h1 className="catalog__title">{title}</h1>
-                <p className="catalog__count">
-                  {loadError ? "Não foi possível carregar os resultados agora." : `${total} ${total === 1 ? "produto encontrado" : "produtos encontrados"}`}
-                </p>
-              </div>
-
-              <form className="catalog__sort" method="get" action="/busca">
-                {q && <input type="hidden" name="q" value={q} />}
-                {categoria && <input type="hidden" name="categoria" value={categoria} />}
-                {brand && <input type="hidden" name="brand" value={brand} />}
-                {minPrice && <input type="hidden" name="minPrice" value={minPrice} />}
-                {maxPrice && <input type="hidden" name="maxPrice" value={maxPrice} />}
-                {disponivel && <input type="hidden" name="disponivel" value={disponivel} />}
-                {condicao && <input type="hidden" name="condicao" value={condicao} />}
-                {specKey && <input type="hidden" name="specKey" value={specKey} />}
-                {specValue && <input type="hidden" name="specValue" value={specValue} />}
-                <label htmlFor="sort">Ordenar</label>
-                <select id="sort" name="sort" defaultValue={sort}>
-                  {SORTS.map((s) => (
-                    <option key={s.key} value={s.key}>{s.label}</option>
-                  ))}
-                </select>
-                <button type="submit" className="btn-primary btn-sm">Aplicar</button>
-              </form>
-            </header>
-
             {loadError ? (
               <div className="catalog__empty" role="alert">
                 <p className="catalog__empty-num">!</p>

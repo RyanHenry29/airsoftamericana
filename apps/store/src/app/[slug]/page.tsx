@@ -11,6 +11,7 @@ import { SiteFooter } from "../components/SiteFooter";
 import { Gallery } from "./Gallery";
 import { AddToCart } from "./AddToCart";
 import { ReviewForm } from "./ReviewForm";
+import { QuestionForm } from "./QuestionForm";
 import { ShippingQuote } from "./ShippingQuote";
 import {
   API_URL,
@@ -72,9 +73,19 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     };
   }
   const name = product.name;
+  // Descrição limitada (~160c, corte em palavra): texto cru do legado chegava
+  // com 900+ caracteres para meta/OG, cortado no meio da palavra.
+  const clampDesc = (text: string | null | undefined): string => {
+    const t = (text ?? "").replace(/\s+/g, " ").trim();
+    if (!t) return "";
+    if (t.length <= 160) return t;
+    const cut = t.slice(0, 157);
+    const lastSpace = cut.lastIndexOf(" ");
+    return `${(lastSpace > 80 ? cut.slice(0, lastSpace) : cut).trimEnd()}…`;
+  };
   const description =
-    product?.shortDescription ||
-    product?.description?.slice(0, 155) ||
+    clampDesc(product.shortDescription) ||
+    clampDesc(product.description) ||
     `${name} — airsoft e equipamentos táticos na Airsoft Americana.`;
   const image = product?.images?.[0]?.url;
   // Tags do banco viram termos de busca reais (nada de lista inventada);
@@ -96,12 +107,14 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     keywords: rawKeywords.filter((k, i) => rawKeywords.findIndex((x) => x.toLowerCase() === k.toLowerCase()) === i),
     alternates: { canonical: `/${slug}` },
     openGraph: {
+      // Next não aceita og:type "product" no MetadataField desta versão;
+      // website + product:price:* via otherProperties é o máximo suportado.
       type: "website",
       title: name,
       description,
       url: `/${slug}`,
-      // Sem foto no produto ainda (catálogo vazio): o card volta para a arte de marca.
-      images: image ? [{ url: image, alt: name }, OG_IMAGE] : [OG_IMAGE],
+      // Imagem única: foto do produto; sem foto, a arte de marca.
+      images: image ? [{ url: image, alt: name }] : [OG_IMAGE],
       ...(product.priceCents > 0
         ? {
             otherProperties: {
@@ -111,12 +124,18 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
           }
         : {}),
     },
+    twitter: {
+      card: "summary_large_image",
+      title: name,
+      description,
+      images: image ? [image] : [OG_IMAGE.url],
+    },
   };
 }
 
 export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const [product, home, reviewsData] = await Promise.all([
+  const [product, home, reviewsData, questionsData] = await Promise.all([
     getProduct(slug),
     storeGet<StoreHome>(`${API_URL}/api/store/home`, {
       banners: [],
@@ -133,6 +152,10 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
     storeGet<{ reviews: Array<{ id: string; rating: number; title: string | null; body: string; customerName: string; createdAt: string }>; average: number; count: number }>(
       `${API_URL}/api/store/products/${encodeURIComponent(slug)}/reviews`,
       { reviews: [], average: 0, count: 0 },
+    ),
+    storeGet<{ questions: Array<{ id: string; question: string; answer: string | null; customerName: string; createdAt: string; answeredAt: string | null }>; count: number }>(
+      `${API_URL}/api/store/products/${encodeURIComponent(slug)}/questions`,
+      { questions: [], count: 0 },
     ),
   ]);
 
@@ -166,9 +189,38 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       ...(product.categoryName && product.categorySlug
         ? [{ "@type": "ListItem", position: 3, name: product.categoryName, item: `${SITE_URL}/catalogo?categoria=${product.categorySlug}` }]
         : []),
-      { "@type": "ListItem", position: product.categoryName && product.categorySlug ? 4 : 3, name: product.name },
+      { "@type": "ListItem", position: product.categoryName && product.categorySlug ? 4 : 3, name: product.name, item: `${SITE_URL}/${product.slug}` },
     ],
   };
+
+  const answeredQuestions = questionsData.questions.filter((q) => q.answer);
+  const qaJsonLd = answeredQuestions.length > 0
+    ? {
+        "@context": "https://schema.org",
+        "@type": "QAPage",
+        mainEntity: {
+          "@type": "ItemList",
+          itemListElement: answeredQuestions.map((q, i) => ({
+            "@type": "ListItem",
+            position: i + 1,
+            item: {
+              "@type": "Question",
+              name: q.question,
+              text: q.question,
+              author: { "@type": "Person", name: q.customerName },
+              dateCreated: q.createdAt,
+              answerCount: 1,
+              acceptedAnswer: {
+                "@type": "Answer",
+                text: q.answer,
+                author: { "@type": "Organization", name: "Airsoft Americana" },
+                ...(q.answeredAt ? { dateCreated: q.answeredAt } : {}),
+              },
+            },
+          })),
+        },
+      }
+    : null;
 
   const productJsonLd = {
     "@context": "https://schema.org",
@@ -183,8 +235,11 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       : {}),
     offers: {
       "@type": "Offer",
+      url: `${SITE_URL}/${product.slug}`,
+      seller: { "@type": "Organization", name: "Airsoft Americana", url: SITE_URL },
       priceCurrency: "BRL",
       price: (price / 100).toFixed(2),
+      priceValidUntil: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
       availability: out ? "https://schema.org/OutOfStock" : "https://schema.org/InStock",
       itemCondition:
         product.condicao === "usado"
@@ -206,6 +261,12 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd).replace(/</g, "\\u003c") }}
       />
+      {qaJsonLd ? (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(qaJsonLd).replace(/</g, "\\u003c") }}
+        />
+      ) : null}
 
       <nav className="crumbs" aria-label="Trilha de navegação">
         <Link href="/">Início</Link>
@@ -370,6 +431,33 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           <p className="pdp__lead">Nenhuma avaliação aprovada ainda. Quem comprou e recebeu este item pode avaliar abaixo — a avaliação passa por moderação antes de aparecer.</p>
         )}
         <ReviewForm slug={slug} />
+      </section>
+
+      <section className="pdp__specs" aria-label="Perguntas e respostas">
+        <h2 className="pdp__specs-title">Perguntas e respostas</h2>
+        {questionsData.count > 0 ? (
+          <ul className="pdp__reviews">
+            {questionsData.questions.map((q) => (
+              <li key={q.id} className="pdp__review">
+                <p className="pdp__review-head">
+                  <strong>{q.customerName}</strong>{" "}
+                  <span>· {new Date(q.createdAt).toLocaleDateString("pt-BR")}</span>
+                </p>
+                <p className="pdp__review-body">{q.question}</p>
+                {q.answer ? (
+                  <p className="pdp__review-body pdp__answer">
+                    <strong>Resposta da loja:</strong> {q.answer}
+                  </p>
+                ) : (
+                  <p className="pdp__lead">Aguardando resposta da loja.</p>
+                )}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="pdp__lead">Nenhuma pergunta aprovada ainda. Pergunte abaixo — a equipe responde após a moderação.</p>
+        )}
+        <QuestionForm slug={slug} />
       </section>
 
       {product.related && product.related.length > 0 && (

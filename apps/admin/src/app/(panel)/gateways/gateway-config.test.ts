@@ -1,12 +1,17 @@
 // language: TS, file: apps/admin/src/app/(panel)/gateways/gateway-config.test.ts, target: Vitest
 import { describe, expect, it } from "vitest";
 import {
+  GENERIC_CREDENTIAL_FIELDS,
   PROVIDERS,
   credentialsForSave,
   formForGateway,
+  genericCredentialsForSave,
   initialCredentials,
+  initialGenericCredentials,
+  isSpecializedProvider,
   providerById,
   validateGateway,
+  validateGenericGateway,
   type GatewayForm,
 } from "./gateway-config";
 
@@ -122,5 +127,72 @@ describe("configuração de gateways", () => {
     const provider = providerById("pagbank");
     const form = validForm({ enabled: false, isDefault: false, methods: [] });
     expect(validateGateway(provider, form, initialCredentials(provider), false)).toBeNull();
+  });
+
+  it("gateway genérico: valida slug, URL base e o par baseUrl+apiKey", () => {
+    const base = {
+      slug: "meu_gateway",
+      enabled: true,
+      isDefault: false,
+      methods: ["pix"] as const,
+      hasCredentials: false,
+    };
+    const creds = initialGenericCredentials();
+    expect(validateGenericGateway({ ...base, methods: [...base.methods], credentials: creds })).toMatch(
+      /URL base e chave/,
+    );
+    expect(
+      validateGenericGateway({
+        ...base,
+        methods: [...base.methods],
+        credentials: { ...creds, baseUrl: "não-é-url", apiKey: "k" },
+      }),
+    ).toMatch(/URL base válida/);
+    expect(
+      validateGenericGateway({
+        ...base,
+        methods: [...base.methods],
+        credentials: { ...creds, baseUrl: "https://gw.example.com", apiKey: "k" },
+      }),
+    ).toBeNull();
+    expect(
+      validateGenericGateway({ ...base, slug: "sandbox", methods: [...base.methods], credentials: creds }),
+    ).toMatch(/identificador/);
+    expect(
+      validateGenericGateway({ ...base, slug: "GW Maiúsculo", methods: [...base.methods], credentials: creds }),
+    ).toMatch(/identificador/);
+    // Rascunho desabilitado sem credenciais continua salvável (como nos oficiais).
+    expect(
+      validateGenericGateway({
+        ...base,
+        enabled: false,
+        methods: [],
+        credentials: creds,
+      }),
+    ).toBeNull();
+  });
+
+  it("gateway genérico: save só com o conjunto completo; opcionais vazios ficam fora", () => {
+    expect(genericCredentialsForSave(initialGenericCredentials())).toBeUndefined();
+    expect(genericCredentialsForSave({ baseUrl: "https://gw.example.com", apiKey: "" })).toBeUndefined();
+    expect(
+      genericCredentialsForSave({
+        ...initialGenericCredentials(),
+        baseUrl: " https://gw.example.com ",
+        apiKey: " chave ",
+        accountId: " acc-1 ",
+        createPaymentPath: " /v1/payments ",
+        environment: "production",
+      }),
+    ).toEqual({
+      baseUrl: "https://gw.example.com",
+      apiKey: "chave",
+      accountId: "acc-1",
+      createPaymentPath: "/v1/payments",
+      environment: "production",
+    });
+    expect(isSpecializedProvider("pagbank")).toBe(true);
+    expect(isSpecializedProvider("meu_gateway")).toBe(false);
+    expect(GENERIC_CREDENTIAL_FIELDS.map((f) => f.key)).toContain("baseUrl");
   });
 });

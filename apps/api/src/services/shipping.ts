@@ -20,6 +20,8 @@ export interface ShippingInput {
   subtotalCents: number;
   totalWeightGrams: number;
   freeShippingFromCents: number;
+  /** Dias de manuseio/postagem somados ao prazo da transportadora (FRE-01). */
+  handlingDays?: number;
 }
 
 /**
@@ -45,9 +47,10 @@ export function calculateShipping(input: ShippingInput): ShippingOption[] {
   const pacPrice = isFree ? 0 : base;
   const sedexPrice = isFree ? 0 : base + 1800;
 
+  const handling = Math.max(0, Math.floor(input.handlingDays ?? 0));
   return [
-    { carrier: "Correios", service: "PAC", days: 5 + zoneIndex * 2, priceCents: pacPrice, free: isFree },
-    { carrier: "Correios", service: "SEDEX", days: 2 + zoneIndex, priceCents: sedexPrice, free: isFree },
+    { carrier: "Correios", service: "PAC", days: 5 + zoneIndex * 2 + handling, priceCents: pacPrice, free: isFree },
+    { carrier: "Correios", service: "SEDEX", days: 2 + zoneIndex + handling, priceCents: sedexPrice, free: isFree },
     { carrier: "Motoboy/Local", service: "Entrega local", days: 1, priceCents: 0, free: true },
   ];
 }

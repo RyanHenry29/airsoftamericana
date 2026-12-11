@@ -8,23 +8,39 @@ import {
   CheckCircle2,
   ChevronDown,
   Clipboard,
+  CreditCard,
   Eye,
   EyeOff,
   KeyRound,
+  Landmark,
   Loader2,
+  Plug,
   RefreshCw,
   Settings2,
   ShieldCheck,
+  Wallet,
+  type LucideIcon,
 } from "lucide-react";
+
+const PROVIDER_ICONS: Record<ProviderId, LucideIcon> = {
+  mercadopago: Wallet,
+  pagbank: Landmark,
+  cielo: CreditCard,
+};
 import { adminJson, messageOf } from "../../../lib/api";
 import { useGateRedirect } from "../../../lib/useGate";
 import {
+  GENERIC_CREDENTIAL_FIELDS,
   METHOD_LABELS,
   PROVIDERS,
   credentialsForSave,
   formForGateway,
+  genericCredentialsForSave,
   initialCredentials,
+  initialGenericCredentials,
+  isSpecializedProvider,
   validateGateway,
+  validateGenericGateway,
   type CredentialField,
   type Gateway,
   type GatewayForm,
@@ -63,7 +79,7 @@ function OptionSwitch({ id, checked, title, description, onChange }: SwitchProps
 }
 
 type CredentialInputProps = {
-  providerId: ProviderId;
+  providerId: string;
   field: CredentialField;
   value: string;
   hasSavedCredentials: boolean;
@@ -83,6 +99,26 @@ function CredentialInput({
 }: CredentialInputProps) {
   const id = `${providerId}-${field.key}`;
   const hintId = `${id}-hint`;
+
+  if (field.kind === "text") {
+    return (
+      <div className={styles.credentialField}>
+        <label htmlFor={id}>{field.label}</label>
+        <input
+          id={id}
+          className={styles.select}
+          type="text"
+          value={value}
+          autoComplete="off"
+          spellCheck={false}
+          aria-describedby={hintId}
+          placeholder={field.key === "baseUrl" ? "https://api.provedor.com" : undefined}
+          onChange={(event) => onChange(event.target.value)}
+        />
+        <p id={hintId}>{field.hint}</p>
+      </div>
+    );
+  }
 
   if (field.kind === "select") {
     return (
@@ -146,6 +182,28 @@ function LoadingRows() {
   );
 }
 
+type IntegrationsHealth = {
+  generatedAt: string;
+  integrations: {
+    database: { status: string; detail: string };
+    gateway: { status: string; detail: string; enabledProviders: string[]; registeredAdapters: string[]; credentialFailures: Array<{ provider: string; reason: string }> };
+    email: { status: string; detail: string };
+    shipping: { status: string; detail: string };
+  };
+};
+
+function integrationStatusClass(status: string) {
+  if (status === "ok") return styles.statusActive;
+  if (status === "degraded") return styles.credentialsMissing;
+  return styles.integrationBad;
+}
+
+function integrationStatusLabel(status: string): string {
+  if (status === "ok") return "Operante";
+  if (status === "degraded") return "Degradado";
+  return "Falha";
+}
+
 function formatUpdatedAt(value?: string): string | null {
   if (!value) return null;
   const date = new Date(value);
@@ -172,8 +230,22 @@ export default function GatewaysPage() {
   const [form, setForm] = useState<GatewayForm>(() => formForGateway(PROVIDERS[0]!));
   const [credentials, setCredentials] = useState<Record<string, string>>({});
   const [revealed, setRevealed] = useState<Record<string, boolean>>({});
-  const [copied, setCopied] = useState<ProviderId | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
   const [origin, setOrigin] = useState("");
+  const [genericEditing, setGenericEditing] = useState<string | null>(null);
+  const [genericSlug, setGenericSlug] = useState("");
+  const [genericForm, setGenericForm] = useState<GatewayForm>(() => ({
+    enabled: false,
+    isDefault: false,
+    methods: ["pix"],
+    captureAfterReview: false,
+    require3ds: false,
+    pixDiscountPercent: 0,
+  }));
+  const [genericCreds, setGenericCreds] = useState<Record<string, string>>(() => initialGenericCredentials());
+  const [genericError, setGenericError] = useState("");
+  const [genericBusy, setGenericBusy] = useState(false);
+  const [integrations, setIntegrations] = useState<IntegrationsHealth | null>(null);
   useGateRedirect(failure);
 
   useEffect(() => {
@@ -187,6 +259,13 @@ export default function GatewaysPage() {
     try {
       const payload = await adminJson<{ items?: Gateway[] }>("/api/admin/gateways");
       setItems(Array.isArray(payload.items) ? payload.items : []);
+      try {
+        const health = (await adminJson("/api/admin/integrations/health")) as IntegrationsHealth;
+        setIntegrations(health);
+      } catch {
+        // Diagnóstico opcional (ADM-06): a tela segue sem ele se a API antiga não responder.
+        setIntegrations(null);
+      }
       setFailure(null);
     } catch (error) {
       setFailure(error);
@@ -212,19 +291,24 @@ export default function GatewaysPage() {
     [items],
   );
 
+  const genericItems = useMemo(
+    () => items.filter((item) => !isSpecializedProvider(item.provider)),
+    [items],
+  );
+
   const summary = useMemo(() => {
-    const known = items.filter((item) => PROVIDERS.some((provider) => provider.id === item.provider));
-    const active = known.filter((item) => item.enabled);
+    const active = items.filter((item) => item.enabled);
     const defaultItem = active.find((item) => item.isDefault);
     return {
       activeCount: active.length,
-      credentialsCount: known.filter((item) => item.hasCredentials).length,
+      totalProviders: PROVIDERS.length + genericItems.length,
+      credentialsCount: items.filter((item) => item.hasCredentials).length,
       defaultLabel: defaultItem
-        ? PROVIDERS.find((provider) => provider.id === defaultItem.provider)?.label ?? "Não definido"
+        ? PROVIDERS.find((provider) => provider.id === defaultItem.provider)?.label ?? defaultItem.provider
         : "Não definido",
       activeWithoutCredentials: active.some((item) => !item.hasCredentials),
     };
-  }, [items]);
+  }, [items, genericItems.length]);
 
   function openEdit(provider: Provider) {
     const gateway = byProvider(provider.id);
@@ -305,6 +389,128 @@ export default function GatewaysPage() {
     }
   }
 
+  const genericExisting =
+    genericEditing && genericEditing !== "__new__"
+      ? items.find((item) => item.provider === genericEditing)
+      : undefined;
+
+  function openGenericNew() {
+    setGenericSlug("");
+    setGenericForm({
+      enabled: false,
+      isDefault: false,
+      methods: ["pix"],
+      captureAfterReview: false,
+      require3ds: false,
+      pixDiscountPercent: 0,
+    });
+    setGenericCreds(initialGenericCredentials());
+    setGenericError("");
+    setGenericEditing("__new__");
+    setEdit(null);
+  }
+
+  function openGenericEdit(item: Gateway) {
+    setGenericSlug(item.provider);
+    setGenericForm({
+      enabled: item.enabled,
+      isDefault: item.isDefault,
+      methods: (item.methods ?? []).filter(
+        (method): method is PaymentMethod =>
+          method === "pix" || method === "cartao" || method === "boleto",
+      ),
+      captureAfterReview: false,
+      require3ds: false,
+      pixDiscountPercent: item.pixDiscountPercent ?? 0,
+    });
+    setGenericCreds(initialGenericCredentials());
+    setGenericError("");
+    setGenericEditing(item.provider);
+    setEdit(null);
+  }
+
+  function closeGenericEditor() {
+    setGenericEditing(null);
+    setGenericError("");
+    setGenericSlug("");
+    setGenericCreds(initialGenericCredentials());
+    setGenericForm({
+      enabled: false,
+      isDefault: false,
+      methods: [],
+      captureAfterReview: false,
+      require3ds: false,
+      pixDiscountPercent: 0,
+    });
+  }
+
+  function toggleGenericMethod(method: PaymentMethod) {
+    setGenericForm((current) => ({
+      ...current,
+      methods: current.methods.includes(method)
+        ? current.methods.filter((item) => item !== method)
+        : [...current.methods, method],
+    }));
+  }
+
+  async function saveGeneric(event: React.FormEvent) {
+    event.preventDefault();
+    const slug = genericSlug.trim();
+    const validation = validateGenericGateway({
+      slug,
+      enabled: genericForm.enabled,
+      isDefault: genericForm.isDefault,
+      methods: genericForm.methods,
+      credentials: genericCreds,
+      hasCredentials: genericExisting?.hasCredentials ?? false,
+    });
+    if (validation) {
+      setGenericError(validation);
+      return;
+    }
+    setGenericBusy(true);
+    setGenericError("");
+    try {
+      const nextCredentials = genericCredentialsForSave(genericCreds);
+      const payload = await adminJson<{ gateway: Gateway }>(`/api/admin/gateways/${encodeURIComponent(slug)}`, {
+        method: "PUT",
+        body: JSON.stringify({
+          enabled: genericForm.enabled,
+          isDefault: genericForm.isDefault,
+          methods: genericForm.methods,
+          captureAfterReview: false,
+          require3ds: false,
+          ...(nextCredentials ? { credentials: nextCredentials } : {}),
+        }),
+      });
+      if (payload.gateway) {
+        const saved = payload.gateway;
+        setItems((current) =>
+          current.some((item) => item.provider === saved.provider)
+            ? current.map((item) => (item.provider === saved.provider ? saved : item))
+            : [...current, saved],
+        );
+      }
+      setNotice(`Gateway personalizado “${slug}” salvo.`);
+      closeGenericEditor();
+      await load(false);
+    } catch (e) {
+      setFailure(e);
+      setGenericError(messageOf(e, "Falha ao salvar gateway personalizado."));
+    } finally {
+      setGenericBusy(false);
+    }
+  }
+
+  async function copyGenericWebhook(slug: string) {
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}/api/webhooks/${slug}`);
+      setCopied(`generic:${slug}`);
+    } catch {
+      setCopied(null);
+    }
+  }
+
   return (
     <main className={styles.page}>
       <header className={styles.header}>
@@ -330,9 +536,36 @@ export default function GatewaysPage() {
       {!loading ? (
         <dl className={styles.summary} aria-label="Resumo dos recebimentos">
           <div><dt>Provedor padrão</dt><dd>{summary.defaultLabel}</dd></div>
-          <div><dt>Provedores ativos</dt><dd>{summary.activeCount} de {PROVIDERS.length}</dd></div>
-          <div><dt>Com credenciais</dt><dd>{summary.credentialsCount} de {PROVIDERS.length}</dd></div>
+          <div><dt>Provedores ativos</dt><dd>{summary.activeCount}</dd></div>
+          <div><dt>Com credenciais</dt><dd>{summary.credentialsCount}</dd></div>
         </dl>
+      ) : null}
+
+      {!loading && integrations ? (
+        <section className={styles.providerList} aria-labelledby="integrations-title">
+          <div className={styles.genericHeader} style={{ padding: "1rem 1.5rem 0" }}>
+            <div>
+              <h2 id="integrations-title">Saúde das integrações</h2>
+              <p>Gateway, e-mail e frete — atualizado em {formatUpdatedAt(integrations.generatedAt) ?? "agora"}.</p>
+            </div>
+          </div>
+          <div className={styles.integrationRows}>
+            {(
+              [
+                ["Banco de dados", integrations.integrations.database],
+                ["Gateway de pagamento", integrations.integrations.gateway],
+                ["E-mail transacional", integrations.integrations.email],
+                ["Frete (Melhor Envio)", integrations.integrations.shipping],
+              ] as const
+            ).map(([label, info]) => (
+              <div className={styles.integrationRow} key={label}>
+                <strong>{label}</strong>
+                <span className={integrationStatusClass(info.status)}>{integrationStatusLabel(info.status)}</span>
+                <small>{info.detail}</small>
+              </div>
+            ))}
+          </div>
+        </section>
       ) : null}
 
       {notice ? (
@@ -382,6 +615,240 @@ export default function GatewaysPage() {
       ) : null}
 
       {!loading && !(loadError && items.length === 0) ? (
+        <div className={styles.genericBlock}>
+          <div className={styles.genericHeader}>
+            <div>
+              <h2>Gateway personalizado</h2>
+              <p>
+                Qualquer provedor HTTP configurável: URL base, caminhos da API e credenciais ficam cifrados no
+                servidor. Confira antes, por escrito, se o provedor aceita vender réplicas de airsoft.
+              </p>
+            </div>
+            {genericEditing === null && genericItems.length > 0 ? (
+              <button type="button" className={styles.primaryButton} onClick={openGenericNew} disabled={busy !== null}>
+                Adicionar gateway personalizado
+              </button>
+            ) : null}
+          </div>
+
+          <div className={styles.providerList}>
+            {genericItems.map((item) => {
+              const isGenericEdit = genericEditing === item.provider;
+              const configuredMethods = (["pix", "cartao", "boleto"] as PaymentMethod[]).filter((method) =>
+                item.methods?.includes(method),
+              );
+              const updatedAt = formatUpdatedAt(item.updatedAt);
+              return (
+                <section className={styles.provider} key={item.provider} aria-labelledby={`generic-${item.provider}-title`}>
+                  <div className={styles.providerTop}>
+                    <div className={styles.providerIdentity}>
+                      <span className={styles.providerMark} aria-hidden="true"><Plug size={18} strokeWidth={1.8} /></span>
+                      <div>
+                        <div className={styles.providerTitleLine}>
+                          <h2 id={`generic-${item.provider}-title`}>{item.provider}</h2>
+                          {item.isDefault && item.enabled ? <span className={styles.defaultLabel}>Padrão da loja</span> : null}
+                        </div>
+                        <p>Gateway genérico — chamadas HTTP configuradas pelo lojista.</p>
+                        <div className={styles.statusLine}>
+                          <span className={item.enabled ? styles.statusActive : styles.statusInactive}>
+                            <i aria-hidden="true" />{item.enabled ? "Ativo" : "Inativo"}
+                          </span>
+                          <span className={item.hasCredentials ? styles.credentialsSaved : styles.credentialsMissing}>
+                            {item.hasCredentials ? "Credenciais salvas" : "Credenciais pendentes"}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                    <div className={styles.providerMethods}>
+                      <span>Métodos configurados</span>
+                      {configuredMethods.length > 0 ? (
+                        <ul>
+                          {configuredMethods.map((method) => (
+                            <li key={method}><Check size={13} aria-hidden />{METHOD_LABELS[method]}</li>
+                          ))}
+                        </ul>
+                      ) : <strong>Nenhum método selecionado</strong>}
+                      {updatedAt ? <small>Atualizado em {updatedAt}</small> : null}
+                    </div>
+                    <button
+                      type="button"
+                      className={isGenericEdit ? styles.configureButtonOpen : styles.configureButton}
+                      onClick={() => (isGenericEdit ? closeGenericEditor() : openGenericEdit(item))}
+                      aria-expanded={isGenericEdit}
+                      aria-controls="generic-settings"
+                    >
+                      <Settings2 size={16} aria-hidden />
+                      {isGenericEdit ? "Fechar" : "Configurar"}
+                      <ChevronDown size={15} className={isGenericEdit ? styles.chevronOpen : undefined} aria-hidden />
+                    </button>
+                  </div>
+                </section>
+              );
+            })}
+
+            {genericItems.length === 0 && genericEditing === null ? (
+              <section className={styles.provider} aria-labelledby="generic-add-title">
+                <div className={styles.providerTop}>
+                  <div className={styles.providerIdentity}>
+                    <span className={styles.providerMark} aria-hidden="true"><Plug size={18} strokeWidth={1.8} /></span>
+                    <div>
+                      <div className={styles.providerTitleLine}>
+                        <h2 id="generic-add-title">Outro gateway (personalizado)</h2>
+                      </div>
+                      <p>Conecte qualquer outro provedor HTTP: URL base, caminhos da API e credenciais cifradas no servidor.</p>
+                      <div className={styles.statusLine}>
+                        <span className={styles.credentialsMissing}><i aria-hidden="true" />Nenhum cadastrado</span>
+                      </div>
+                    </div>
+                  </div>
+                  <button type="button" className={styles.configureButton} onClick={openGenericNew} disabled={busy !== null}>
+                    <Settings2 size={16} aria-hidden /> Adicionar
+                  </button>
+                </div>
+              </section>
+            ) : null}
+
+            {genericEditing !== null ? (
+              <form id="generic-settings" className={styles.settingsForm} onSubmit={(event) => void saveGeneric(event)}>
+                <div className={styles.formIntro}>
+                  <div>
+                    <span>Gateway genérico (PAG-01)</span>
+                    <h3>{genericExisting ? genericExisting.provider : "Novo gateway personalizado"}</h3>
+                  </div>
+                  <p>Revise operação, conexão e credenciais antes de salvar.</p>
+                </div>
+
+                <div className={styles.formGrid}>
+                  <fieldset className={styles.formSection}>
+                    <legend>Operação no checkout</legend>
+                    <div className={styles.credentialField}>
+                      <label htmlFor="generic-slug">Identificador do provedor</label>
+                      <input
+                        id="generic-slug"
+                        className={styles.select}
+                        type="text"
+                        value={genericSlug}
+                        disabled={genericEditing !== "__new__"}
+                        autoComplete="off"
+                        spellCheck={false}
+                        placeholder="ex.: meu_gateway"
+                        onChange={(event) => setGenericSlug(event.target.value.toLowerCase())}
+                      />
+                      <p>Minúsculas, números, hífen ou underscore. Vira a URL de webhook abaixo.</p>
+                    </div>
+                    <OptionSwitch
+                      id="generic-enabled"
+                      checked={genericForm.enabled}
+                      title="Provedor ativo"
+                      description="Permite que o adaptador seja escolhido para novas cobranças."
+                      onChange={(enabled) => setGenericForm({ ...genericForm, enabled, isDefault: enabled ? genericForm.isDefault : false })}
+                    />
+                    <OptionSwitch
+                      id="generic-default"
+                      checked={genericForm.isDefault}
+                      title="Usar como padrão"
+                      description="Tem prioridade sobre os demais provedores ativos."
+                      onChange={(isDefault) => setGenericForm({ ...genericForm, isDefault, enabled: isDefault || genericForm.enabled })}
+                    />
+                    <div className={styles.methodsField}>
+                      <span className={styles.fieldLabel}>Métodos aceitos</span>
+                      <div className={styles.methodChoices}>
+                        {(["pix", "cartao", "boleto"] as PaymentMethod[]).map((method) => (
+                          <label key={method}>
+                            <input
+                              type="checkbox"
+                              checked={genericForm.methods.includes(method)}
+                              onChange={() => toggleGenericMethod(method)}
+                            />
+                            <span>{METHOD_LABELS[method]}</span>
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+                  </fieldset>
+
+                  <fieldset className={styles.formSection}>
+                    <legend>Notificações do provedor</legend>
+                    <div className={styles.webhookField}>
+                      <span className={styles.fieldLabel}>URL para notificações do provedor</span>
+                      <code>{`${origin}/api/webhooks/${genericSlug.trim() || "seu-provedor"}`}</code>
+                      <button
+                        type="button"
+                        onClick={() => void copyGenericWebhook(genericSlug.trim())}
+                        disabled={!genericSlug.trim()}
+                      >
+                        {copied === `generic:${genericSlug.trim()}` ? <Check size={15} aria-hidden /> : <Clipboard size={15} aria-hidden />}
+                        {copied === `generic:${genericSlug.trim()}` ? "URL copiada" : "Copiar URL do webhook"}
+                      </button>
+                      <small>
+                        O adaptador genérico confirma cada pagamento consultando o provedor (nunca aprova só pelo
+                        aviso). Mapeamentos avançados de campos podem ser ajustados pela API de gateways.
+                      </small>
+                    </div>
+                  </fieldset>
+                </div>
+
+                <fieldset className={styles.credentialsSection}>
+                  <legend><KeyRound size={17} aria-hidden /> Conexão e credenciais</legend>
+                  <div className={styles.credentialsNotice}>
+                    <ShieldCheck size={18} aria-hidden />
+                    <p>
+                      {genericExisting?.hasCredentials
+                        ? "Deixe URL base e chave vazias para manter as credenciais atuais. Para substituir, preencha as duas juntas — campos opcionais vazios são apagados na substituição."
+                        : "Preencha URL base e chave de API. Os valores são enviados uma única vez, cifrados e nunca retornam para esta tela."}
+                    </p>
+                  </div>
+                  <div className={styles.credentialsGrid}>
+                    {GENERIC_CREDENTIAL_FIELDS.map((field) => (
+                      <CredentialInput
+                        key={field.key}
+                        providerId="generic"
+                        field={field}
+                        value={genericCreds[field.key] ?? ""}
+                        hasSavedCredentials={genericExisting?.hasCredentials ?? false}
+                        revealed={Boolean(revealed[`generic-${field.key}`])}
+                        onReveal={() => setRevealed((current) => ({
+                          ...current,
+                          [`generic-${field.key}`]: !current[`generic-${field.key}`],
+                        }))}
+                        onChange={(value) => setGenericCreds((current) => ({ ...current, [field.key]: value }))}
+                      />
+                    ))}
+                  </div>
+                </fieldset>
+
+                {genericError ? (
+                  <div className={`${styles.notice} ${styles.noticeError}`} role="alert">
+                    <AlertCircle size={19} aria-hidden /><p>{genericError}</p>
+                  </div>
+                ) : null}
+
+                <div className={styles.formActions}>
+                  <p>As alterações entram em vigor somente após a confirmação do servidor.</p>
+                  <div>
+                    <button type="button" className={styles.cancelButton} onClick={closeGenericEditor} disabled={genericBusy}>
+                      Cancelar
+                    </button>
+                    <button type="submit" className={styles.primaryButton} disabled={genericBusy || busy !== null}>
+                      {genericBusy ? <Loader2 size={17} className={styles.spin} aria-hidden /> : <Check size={17} aria-hidden />}
+                      {genericBusy ? "Salvando gateway" : "Salvar gateway personalizado"}
+                    </button>
+                  </div>
+                </div>
+              </form>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+{!loading && !(loadError && items.length === 0) ? (
+        <div className={styles.genericHeader} style={{ marginTop: "1.5rem" }}>
+          <div>
+            <h2>Provedores oficiais</h2>
+            <p>Adaptadores integrados ao sistema. Qualquer outro provedor entra pelo gateway personalizado acima.</p>
+          </div>
+        </div>
+      ) : null}
+      {!loading && !(loadError && items.length === 0) ? (
         <div className={styles.providerList}>
           {PROVIDERS.map((provider) => {
             const gateway = byProvider(provider.id);
@@ -391,12 +858,13 @@ export default function GatewaysPage() {
               : [];
             const updatedAt = formatUpdatedAt(gateway?.updatedAt);
             const webhookUrl = `${origin}/api/webhooks/${provider.id}`;
+            const ProviderIcon = PROVIDER_ICONS[provider.id];
 
             return (
               <section className={styles.provider} key={provider.id} aria-labelledby={`${provider.id}-title`}>
                 <div className={styles.providerTop}>
                   <div className={styles.providerIdentity}>
-                    <span className={styles.providerMark} aria-hidden="true">{provider.shortLabel}</span>
+                    <span className={styles.providerMark} aria-hidden="true"><ProviderIcon size={18} strokeWidth={1.8} /></span>
                     <div>
                       <div className={styles.providerTitleLine}>
                         <h2 id={`${provider.id}-title`}>{provider.label}</h2>
@@ -601,6 +1069,7 @@ export default function GatewaysPage() {
           })}
         </div>
       ) : null}
-    </main>
+
+          </main>
   );
 }

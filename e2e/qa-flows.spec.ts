@@ -76,9 +76,14 @@ async function adminLogin(page: Page, email = "admin-mfa@e2e.local", secretEnv =
       try {
         await page.getByLabel(/código/i).fill(code, { timeout: 45_000 });
       } catch {
+        // O verify auto-envia ao completar o código: se o fill navegou para o
+        // painel, o input já não existe — cair no fallback esperaria para sempre.
+        if (!page.url().includes("/mfa/verify") && !page.url().includes("/login")) { ok = true; break; }
         await page.locator('input[autocomplete="one-time-code"], input[inputmode="numeric"]').first().fill(code, { timeout: 60_000 });
       }
-      await page.getByRole("button", { name: /verificar|entrar|confirmar/i }).first().click();
+      if (page.url().includes("/mfa/verify")) {
+        await page.getByRole("button", { name: /verificar|entrar|confirmar/i }).first().click().catch(() => undefined);
+      }
       await page.waitForTimeout(2500);
       ok = !page.url().includes("/mfa/verify");
       if (!ok) await page.waitForTimeout(5000);
@@ -247,17 +252,26 @@ test.describe.serial("QA fluxos reais", () => {
     await page.waitForLoadState("networkidle").catch(() => undefined);
     await addDemoToCart(page);
     await page.goto(`${STORE}/checkout`);
+    await page.waitForLoadState("networkidle").catch(() => undefined);
     const cookieBtn = page.getByRole("button", { name: /recusar/i });
     if ((await cookieBtn.count()) > 0) await cookieBtn.first().click().catch(() => undefined);
     const cartAfterCookie = await (await page.request.get(`${API}/api/cart`)).json().catch(() => ({}));
     console.log("CART_AFTER_COOKIE:", JSON.stringify(cartAfterCookie).slice(0, 300));
-    await page.getByLabel(/Seu e-mail/).fill(customerEmail);
+    // Seletor NÃO pode ser getByLabel(/Seu e-mail/): o rodapé tem aria-label igual
+    // (newsletter) e existe no HTML antes do campo de convidado montar via /auth/me.
+    await expect(page.locator("#guest-email")).toBeVisible({ timeout: 20000 });
+    await page.locator("#guest-email").fill(customerEmail);
+    await expect.poll(async () => page.locator("#guest-email").inputValue().catch(() => "")).toBe(customerEmail);
+    const emailVal = async (tag: string) => console.log(tag, JSON.stringify(await page.locator("#guest-email").inputValue().catch(() => "ERR")));
+    await emailVal("EMAIL_AFTER_FILL");
     // Nascimento só aparece com item 18+ no carrinho (demo não é) — condicional.
     const dob = page.getByLabel(/Data de nascimento/);
     if ((await dob.count()) > 0) await dob.fill("1990-01-01");
     await page.getByLabel(/Quem vai receber/).fill("Cliente QA");
     await page.getByLabel(/CEP/).fill("13010-000");
+    await emailVal("EMAIL_AFTER_CEP_FILL");
     await page.waitForTimeout(2500);
+    await emailVal("EMAIL_AFTER_CEP_WAIT");
     await page.getByLabel(/Número/).fill("123");
     // Autofill por CEP pode não vir (rede): completa o mínimo se vier vazio.
     const rua = page.getByLabel(/Rua/);
@@ -269,6 +283,7 @@ test.describe.serial("QA fluxos reais", () => {
     const bairro = page.getByLabel(/Bairro/);
     if ((await bairro.count()) > 0 && !(await bairro.inputValue().catch(() => ""))) await bairro.fill("Centro");
     await page.locator("#coupon").fill(couponCode);
+    await emailVal("EMAIL_AFTER_COUPON");
     const cartAfterCep = await (await page.request.get(`${API}/api/cart`)).json().catch(() => ({}));
     console.log("CART_AFTER_CEP_COUPON:", JSON.stringify(cartAfterCep).slice(0, 300));
     await page.getByLabel(/Li e aceito os termos/).check();
@@ -359,6 +374,7 @@ test.describe.serial("QA fluxos reais", () => {
     await page.waitForLoadState("networkidle").catch(() => undefined);
     await addDemoToCart(page);
     await page.goto(`${STORE}/checkout`);
+    await page.waitForLoadState("networkidle").catch(() => undefined);
     const cookieBtn2 = page.getByRole("button", { name: /recusar/i });
     if ((await cookieBtn2.count()) > 0) await cookieBtn2.first().click().catch(() => undefined);
     // logado: e-mail/dados pré-preenchidos pela conta; só endereço e boleto
@@ -380,7 +396,7 @@ test.describe.serial("QA fluxos reais", () => {
     await page.getByLabel(/Li e aceito os termos/).check().catch(() => undefined);
     const boleto = page.getByLabel(/boleto/i).first();
     if ((await boleto.count()) > 0) await boleto.click().catch(() => undefined);
-    const emailField = page.getByLabel(/Seu e-mail/);
+    const emailField = page.locator("#guest-email");
     if ((await emailField.count()) > 0 && !(await emailField.inputValue().catch(() => ""))) {
       await emailField.fill(`qa2-${RUN}@e2e.local`);
     }

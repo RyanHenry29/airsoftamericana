@@ -1,46 +1,54 @@
-import type { Metadata } from "next";
+﻿import type { Metadata } from "next";
 import { Header } from "../components/Header";
+import { SiteFooter } from "../components/SiteFooter";
+import { CheckoutStepper } from "../components/CheckoutStepper";
 import { CheckoutForm } from "./CheckoutForm";
+import { Lock, ShieldCheck, Truck } from "lucide-react";
+import { storeGet, type CommercialSettings } from "../lib/store";
 
-// Tela de sessão: URL de fluxo, fora do índice (noindex próprio — o
-// robots.txt deixa o caminho rastreável para o crawler ler a diretiva).
-// Title/desc são para a aba do cliente.
 export const metadata: Metadata = {
   title: "Finalizar compra",
-  description: "Confira seus dados e siga para o pagamento — última etapa do pedido na Airsoft Americana.",
+  description: "Confira seus dados e siga para o pagamento - última etapa do pedido na Airsoft Americana.",
   alternates: { canonical: "/checkout" },
   robots: { index: false, follow: false },
 };
 
-export default function CheckoutPage() {
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+
+export default async function CheckoutPage() {
+  const settings = await storeGet<CommercialSettings>(`${API_URL}/api/store/settings`, {
+    installments: 3, installment_interest_free: true, pix_discount_percent: 7, free_shipping_from_cents: 0,
+    address: { street: "", district: "", city: "Americana", state: "SP", zip: "" }, service_hours: "",
+  } as CommercialSettings);
   return (
     <main className="min-h-screen bg-background text-foreground">
       <Header />
 
-      <div className="mx-auto max-w-6xl px-5 pb-24">
-        <nav
-          aria-label="Etapas do checkout"
-          className="font-mono text-[0.75rem] uppercase tracking-[0.15em] text-muted-foreground mb-12 flex items-center gap-2"
-        >
-          <span className="text-primary font-bold">1</span>
-          <span className="font-bold">Carrinho</span>
-          <span className="text-primary font-bold mx-2">2</span>
-          <span className="text-foreground font-bold" aria-current="step">
-            Checkout
-          </span>
-          <span className="font-bold mx-2">3</span>
-          <span className="font-bold">Pagamento</span>
-        </nav>
+      <div className="mx-auto max-w-6xl px-5 pb-24 pt-6">
+        <CheckoutStepper current="checkout" />
 
-        <span className="font-mono text-xs uppercase tracking-widest text-primary block mb-4">
-          Confira seus dados
-        </span>
-        <h1 className="font-display font-black text-[clamp(3rem,8vw,5rem)] uppercase leading-none tracking-tighter mb-16">
-          Checkout
-        </h1>
+        <div className="mb-10 flex flex-col gap-5 border-b border-border pb-8 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <span className="mb-3 block font-mono text-xs uppercase tracking-[0.24em] text-primary">
+              Entrega e pagamento
+            </span>
+            <h1 className="font-display text-[clamp(2.2rem,5vw,4rem)] font-black uppercase leading-[0.92] tracking-tight">
+              Finalizar compra
+            </h1>
+            <p className="mt-3 max-w-xl text-sm text-muted-foreground">
+              Seus dados ficam protegidos. Confira o endereço, escolha a entrega e confirme o pagamento.
+            </p>
+          </div>
+          <ul className="flex flex-wrap gap-x-6 gap-y-3 text-[0.72rem] font-mono uppercase tracking-[0.14em] text-muted-foreground" aria-label="Garantias da compra">
+            <li className="flex items-center gap-2"><Lock size={14} className="text-primary" aria-hidden="true" />Dados protegidos</li>
+            <li className="flex items-center gap-2"><ShieldCheck size={14} className="text-primary" aria-hidden="true" />Compra confirmada pelo servidor</li>
+            <li className="flex items-center gap-2"><Truck size={14} className="text-primary" aria-hidden="true" />Rastreio na sua conta</li>
+          </ul>
+        </div>
 
         <CheckoutForm />
       </div>
+      <SiteFooter settings={settings} />
     </main>
   );
 }

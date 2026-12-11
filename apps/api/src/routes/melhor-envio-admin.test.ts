@@ -134,6 +134,8 @@ beforeEach(async () => {
   await db.execute(`DELETE FROM "order_status_history"`);
   await db.execute(`DELETE FROM "order_items"`);
   await db.execute(`DELETE FROM "orders"`);
+  await db.execute(`DELETE FROM "cart_items"`);
+  await db.execute(`DELETE FROM "carts"`);
   await db.execute(`DELETE FROM "inventory"`);
   await db.execute(`DELETE FROM "product_variants"`);
   await db.execute(`DELETE FROM "products"`);

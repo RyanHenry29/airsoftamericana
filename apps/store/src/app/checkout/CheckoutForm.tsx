@@ -37,6 +37,7 @@ export function CheckoutForm() {
   const [cartAgeRestricted, setCartAgeRestricted] = useState(false);
   const [subtotalCents, setSubtotalCents] = useState(0);
   const [needLogin, setNeedLogin] = useState(false);
+  const [meChecked, setMeChecked] = useState(false);
   const [guestEmail, setGuestEmail] = useState("");
   const [birthDate, setBirthDate] = useState("");
   const [data, setData] = useState({
@@ -171,7 +172,7 @@ export function CheckoutForm() {
           // Sem endereço salvo, ao menos o nome da conta pré-preenche o destinatário.
           setData((d) => ({ ...d, recipient: d.recipient || ((meJson.customer as { name?: string } | undefined)?.name ?? "") }));
         }
-      } catch { setNeedLogin(true); }
+      } catch { setNeedLogin(true); } finally { setMeChecked(true); }
     }
     load();
   }, []);
@@ -341,7 +342,7 @@ export function CheckoutForm() {
         <section className="checkout-section" aria-labelledby="endereco-title">
           <h2 id="endereco-title" className="checkout-section__title">Endereço de entrega</h2>
           <div className="checkout-grid">
-            {needLogin && (
+            {needLogin && meChecked && (
               <div className="checkout-field">
                 <label htmlFor="guest-email" className="checkout-label">Seu e-mail</label>
                 <input id="guest-email" type="email" className="checkout-input" autoComplete="email" inputMode="email" spellCheck={false} value={guestEmail} onChange={(e) => setGuestEmail(e.target.value)} required />

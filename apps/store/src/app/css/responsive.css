@@ -288,6 +288,17 @@ h1, h2, h3, h4, p, a, li, span {
   .sec-link { display: inline-flex; align-items: center; min-height: 44px; }
   .footer__link { display: flex; align-items: center; min-height: 44px; }
   .cookie-consent__btn { min-height: 48px; }
+  .cookie-consent__link { display: inline-flex; align-items: center; min-height: 44px; }
+  .guia-link { display: inline-flex; align-items: center; min-height: 44px; font-size: 0.8125rem; }
+  .orientacao-link { display: inline-flex; align-items: center; min-height: 44px; font-size: 0.8125rem; }
+  /* Canais de atendimento: o link é o corpo do item (ícone + título + link),
+     não um trecho de frase — alvo próprio, então precisa de área de toque. */
+  .inst-facts a { display: inline-flex; align-items: center; min-height: 44px; }
+  .buy__qty button,
+  .buy__qty input { min-width: 44px; min-height: 44px; }
+  .omodal__qty button,
+  .omodal__qty input { min-width: 44px; min-height: 44px; }
+  .cart__qty-btn { min-width: 44px; min-height: 44px; }
 
   /* Total + ação sempre visíveis no checkout e na PDP (polegar, sem rolar). */
   .checkout-stickybar,
@@ -351,12 +362,14 @@ h1, h2, h3, h4, p, a, li, span {
   .cart__item-info { grid-area: info; }
   .cart__item-qty { grid-area: qty; }
   .cart__item-total { grid-area: total; min-width: 0; }
-  .cart__item-title { overflow-wrap: normal; }
+  .cart__item-title { overflow-wrap: normal; display: inline-flex; align-items: center; min-height: 44px; }
   .cart__qty-btn,
   .cart__remove-btn { min-width: 44px; min-height: 44px; }
 
-  /* Menu mobile: categorias em acordeão (nativo, sem JS novo) + rolagem própria. */
-  .header-mobile { max-height: calc(100dvh - var(--header-h, 120px)); overflow-y: auto; }
+  /* Menu mobile: categorias em acordeão (nativo, sem JS novo). A gaveta é
+     fixed sob o header (layout.css) — sem max-height aqui: com o painel
+     em fluxo ele encolhia quando --header-h era medido com o menu aberto. */
+  .header-mobile { overflow-y: auto; overscroll-behavior: contain; }
   .header-mobile__details > summary {
     display: flex;
     align-items: center;

@@ -652,11 +652,14 @@
   color: var(--dim);
 }
 .blog-article__cover {
+  position: relative;
+  aspect-ratio: 16 / 8;
+  overflow: hidden;
   margin-bottom: 2rem;
   border: 1px solid var(--line);
   line-height: 0;
 }
-.blog-article__cover img { width: 100%; height: auto; display: block; }
+.blog-article__cover img { object-fit: cover; }
 .blog-article__body p {
   margin: 0 0 1.25rem;
   font-size: 1rem;
@@ -724,3 +727,59 @@
 .compare-table tbody tr:last-child th,
 .compare-table tbody tr:last-child td { border-bottom: 0; }
 .compare-table tbody tr:hover td { background: rgb(122 154 90 / 0.04); }
+
+/* ── Checkout stepper (Nike-style clarity, Airsoft identity) ── */
+.checkout-stepper { margin: 0 0 2.5rem; }
+.checkout-stepper__list {
+  list-style: none; margin: 0; padding: 0;
+  display: flex; align-items: flex-start; gap: 0;
+}
+.checkout-stepper__item {
+  display: flex; align-items: flex-start; gap: 0;
+  flex: 1 1 0; min-width: 0; position: relative;
+}
+.checkout-stepper__item:last-child { flex: 0 0 auto; }
+.checkout-stepper__link {
+  display: inline-flex; align-items: center; gap: 0.75rem;
+  text-decoration: none; min-width: 0; position: relative; z-index: 1;
+  background: var(--bg); padding-right: 1rem;
+}
+.checkout-stepper__num {
+  width: 32px; height: 32px; flex: 0 0 32px;
+  display: grid; place-items: center;
+  border: 1px solid var(--line);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em;
+  color: var(--muted); background: var(--surface);
+  transition: color .2s ease, border-color .2s ease, background-color .2s ease;
+}
+.checkout-stepper__label {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.72rem; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.14em; color: var(--muted);
+  white-space: nowrap;
+}
+.checkout-stepper__line {
+  flex: 1 1 auto; height: 1px; background: var(--line);
+  margin-top: 16px; margin-right: 1rem; min-width: 24px;
+}
+.checkout-stepper__item.is-current .checkout-stepper__num {
+  color: #000; background: var(--primary); border-color: var(--primary);
+}
+.checkout-stepper__item.is-current .checkout-stepper__label { color: var(--fg); }
+.checkout-stepper__item.is-done .checkout-stepper__num {
+  color: var(--primary); border-color: color-mix(in srgb, var(--primary) 55%, var(--line));
+  background: color-mix(in srgb, var(--primary) 10%, transparent);
+}
+.checkout-stepper__item.is-done .checkout-stepper__label { color: var(--fg); }
+.checkout-stepper__item.is-done .checkout-stepper__line { background: color-mix(in srgb, var(--primary) 45%, var(--line)); }
+a.checkout-stepper__link:hover .checkout-stepper__label { color: var(--primary); }
+a.checkout-stepper__link:focus-visible { outline: 2px solid var(--primary); outline-offset: 4px; }
+
+@media (max-width: 640px) {
+  .checkout-stepper__label { font-size: 0.64rem; letter-spacing: 0.1em; white-space: normal; line-height: 1.3; }
+  .checkout-stepper__link { gap: 0.55rem; padding-right: 0.5rem; }
+  .checkout-stepper__line { margin-right: 0.5rem; min-width: 12px; }
+  .checkout-stepper__num { width: 28px; height: 28px; flex-basis: 28px; }
+  .checkout-stepper__line { margin-top: 14px; }
+}

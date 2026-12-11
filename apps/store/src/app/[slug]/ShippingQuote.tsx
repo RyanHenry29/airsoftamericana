@@ -105,7 +105,7 @@ export function ShippingQuote({
                 {o.carrier} <strong>{o.service}</strong>
               </span>
               <span className="ship__days">
-                {o.days} {o.days === 1 ? "dia útil" : "dias úteis"}
+                {o.service === "Retirar na loja" ? "retire na loja" : `${o.days} ${o.days === 1 ? "dia útil" : "dias úteis"}`}
               </span>
               <span className="ship__price">{o.free ? "Grátis" : brl(o.priceCents)}</span>
             </li>

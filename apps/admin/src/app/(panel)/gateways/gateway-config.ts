@@ -29,7 +29,7 @@ export type CredentialField = {
   key: string;
   label: string;
   hint: string;
-  kind: "secret" | "select";
+  kind: "secret" | "select" | "text";
   options?: Array<{ value: string; label: string }>;
 };
 
@@ -193,6 +193,169 @@ export function validateGateway(
     }
   }
   return null;
+}
+
+/** Campos do gateway genérico (PAG-01): ordem = ordem dos campos na tela. */
+export const GENERIC_CREDENTIAL_FIELDS: CredentialField[] = [
+  {
+    key: "baseUrl",
+    label: "URL base da API",
+    hint: "Base das chamadas HTTP do provedor, ex.: https://api.provedor.com.",
+    kind: "text",
+  },
+  {
+    key: "apiKey",
+    label: "Chave de API",
+    hint: "Credencial principal enviada ao provedor. Gravada cifrada no servidor.",
+    kind: "secret",
+  },
+  {
+    key: "accountId",
+    label: "ID da conta (opcional)",
+    hint: "Identificador do estabelecimento, quando o provedor ecoa a conta no webhook.",
+    kind: "text",
+  },
+  {
+    key: "webhookSecret",
+    label: "Segredo do webhook (opcional)",
+    hint: "Chave do HMAC-SHA256 das notificações. Sem segredo nem chave, a assinatura usa a chave de API.",
+    kind: "secret",
+  },
+  {
+    key: "webhookSignatureHeader",
+    label: "Cabeçalho da assinatura (opcional)",
+    hint: "Nome do header com a assinatura, ex.: x-signature. Padrão do adaptador quando vazio.",
+    kind: "text",
+  },
+  {
+    key: "createPaymentPath",
+    label: "Caminho de criação (opcional)",
+    hint: "Ex.: /v1/payments. Padrão do adaptador quando vazio.",
+    kind: "text",
+  },
+  {
+    key: "capturePath",
+    label: "Caminho de captura (opcional)",
+    hint: "Com {id} no lugar do identificador, ex.: /v1/payments/{id}/capture.",
+    kind: "text",
+  },
+  {
+    key: "refundPath",
+    label: "Caminho de estorno (opcional)",
+    hint: "Com {id} no lugar do identificador, ex.: /v1/payments/{id}/refund.",
+    kind: "text",
+  },
+  {
+    key: "queryPath",
+    label: "Caminho de consulta (opcional)",
+    hint: "Com {id} no lugar do identificador transacional.",
+    kind: "text",
+  },
+  {
+    key: "queryByOrderPath",
+    label: "Caminho por pedido (opcional)",
+    hint: "Com {id} no lugar do nosso número de pedido, para reconciliação.",
+    kind: "text",
+  },
+  {
+    key: "environment",
+    label: "Ambiente",
+    hint: "Em produção, sandbox é recusado pelo servidor (AUD-02).",
+    kind: "select",
+    options: [
+      { value: "production", label: "Produção" },
+      { value: "sandbox", label: "Sandbox — homologação" },
+    ],
+  },
+];
+
+export function isSpecializedProvider(provider: string): boolean {
+  return PROVIDERS.some((item) => item.id === provider);
+}
+
+export function initialGenericCredentials(): Record<string, string> {
+  return Object.fromEntries(
+    GENERIC_CREDENTIAL_FIELDS.map((field) => [
+      field.key,
+      field.kind === "select" ? field.options?.[0]?.value ?? "" : "",
+    ]),
+  );
+}
+
+const GENERIC_SLUG_PATTERN = /^[a-z][a-z0-9_-]{1,30}$/;
+
+export function validateGenericGateway(args: {
+  slug: string;
+  enabled: boolean;
+  isDefault: boolean;
+  methods: PaymentMethod[];
+  credentials: Record<string, string>;
+  hasCredentials: boolean;
+}): string | null {
+  const { slug, enabled, isDefault, methods, credentials, hasCredentials } = args;
+  if (!GENERIC_SLUG_PATTERN.test(slug) || slug === "sandbox" || isSpecializedProvider(slug)) {
+    return "Use letras minúsculas, números, hífen ou underscore no identificador (2 a 31 caracteres). “sandbox” é reservado aos testes internos.";
+  }
+  if (isDefault && !enabled) {
+    return "Ative o provedor antes de defini-lo como padrão.";
+  }
+  if (enabled && methods.length === 0) {
+    return "Selecione ao menos um método de pagamento para ativar o provedor.";
+  }
+  const baseUrl = credentials.baseUrl?.trim() ?? "";
+  const apiKey = credentials.apiKey?.trim() ?? "";
+  const replacing = Boolean(baseUrl || apiKey);
+  if (replacing && (!baseUrl || !apiKey)) {
+    return "URL base e chave de API são obrigatórias juntas para substituir as credenciais.";
+  }
+  if (baseUrl) {
+    try {
+      const parsed = new URL(baseUrl);
+      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") throw new Error("protocolo");
+    } catch {
+      return "Informe uma URL base válida (http ou https) do provedor.";
+    }
+  }
+  const environment = credentials.environment?.trim() ?? "";
+  if (environment && environment !== "production" && environment !== "sandbox") {
+    return "Selecione Produção ou Sandbox (homologação) no ambiente.";
+  }
+  if (enabled && !hasCredentials && !replacing) {
+    return "Informe URL base e chave de API antes de ativar o provedor.";
+  }
+  return null;
+}
+
+export function genericCredentialsForSave(
+  credentials: Record<string, string>,
+): Record<string, string> | undefined {
+  const baseUrl = credentials.baseUrl?.trim() ?? "";
+  const apiKey = credentials.apiKey?.trim() ?? "";
+  if (!baseUrl && !apiKey) return undefined;
+  if (!baseUrl || !apiKey) return undefined;
+  try {
+    const parsed = new URL(baseUrl);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return undefined;
+  } catch {
+    return undefined;
+  }
+  const result: Record<string, string> = { baseUrl, apiKey };
+  for (const key of [
+    "accountId",
+    "webhookSecret",
+    "webhookSignatureHeader",
+    "createPaymentPath",
+    "capturePath",
+    "refundPath",
+    "queryPath",
+    "queryByOrderPath",
+  ]) {
+    const value = credentials[key]?.trim() ?? "";
+    if (value) result[key] = value;
+  }
+  const environment = credentials.environment?.trim() ?? "";
+  if (environment === "production" || environment === "sandbox") result.environment = environment;
+  return result;
 }
 
 export function credentialsForSave(

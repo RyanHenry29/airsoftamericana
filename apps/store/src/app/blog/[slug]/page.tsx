@@ -2,6 +2,7 @@
 // Artigo do blog: conteúdo em parágrafos, metadados de publicação e leitura relacionada.
 // Slug inexistente ou não publicado responde notFound() — nunca um artigo fabricado.
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Header } from "../../components/Header";
@@ -78,8 +79,14 @@ export default async function BlogPostPage({ params }: Props) {
 
         {post.coverImage ? (
           <div className="blog-article__cover">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={post.coverImage} alt={post.title} loading="lazy" decoding="async" />
+            <Image
+              src={post.coverImage}
+              alt={post.title}
+              fill
+              sizes="(max-width: 768px) 100vw, 720px"
+              className="blog-article__cover-img"
+              priority
+            />
           </div>
         ) : null}
 
