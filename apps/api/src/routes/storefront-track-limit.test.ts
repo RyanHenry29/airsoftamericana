@@ -30,6 +30,9 @@ async function buildApp() {
 }
 
 beforeAll(async () => {
+  // O teste forja x-real-ip por IP: liga o gate de proxy explicitamente
+  // (em produção quem liga é a borda da Vercel via VERCEL=1).
+  process.env.TRUST_PROXY_HEADERS = "1";
   db = await getDb();
   await migrate(db);
 });
