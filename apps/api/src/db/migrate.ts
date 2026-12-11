@@ -1495,6 +1495,29 @@ export const MIGRATION_STEPS: MigrationStep[] = [
       `ALTER TABLE "customers" ADD COLUMN IF NOT EXISTS "token_version" integer NOT NULL DEFAULT 0;`,
     ],
   },
+  {
+    name: "046_fk_indexes",
+    description:
+      "Índices nas FKs que estavam sem cobertura (auditoria de schema): lookups por pedido/cliente/ator em reviews, perguntas, drafts e tabelas de auditoria/fraude. Idempotente; aplicado também cirurgicamente em produção.",
+    statements: [
+      `CREATE INDEX IF NOT EXISTS "product_reviews_order_id_idx" ON "product_reviews" ("order_id");`,
+      `CREATE INDEX IF NOT EXISTS "product_reviews_moderated_by_idx" ON "product_reviews" ("moderated_by");`,
+      `CREATE INDEX IF NOT EXISTS "product_questions_customer_id_idx" ON "product_questions" ("customer_id");`,
+      `CREATE INDEX IF NOT EXISTS "product_questions_answered_by_idx" ON "product_questions" ("answered_by");`,
+      `CREATE INDEX IF NOT EXISTS "product_questions_moderated_by_idx" ON "product_questions" ("moderated_by");`,
+      `CREATE INDEX IF NOT EXISTS "ai_drafts_product_id_idx" ON "ai_drafts" ("product_id");`,
+      `CREATE INDEX IF NOT EXISTS "admin_invites_created_by_idx" ON "admin_invites" ("created_by");`,
+      `CREATE INDEX IF NOT EXISTS "inventory_movements_user_id_idx" ON "inventory_movements" ("user_id");`,
+      `CREATE INDEX IF NOT EXISTS "order_status_history_actor_user_id_idx" ON "order_status_history" ("actor_user_id");`,
+      `CREATE INDEX IF NOT EXISTS "refunds_requested_by_user_id_idx" ON "refunds" ("requested_by_user_id");`,
+      `CREATE INDEX IF NOT EXISTS "fraud_assessments_reviewed_by_user_id_idx" ON "fraud_assessments" ("reviewed_by_user_id");`,
+      `CREATE INDEX IF NOT EXISTS "fraud_review_events_reviewer_id_idx" ON "fraud_review_events" ("reviewer_id");`,
+      `CREATE INDEX IF NOT EXISTS "watchlist_added_by_user_id_idx" ON "watchlist" ("added_by_user_id");`,
+      `CREATE INDEX IF NOT EXISTS "chargeback_evidence_added_by_user_id_idx" ON "chargeback_evidence" ("added_by_user_id");`,
+      `CREATE INDEX IF NOT EXISTS "gateway_configs_updated_by_user_id_idx" ON "gateway_configs" ("updated_by_user_id");`,
+      `CREATE INDEX IF NOT EXISTS "product_change_history_actor_user_id_idx" ON "product_change_history" ("actor_user_id");`,
+    ],
+  },
 ];
 
 /**

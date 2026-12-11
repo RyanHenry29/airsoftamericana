@@ -37,6 +37,7 @@ function slugify(value: string): string {
 export default function CategoriesPage() {
   const [items, setItems] = useState<FlatCategory[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadedOnce, setLoadedOnce] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -61,6 +62,7 @@ export default function CategoriesPage() {
       setError(messageOf(e, "Falha ao carregar categorias."));
     } finally {
       setLoading(false);
+      setLoadedOnce(true);
     }
   }, []);
 
@@ -158,7 +160,7 @@ export default function CategoriesPage() {
     }
   }
 
-  if (loading) {
+  if (loading && !loadedOnce) {
     return (
       <main className="px-6 pb-24">
         <div className="grid grid-cols-1 gap-4" role="status" aria-busy="true" aria-label="Carregando categorias">

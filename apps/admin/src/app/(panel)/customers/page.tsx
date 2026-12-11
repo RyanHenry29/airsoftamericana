@@ -61,7 +61,7 @@ export default function CustomersPage() {
     load();
   }, []);
 
-  if (loading) {
+  if (loading && items.length === 0) {
     return (
       <main className="px-6 pb-24">
         <div className="grid grid-cols-1 gap-4" role="status" aria-busy="true" aria-label="Carregando clientes">

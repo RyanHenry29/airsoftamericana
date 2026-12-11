@@ -80,6 +80,7 @@ export default function UsersPage() {
   const [regenCodes, setRegenCodes] = useState<string[] | null>(null);
   const [copiedCodes, setCopiedCodes] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadedOnce, setLoadedOnce] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -129,6 +130,7 @@ export default function UsersPage() {
       setError(messageOf(e, "Falha ao carregar operadores."));
     } finally {
       setLoading(false);
+      setLoadedOnce(true);
     }
   }, [loadInvites, loadPasskeys, loadSessions]);
 
@@ -367,7 +369,7 @@ export default function UsersPage() {
   const isSuper = data?.actor?.role === "superadmin";
   const actorId = data?.actor?.id;
 
-  if (loading) {
+  if (loading && !loadedOnce) {
     return (
       <main className="px-6 pb-24">
         <div className="grid grid-cols-1 gap-4" role="status" aria-busy="true" aria-label="Carregando usuários e sessões">

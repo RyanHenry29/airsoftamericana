@@ -986,6 +986,8 @@ export const productReviews = pgTable(
   (t) => [
     uniqueIndex("product_reviews_customer_product_idx").on(t.customerId, t.productId),
     index("product_reviews_product_status_idx").on(t.productId, t.status),
+    index("product_reviews_order_id_idx").on(t.orderId),
+    index("product_reviews_moderated_by_idx").on(t.moderatedBy),
   ],
 );
 
@@ -1005,7 +1007,12 @@ export const productQuestions = pgTable(
     moderatedAt: timestamp("moderated_at", { withTimezone: true }),
     moderatedBy: uuid("moderated_by").references(() => users.id, { onDelete: "set null" }),
   },
-  (t) => [index("product_questions_product_status_idx").on(t.productId, t.status)],
+  (t) => [
+    index("product_questions_product_status_idx").on(t.productId, t.status),
+    index("product_questions_customer_id_idx").on(t.customerId),
+    index("product_questions_answered_by_idx").on(t.answeredBy),
+    index("product_questions_moderated_by_idx").on(t.moderatedBy),
+  ],
 );
 
 export const compatibleProducts = pgTable(
@@ -1160,6 +1167,7 @@ export const aiDrafts = pgTable(
     index("ai_drafts_conversation_idx").on(t.conversationId),
     index("ai_drafts_actor_idx").on(t.actorUserId),
     index("ai_drafts_status_idx").on(t.status),
+    index("ai_drafts_product_id_idx").on(t.productId),
   ],
 );
 
