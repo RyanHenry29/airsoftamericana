@@ -173,7 +173,7 @@ export default function MfaVerifyPage() {
           </div>
 
           {error ? (
-            <p role="alert" className="text-[#dc2626] font-mono text-xs font-bold text-center">
+            <p role="alert" className="text-destructive font-mono text-xs font-bold text-center">
               {error}
             </p>
           ) : null}
@@ -206,7 +206,7 @@ export default function MfaVerifyPage() {
             </button>
             <Link
               href="/login"
-              className="text-center font-mono text-[0.75rem] uppercase tracking-widest text-[#666] hover:text-[#8bcf16] transition-colors underline underline-offset-4 pt-2"
+              className="text-center font-mono text-[0.75rem] uppercase tracking-widest text-muted-foreground hover:text-[#8bcf16] transition-colors underline underline-offset-4 pt-2"
             >
               Voltar ao login
             </Link>

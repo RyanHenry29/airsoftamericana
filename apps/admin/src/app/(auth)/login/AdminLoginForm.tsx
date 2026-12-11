@@ -5,7 +5,9 @@ import { useEffect, useState } from "react";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
 import {
   API_URL,
+  adminJson,
   clearCsrfToken,
+  gateOf,
   messageOf,
   parseApiError,
 } from "../../../lib/api";
@@ -37,6 +39,7 @@ export function AdminLoginForm() {
   const [notice, setNotice] = useState("");
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [reveal, setReveal] = useState(false);
+  const [capsLock, setCapsLock] = useState(false);
   const [data, setData] = useState({ email: "", password: "" });
 
   useEffect(() => {
@@ -44,6 +47,41 @@ export function AdminLoginForm() {
       setError("Sessão expirada. Entre no painel novamente.");
     }
   }, [search]);
+
+  // Sonda silenciosa de sessão (mesmo padrão das telas de MFA): quem já
+  // está logado não precisa ver (nem reenviar) este formulário de novo.
+  // `/api/admin/me` só responde 200 com sessão válida e MFA concluído —
+  // MFA pendente volta 403 MFA_SETUP_REQUIRED/MFA_VERIFY_REQUIRED, que o
+  // `gateOf` (mesmo tradutor do `useGateRedirect`) mapeia para o gate.
+  // `unauth` aqui NÃO redireciona para `/login?expired=1` como nas telas
+  // do painel: já estamos em /login — isso recriaria a própria tela com
+  // flash de erro. Sem sessão ou qualquer outra falha: fica no formulário,
+  // sem `setError`, para não assustar quem nem tentou entrar.
+  useEffect(() => {
+    let alive = true;
+    async function probe() {
+      let dest: string | null = null;
+      try {
+        const me = await adminJson<{
+          user?: { sub?: string; role?: string; email?: string } | null;
+        }>("/api/admin/me");
+        if (me?.user) dest = "/dashboard";
+      } catch (e) {
+        const gate = gateOf(e);
+        if (gate === "mfa-setup") dest = "/mfa/setup";
+        else if (gate === "mfa-verify") dest = "/mfa/verify";
+      }
+      if (!alive || !dest) return;
+      // Anti-loop: destino que devolve a /login nunca é seguido a partir
+      // da própria tela de login.
+      if (dest === "/login" || dest.startsWith("/login")) return;
+      router.replace(dest);
+    }
+    void probe();
+    return () => {
+      alive = false;
+    };
+  }, [router]);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -140,6 +178,19 @@ export function AdminLoginForm() {
   const describedBy = (key: keyof FieldErrors) =>
     fieldErrors[key] ? `${key}-error` : undefined;
 
+  // Caps Lock só interessa enquanto o campo de senha está em foco: detecta
+  // via getModifierState nas teclas e limpa no blur (abaixo).
+  const syncCapsLock = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    setCapsLock(e.getModifierState?.("CapsLock") ?? false);
+  };
+
+  const passwordDescribedBy = [
+    describedBy("password"),
+    capsLock ? "password-caps-lock" : undefined,
+  ]
+    .filter(Boolean)
+    .join(" ");
+
   return (
     <form onSubmit={onSubmit} className="space-y-5" noValidate>
       <div className="field">
@@ -157,7 +208,7 @@ export function AdminLoginForm() {
           placeholder="operador@airsoftamericana.com.br"
         />
         {fieldErrors.email && (
-          <p id="email-error" className="mt-1.5 text-xs font-semibold text-[#fca5a5]">
+          <p id="email-error" className="mt-1.5 text-xs font-semibold text-destructive">
             {fieldErrors.email}
           </p>
         )}
@@ -173,25 +224,38 @@ export function AdminLoginForm() {
             autoComplete="current-password"
             required
             aria-invalid={fieldErrors.password ? true : undefined}
-            aria-describedby={describedBy("password")}
+            aria-describedby={passwordDescribedBy || undefined}
             value={data.password}
             onChange={(e) => setData({ ...data, password: e.target.value })}
+            onKeyDown={syncCapsLock}
+            onKeyUp={syncCapsLock}
+            onBlur={() => setCapsLock(false)}
             placeholder="Sua senha"
           />
           <button
             type="button"
             onClick={() => setReveal((v) => !v)}
-            aria-label={reveal ? "Ocultar" : "Exibir"}
+            aria-pressed={reveal}
+            aria-label={reveal ? "Ocultar senha" : "Mostrar senha"}
             title={reveal ? "Ocultar senha" : "Mostrar senha"}
-            className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-[#666] transition-colors hover:text-[#8bcf16] focus-visible:text-[#8bcf16]"
+            className="absolute inset-y-0 right-0 flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center text-muted-foreground transition-colors hover:text-[#8bcf16] focus-visible:text-[#8bcf16]"
           >
-            {reveal ? <EyeOff size={18} /> : <Eye size={18} />}
+            {reveal ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
           </button>
         </div>
+        {capsLock && (
+          <p
+            id="password-caps-lock"
+            role="status"
+            className="mt-1.5 text-xs text-muted-foreground"
+          >
+            Caps Lock ativado
+          </p>
+        )}
         {fieldErrors.password && (
           <p
             id="password-error"
-            className="mt-1.5 text-xs font-semibold text-[#fca5a5]"
+            className="mt-1.5 text-xs font-semibold text-destructive"
           >
             {fieldErrors.password}
           </p>
@@ -229,7 +293,7 @@ export function AdminLoginForm() {
         )}
       </button>
 
-      <p className="text-center font-mono text-[0.7rem] uppercase tracking-widest text-[#444]">
+      <p className="text-center font-mono text-[0.7rem] uppercase tracking-widest text-muted-foreground">
         Acesso restrito a operadores · verificação em duas etapas obrigatória
       </p>
     </form>

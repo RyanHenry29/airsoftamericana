@@ -17,6 +17,9 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-destructive: var(--destructive);
+  --color-warning: var(--warning);
+  --color-success: var(--success);
+  --color-ring: var(--ring);
   --color-border: var(--border);
   --font-sans: var(--font-body);
 }
@@ -30,15 +33,22 @@
   --accent: #a6f51b;
   --background: #000000;
   --foreground: #ffffff;
-  --card: #000000;
+  /* Superfície elevada dos cartões shadcn (antes = fundo da página: o card
+     sumia no preto e só a borda #111 aparecia). */
+  --card: #0d0d0d;
   --card-foreground: #ffffff;
   --primary-foreground: #000000;
   --secondary-foreground: #ffffff;
   --muted: #1a1a1a;
-  --muted-foreground: #666666;
-  --destructive: #dc2626;
-  --border: #111111;
+  --muted-foreground: #9aa39a;
+  --destructive: #f87171;
+  --warning: #fbbf24;
+  --success: #4ade80;
+  --ring: #8bcf16;
+  --border: #262626;
+  --border-strong: #383838;
   --font-body: "Barlow Condensed", "Oswald", sans-serif;
+  --font-display: "Barlow Condensed", "Oswald", sans-serif;
   --shadow-layered: none;
 }
 
@@ -49,10 +59,19 @@ body {
   line-height: 1.6;
 }
 
+/* ── Colunas implícitas podem encolher ───────────────────────────────
+   Sem isto, um conteúdo largo (tabela, URL, campo de formulário) vira a
+   largura mínima da coluna e empurra a página inteira no celular: o painel
+   passa a rolar de lado e o conteúdo some na borda. A coluna implícita
+   aceita encolher (min 0) e o item dentro dela também precisa poder
+   encolher (min-width: 0) para respeitar o limite da coluna. */
+.grid { grid-auto-columns: minmax(0, 1fr); }
+.grid > * { min-width: 0; }
+
 :root { --base: #000000; }
 
 /* Shell do painel: sidebar fixa no desktop, topo no mobile */
-.admin-shell { display: grid; grid-template-columns: 240px 1fr; min-height: 100vh; }
+.admin-shell { display: grid; grid-template-columns: 240px 1fr; min-height: 100vh; min-height: 100svh; }
 .admin-side {
   background: var(--base); color: #fff; padding: 1.5rem 1.25rem;
   position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; gap: 0.5rem;
@@ -60,15 +79,35 @@ body {
 }
 .admin-brand { font-weight: 900; font-size: 1.125rem; letter-spacing: -0.02em; }
 .admin-brand span { color: var(--primary); }
-.admin-side-sub { color: #666666; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.14em; margin-bottom: 1.25rem; }
+.admin-side-sub { color: var(--muted-foreground); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.14em; margin-bottom: 1.25rem; }
 .admin-nav { display: flex; flex-direction: column; gap: 0.25rem; }
 .admin-nav a {
   padding: 0.6rem 0.8rem; border-radius: 0; font-weight: 900; font-size: 0.85rem;
-  text-transform: uppercase; letter-spacing: 0.1em; color: #666666; border: 1px solid transparent;
+  text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted-foreground); border: 1px solid transparent;
   transition: border-color 0.2s ease, color 0.2s ease, background 0.2s ease;
 }
 .admin-nav a:hover { background: transparent; color: var(--primary); border-color: var(--primary); }
-.admin-side-foot { margin-top: auto; font-size: 0.75rem; color: #333333; line-height: 1.5; }
+.admin-side-foot { margin-top: auto; font-size: 0.75rem; color: var(--muted-foreground); line-height: 1.5; }
+/* Contadores vivos da sidebar: pill à direita do rótulo, tom por urgência. */
+.admin-nav a { display: flex; align-items: center; gap: 0.6rem; }
+.admin-nav__count {
+  margin-left: auto; min-width: 1.6rem; padding: 0.05rem 0.45rem; border-radius: 999px;
+  font-family: var(--font-mono, monospace); font-size: 0.72rem; font-weight: 700; line-height: 1.4;
+  text-align: center; background: var(--primary); color: var(--primary-foreground);
+}
+.admin-nav__count--alert { background: rgb(220 38 38 / 0.2); color: #fca5a5; border: 1px solid rgb(220 38 38 / 0.45); }
+.admin-nav__count--warn { background: rgb(245 158 11 / 0.18); color: #fbbf24; border: 1px solid rgb(245 158 11 / 0.45); }
+.admin-nav__subcount {
+  margin-left: 0.45rem; font-family: var(--font-mono, monospace); font-size: 0.72rem; font-weight: 700;
+  color: var(--primary);
+}
+.admin-mobilebar a { position: relative; }
+.admin-mobilebar__dot {
+  position: absolute; top: 0.4rem; left: calc(50% + 0.4rem);
+  width: 0.55rem; height: 0.55rem; border-radius: 50%; background: var(--primary);
+}
+:root[data-theme="light"] .admin-nav__count--alert { background: rgb(185 28 28 / 0.12); color: #b91c1c; border-color: rgb(185 28 28 / 0.4); }
+:root[data-theme="light"] .admin-nav__count--warn { background: rgb(146 64 14 / 0.12); color: #92400e; border-color: rgb(146 64 14 / 0.4); }
 .admin-main { padding: 1.75rem; max-width: 1100px; width: 100%; margin: 0 auto; }
 .admin-menu-toggle {
   display: none;
@@ -92,6 +131,10 @@ body {
 .admin-menu-icon {
   display: inline-block;
 }
+/* No tema claro o botão do menu fica branco sobre fundo branco: o ícone
+   herdava `color: #fff` e sumia (1:1). Precisa de tinta escura. */
+:root[data-theme="light"] .admin-menu-toggle { color: var(--foreground); }
+:root[data-theme="light"] .admin-menu-toggle:hover { background: var(--primary-ink); color: #ffffff; }
 @media (max-width: 820px) {
   .admin-shell { grid-template-columns: 1fr; }
   .admin-side { position: static; height: auto; padding: 1rem; }
@@ -114,7 +157,7 @@ body {
   align-items: center;
   justify-content: center;
   padding: 0.625rem 1.25rem;
-  border-radius: 0;
+  border-radius: 6px;
   font-weight: 900;
   text-align: center;
   cursor: pointer;
@@ -153,11 +196,16 @@ body {
 .select {
   padding: 0.625rem 0.875rem;
   border: 1px solid var(--border);
-  border-radius: 0;
+  border-radius: 6px;
   background: #000;
   color: #fff;
+  /* Campo dentro de flex/grid precisa poder encolher: senão o tamanho
+     intrínseco do input (~225px) empurra o bloco e a página vira rolagem
+     horizontal no celular. */
+  min-width: 0;
 }
 .input:focus, .select:focus { border-color: var(--primary); outline: none; }
+textarea.input { min-width: 0; }
 /* Campos ocupam a célula inteira do formulário — antes cada input encolhia
    para o tamanho do conteúdo e o formulário ficava com colunas tortas. */
 .admin-form .input,
@@ -172,13 +220,16 @@ body {
 .admin-table-wrap { max-width: 100%; min-width: 0; }
 table { width: 100%; border-collapse: collapse; }
 th, td { padding: 0.75rem; text-align: left; border-bottom: 1px solid var(--border); }
-thead th { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.14em; color: #666666; font-weight: 900; }
+thead th { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.14em; color: var(--muted-foreground); font-weight: 900; }
 
 .field label { display: block; font-size: 0.88rem; font-weight: 700; text-transform: none; letter-spacing: normal; color: #a8ada8; margin-bottom: 0.5rem; }
-.field .hint { font-size: 0.75rem; color: #333333; margin-top: 0.35rem; }
+.field .hint { font-size: 0.75rem; color: var(--muted-foreground); margin-top: 0.35rem; }
 
-a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible {
-  outline: 3px solid var(--primary);
+/* Foco visível consistente para links e botões (não só cor de hover).
+   Restrito a a/button: .input/.select já têm foco próprio em :focus
+   (border-color + outline:none acima) e não devem ser sobrescritos. */
+a:focus-visible, button:focus-visible {
+  outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
 
@@ -189,10 +240,10 @@ h1, h2, h3 { text-transform: uppercase; letter-spacing: 0.02em; font-weight: 900
    ═════════════════════════════════════════════════════════════════════ */
 
 /* Shell refinamento */
-.admin-shell { display: grid; grid-template-columns: 260px 1fr; min-height: 100vh; }
+.admin-shell { display: grid; grid-template-columns: 260px 1fr; min-height: 100vh; min-height: 100svh; }
 .admin-side {
   background: var(--base); color: #fff; padding: 1.5rem 1.25rem;
-  position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; gap: 0.5rem;
+  position: sticky; top: 0; height: 100vh; height: 100svh; display: flex; flex-direction: column; gap: 0.5rem;
   border-right: 1px solid var(--border);
   z-index: 30;
 }
@@ -209,17 +260,20 @@ h1, h2, h3 { text-transform: uppercase; letter-spacing: 0.02em; font-weight: 900
 .admin-side-foot { flex-shrink: 0; }
 .admin-nav__group { display: flex; flex-direction: column; gap: 0.15rem; margin-bottom: 0.6rem; }
 .admin-nav__group-label {
-  margin: 0.4rem 0.9rem 0.35rem;
-  font-size: 0.78rem;
-  font-weight: 700;
-  color: var(--primary);
+  margin: 0.9rem 0.9rem 0.35rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
 }
+.admin-nav__group:first-child .admin-nav__group-label { margin-top: 0.2rem; }
 .admin-nav a {
   display: flex;
   align-items: center;
   gap: 0.6rem;
   padding: 0.5rem 0.8rem;
-  border-radius: 2px;
+  border-radius: 8px;
   font-weight: 600;
   font-size: 0.92rem;
   line-height: 1.3;
@@ -288,7 +342,7 @@ h1, h2, h3 { text-transform: uppercase; letter-spacing: 0.02em; font-weight: 900
 }
 .admin-card {
   border: 1px solid var(--border);
-  border-radius: 2px;
+  border-radius: 12px;
   background: #0a0c0a;
   padding: 1.25rem;
   display: flex;
@@ -316,7 +370,7 @@ h1, h2, h3 { text-transform: uppercase; letter-spacing: 0.02em; font-weight: 900
 .admin-card__sub {
   font-family: var(--font-body);
   font-size: 0.75rem;
-  color: #666666;
+  color: var(--muted-foreground);
   margin: 0;
   text-transform: uppercase;
   letter-spacing: 0.1em;
@@ -333,7 +387,7 @@ h1, h2, h3 { text-transform: uppercase; letter-spacing: 0.02em; font-weight: 900
 /* Tabelas profissionais */
 .admin-table-wrap {
   border: 1px solid var(--border);
-  border-radius: 2px;
+  border-radius: 12px;
   background: #0a0c0a;
   overflow-x: auto;
   max-width: 100%;
@@ -348,7 +402,7 @@ h1, h2, h3 { text-transform: uppercase; letter-spacing: 0.02em; font-weight: 900
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.14em;
-  color: #666666;
+  color: var(--muted-foreground);
   background: #000;
   padding: 0.85rem 1rem;
   text-align: left;
@@ -368,7 +422,46 @@ h1, h2, h3 { text-transform: uppercase; letter-spacing: 0.02em; font-weight: 900
 .admin-table tbody td { padding: 0.7rem 0.6rem; }
 .admin-table thead th { padding: 0.7rem 0.6rem; }
 .admin-table .p-name { font-size: 1rem; line-height: 1.25; max-width: 30ch; }
-.admin-table .p-slug { font-size: 0.68rem; word-break: break-all; }
+.admin-table .p-slug { font-size: 0.6875rem; word-break: break-all; }
+
+/* Mobile-first: tabela vira cartões empilhados (operador usa celular).
+   Sem isto, as ações (última coluna) exigem rolagem horizontal interna
+   e somem da vista. Rótulo de cada célula via data-label. */
+@media (max-width: 860px) {
+  .admin-table-wrap:has(.admin-table--cards) { border: 0; background: transparent; overflow: visible; }
+  .admin-table--cards thead { display: none; }
+  .admin-table--cards tbody tr {
+    display: block;
+    border: 1px solid var(--border);
+    background: var(--card);
+    margin-bottom: 1rem;
+  }
+  .admin-table--cards tbody td {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    text-align: right;
+    border-bottom: 1px solid var(--border);
+  }
+  .admin-table--cards tbody td::before {
+    content: attr(data-label);
+    font-family: var(--font-mono, monospace);
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted-foreground);
+    text-align: left;
+    flex: none;
+  }
+  .admin-table--cards tbody td:first-child { display: block; text-align: left; }
+  .admin-table--cards tbody td:first-child::before { content: none; }
+  .admin-table--cards tbody td:last-child { display: block; text-align: left; }
+  .admin-table--cards tbody td:last-child::before { display: block; margin-bottom: 0.5rem; }
+  .admin-table--cards tbody tr td:last-child { border-bottom: 0; }
+  .admin-table--cards td>*{min-width:0;overflow-wrap:anywhere}
+}
 
 /* Cabeçalho de seção admin */
 .admin-section-head {
@@ -410,7 +503,7 @@ h1, h2, h3 { text-transform: uppercase; letter-spacing: 0.02em; font-weight: 900
 /* Páginas vazias profissionais */
 .admin-empty {
   border: 1px solid var(--border);
-  border-radius: 2px;
+  border-radius: 12px;
   background: #0a0c0a;
   padding: 3rem 1.5rem;
   text-align: center;
@@ -437,7 +530,7 @@ h1, h2, h3 { text-transform: uppercase; letter-spacing: 0.02em; font-weight: 900
 .admin-empty__text {
   font-family: var(--font-body);
   font-size: 0.85rem;
-  color: #666666;
+  color: var(--muted-foreground);
   margin: 0 0 1.5rem;
   line-height: 1.6;
   max-width: 42rem;
@@ -447,7 +540,7 @@ h1, h2, h3 { text-transform: uppercase; letter-spacing: 0.02em; font-weight: 900
 /* Formulários admin */
 .admin-form {
   border: 1px solid var(--border);
-  border-radius: 2px;
+  border-radius: 12px;
   background: #0a0c0a;
   padding: 1.5rem;
   margin: 1.5rem 0;
@@ -484,7 +577,7 @@ h1, h2, h3 { text-transform: uppercase; letter-spacing: 0.02em; font-weight: 900
   align-items: center;
   gap: 0.35rem;
   padding: 0.25rem 0.6rem;
-  border-radius: 2px;
+  border-radius: 999px;
   font-family: var(--font-body);
   font-size: 0.75rem;
   font-weight: 700;
@@ -498,7 +591,7 @@ h1, h2, h3 { text-transform: uppercase; letter-spacing: 0.02em; font-weight: 900
    todas as linhas e mantém a informação em uma linha só. */
 .admin-badge--sm {
   padding: 0.15rem 0.45rem;
-  font-size: 0.68rem;
+  font-size: 0.6875rem;
   letter-spacing: 0.03em;
   white-space: nowrap;
 }
@@ -542,7 +635,7 @@ h1, h2, h3 { text-transform: uppercase; letter-spacing: 0.02em; font-weight: 900
 .image-picker__hint {
   font-family: var(--font-body);
   font-size: 0.75rem;
-  color: #666666;
+  color: var(--muted-foreground);
   text-transform: uppercase;
   letter-spacing: 0.1em;
 }
@@ -569,7 +662,7 @@ h1, h2, h3 { text-transform: uppercase; letter-spacing: 0.02em; font-weight: 900
   padding: 0.5rem 0.75rem;
   font-family: var(--font-body);
   font-size: 0.75rem;
-  color: #666666;
+  color: var(--muted-foreground);
   text-transform: uppercase;
   letter-spacing: 0.1em;
   background: #000;
@@ -614,16 +707,33 @@ h1, h2, h3 { text-transform: uppercase; letter-spacing: 0.02em; font-weight: 900
   font-family: var(--font-body); font-size: 0.85rem; font-weight: 700;
   text-transform: uppercase; letter-spacing: 0.2em; color: var(--primary); margin: 0;
 }
-.dash-row__meta { font-family: var(--font-body); font-size: 0.72rem; color: #666; letter-spacing: 0.04em; }
+.dash-row__meta { font-family: var(--font-body); font-size: 0.72rem; color: var(--muted-foreground); letter-spacing: 0.04em; }
 
 /* Fila de ação: número grande à esquerda, tarefa e destino à direita. */
+/* Estado positivo explícito — evita que seis cartões "0" pareçam pendência. */
+.dash-allclear {
+  display: flex; align-items: center; gap: 0.6rem;
+  margin-bottom: 0.9rem; padding: 0.7rem 0.9rem;
+  border: 1px solid color-mix(in srgb, var(--success) 35%, transparent);
+  background: color-mix(in srgb, var(--success) 10%, transparent);
+  color: var(--success); font-size: 0.85rem;
+}
+.dash-allclear strong { font-weight: 700; }
 .dash-queue { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
 .dash-queue__item {
-  display: grid; grid-template-columns: auto 1fr auto; align-items: center;
-  gap: 1rem; padding: 0.85rem 1rem; text-decoration: none;
-  border: 1px solid var(--border); border-left: 3px solid #333;
+  display: grid; grid-template-columns: auto auto 1fr auto; align-items: center;
+  gap: 1rem; padding: 0.85rem 1rem; text-decoration: none; border-radius: 12px;
+  border: 1px solid var(--border); border-left: 3px solid var(--border-strong);
   background: #000; transition: border-color 0.15s ease, background 0.15s ease;
 }
+.dash-queue__icon { display: grid; place-items: center; color: #7d837d; }
+.dash-queue__item--go .dash-queue__icon { color: var(--primary); }
+.dash-queue__item--warn .dash-queue__icon { color: #fbbf24; }
+.dash-queue__item--bad .dash-queue__icon { color: #f87171; }
+.dash-funnel__icon { display: grid; place-items: start; color: #7d837d; }
+.dash-funnel__link:hover .dash-funnel__icon { color: var(--primary); }
+.dash-head__actions { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.dash-head__actions .btn-primary, .dash-head__actions .dash-refresh, .dash-pill { display: inline-flex; align-items: center; gap: 0.35rem; }
 .dash-queue__item:hover { background: #0b0f08; border-color: #2a2f26; border-left-color: var(--primary); }
 .dash-queue__count {
   font-family: var(--font-display); font-weight: 800; font-size: clamp(1.9rem, 3vw, 2.6rem);
@@ -636,8 +746,8 @@ h1, h2, h3 { text-transform: uppercase; letter-spacing: 0.02em; font-weight: 900
 }
 .dash-queue__text small { font-family: var(--font-body); font-size: 0.72rem; color: #7d837d; }
 .dash-queue__go {
-  font-family: var(--font-body); font-size: 0.65rem; font-weight: 700;
-  text-transform: uppercase; letter-spacing: 0.12em; color: #555;
+  font-family: var(--font-body); font-size: 0.6875rem; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted-foreground);
 }
 .dash-queue__item:hover .dash-queue__go { color: var(--primary); }
 .dash-queue__item--go { border-left-color: var(--primary); }
@@ -672,7 +782,7 @@ h1, h2, h3 { text-transform: uppercase; letter-spacing: 0.02em; font-weight: 900
 .dash-funnel__track { margin-top: auto; height: 6px; background: #141714; width: 100%; display: block; }
 .dash-funnel__fill { display: block; height: 100%; background: var(--primary); }
 .dash-funnel__fill--done { background: #4b5a3a; }
-.dash-note { font-family: var(--font-body); font-size: 0.7rem; color: #666; margin: 0.7rem 0 0; }
+.dash-note { font-family: var(--font-body); font-size: 0.7rem; color: var(--muted-foreground); margin: 0.7rem 0 0; }
 
 .dash-empty { border: 1px dashed #222; padding: 1.5rem; }
 .dash-empty p { font-family: var(--font-body); font-size: 0.85rem; color: #9aa09a; margin: 0 0 0.5rem; }
@@ -691,25 +801,25 @@ h1, h2, h3 { text-transform: uppercase; letter-spacing: 0.02em; font-weight: 900
 .dash-sales__numbers > div:nth-child(2n) { border-right: 0; }
 .dash-sales__numbers > div:nth-child(n + 3) { border-bottom: 0; }
 .dash-sales__numbers span {
-  display: block; font-family: var(--font-body); font-size: 0.7rem; font-weight: 700;
+  display: inline-flex; align-items: center; gap: 0.35rem; font-family: var(--font-body); font-size: 0.7rem; font-weight: 700;
   text-transform: uppercase; letter-spacing: 0.12em; color: #7d837d;
 }
 .dash-sales__numbers strong {
   display: block; font-family: var(--font-display); font-weight: 800;
   font-size: clamp(1.25rem, 2.2vw, 1.7rem); line-height: 1.15; color: #fff; margin-top: 0.2rem;
 }
-.dash-sales__numbers small { font-family: var(--font-body); font-size: 0.7rem; color: #666; }
+.dash-sales__numbers small { font-family: var(--font-body); font-size: 0.7rem; color: var(--muted-foreground); }
 .dash-chart { margin: 0; border: 1px solid var(--border); padding: 0.9rem 1rem 0.6rem; }
 .dash-chart figcaption {
   font-family: var(--font-body); font-size: 0.7rem; font-weight: 700;
   text-transform: uppercase; letter-spacing: 0.12em; color: #7d837d; margin-bottom: 0.6rem;
 }
 .dash-chart__bars { display: flex; align-items: flex-end; gap: 3px; height: 108px; }
-.dash-chart__bar { flex: 1 1 0; min-width: 2px; background: #3d5a12; display: block; }
+.dash-chart__bar { flex: 1 1 0; min-width: 2px; background: #3d5a12; display: block; border-radius: 3px 3px 0 0; }
 .dash-chart__bar:hover { background: var(--primary); }
 .dash-chart__axis {
   display: flex; justify-content: space-between; font-family: var(--font-body);
-  font-size: 0.62rem; color: #555; margin-top: 0.35rem;
+  font-size: 0.6875rem; color: var(--muted-foreground); margin-top: 0.35rem;
 }
 
 .dash-lists { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-top: 1rem; }
@@ -725,13 +835,13 @@ h1, h2, h3 { text-transform: uppercase; letter-spacing: 0.02em; font-weight: 900
 }
 .dash-list li:last-child { border-bottom: 0; }
 .dash-list__rank {
-  font-family: var(--font-display); font-weight: 800; color: #444; min-width: 1.4ch;
+  font-family: var(--font-display); font-weight: 800; color: var(--muted-foreground); min-width: 1.4ch;
 }
 .dash-list__name { display: flex; flex-direction: column; min-width: 0; flex: 1; font-family: var(--font-body); font-size: 0.82rem; color: #fff; }
-.dash-list__name small { font-size: 0.68rem; color: #666; }
+.dash-list__name small { font-size: 0.68rem; color: var(--muted-foreground); }
 .dash-list__value { display: flex; flex-direction: column; text-align: right; font-family: var(--font-body); font-size: 0.8rem; color: #c8cbc8; white-space: nowrap; }
-.dash-list__value small { font-size: 0.66rem; color: #666; }
-.dash-list__empty { font-family: var(--font-body); font-size: 0.78rem; color: #666; margin: 0.25rem 0; }
+.dash-list__value small { font-size: 0.66rem; color: var(--muted-foreground); }
+.dash-list__empty { font-family: var(--font-body); font-size: 0.78rem; color: var(--muted-foreground); margin: 0.25rem 0; }
 
 /* Estoque e cadastro */
 .dash-stock { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 1rem; }
@@ -771,7 +881,7 @@ h1, h2, h3 { text-transform: uppercase; letter-spacing: 0.02em; font-weight: 900
   .dash-funnel__link { min-height: 0; flex-direction: row; align-items: baseline; justify-content: space-between; flex-wrap: wrap; }
   .dash-funnel__track { flex-basis: 100%; }
   .dash-row--primary { padding: 1rem; }
-  .dash-queue__item { grid-template-columns: auto 1fr; }
+  .dash-queue__item { grid-template-columns: auto auto 1fr; }
   .dash-queue__go { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -791,9 +901,52 @@ h1, h2, h3 { text-transform: uppercase; letter-spacing: 0.02em; font-weight: 900
   --muted: #e6eae0;
   --muted-foreground: #4e5749;
   --border: #ccd2c2;
+  --border-strong: #a8b29c;
+  --destructive: #b91c1c;
+  --warning: #92400e;
+  --success: #166534;
+  --ring: #3f6212;
+  /* Verde para TEXTO: o neon (#8bcf16) é fundo de botão, mas sobre branco
+     dá 1,9:1 e some. Em texto, o painel usa este verde escuro. */
+  --primary-ink: #3f6212;
+  --secondary-foreground: #141613;
 }
+:root[data-theme="dark"] { --primary-ink: #8bcf16; }
+/* Ícones de alerta seguem o token semântico no tema claro (os hex do tema
+   escuro tinham contraste baixo sobre o card branco). */
+:root[data-theme="light"] .dash-queue__item--warn .dash-queue__icon { color: var(--warning); }
+:root[data-theme="light"] .dash-queue__item--bad .dash-queue__icon { color: var(--destructive); }
 .admin-nav__theme { display: flex; align-items: center; gap: 0.6rem; }
 .admin-nav__theme:hover { color: var(--primary); }
+
+/* Barra inferior mobile: atalhos do operador (maioria usa celular). */
+.admin-mobilebar { display: none; }
+@media (max-width: 820px) {
+  .admin-mobilebar {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 70;
+    display: grid; grid-template-columns: repeat(6,minmax(0,1fr));
+    background: var(--base); border-top: 1px solid var(--border);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .admin-mobilebar a, .admin-mobilebar button {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.2rem;
+    min-height: 56px; padding: 0.55rem 0.25rem 0.5rem;
+    font-family: var(--font-body); font-size: 0.68rem; font-weight: 600;
+    color: #9aa09a; background: none; border: 0; text-decoration: none; cursor: pointer;
+    touch-action: manipulation;
+    min-width: 0;
+  }
+  .admin-mobilebar a span, .admin-mobilebar button span {white-space:nowrap;text-overflow:ellipsis;overflow:hidden;max-width:100%}
+  .admin-mobilebar a.is-active { color: var(--primary); }
+  .admin-help-fab { bottom: calc(4.75rem + env(safe-area-inset-bottom)); }
+  .admin-menu-toggle { min-width: 44px; min-height: 44px; display: grid; place-items: center; }
+  .admin-shell .admin-nav a { padding: 0.8rem 1rem; min-height: 44px; }
+  .admin-nav a span { white-space: normal; }
+  .admin-nav { overscroll-behavior: contain; }
+}
+:root[data-theme="light"] .admin-mobilebar { background: var(--base); border-top-color: var(--border); }
+:root[data-theme="light"] .admin-mobilebar a, :root[data-theme="light"] .admin-mobilebar button { color: #55604f; }
+:root[data-theme="light"] .admin-mobilebar a.is-active { color: var(--primary-ink); }
 :root[data-theme="light"] .admin-side { background: var(--base); color: var(--foreground); }
 :root[data-theme="light"] .admin-side-sub { color: var(--muted-foreground); }
 :root[data-theme="light"] .admin-brand { color: var(--foreground); }
@@ -824,7 +977,7 @@ h1, h2, h3 { text-transform: uppercase; letter-spacing: 0.02em; font-weight: 900
 :root[data-theme="light"] .dash-row__meta { color: var(--muted-foreground); }
 :root[data-theme="light"] .dash-queue__text strong { color: #141613; }
 :root[data-theme="light"] .dash-queue__text small { color: #55604f; }
-:root[data-theme="light"] .dash-queue__go { color: #8a937f; }
+:root[data-theme="light"] .dash-queue__go { color: #55604f; }
 :root[data-theme="light"] .dash-funnel__label { color: #55604f; }
 :root[data-theme="light"] .dash-funnel__track { background: #e3e7dc; }
 :root[data-theme="light"] .dash-note { color: var(--muted-foreground); }
@@ -839,6 +992,106 @@ h1, h2, h3 { text-transform: uppercase; letter-spacing: 0.02em; font-weight: 900
 :root[data-theme="light"] .dash-chart__axis { color: #6b7563; }
 :root[data-theme="light"] .bg-\[\#0a0a0a\] { background-color: #ffffff; }
 :root[data-theme="light"] .bg-black { background-color: #ffffff; }
+/* Cartões de contagem com fundo verde-escuro fixo: no claro viram papel. */
+:root[data-theme="light"] .bg-\[\#12160e\] { background-color: #ffffff; }
+/* Cabeçalho de tabela: no tema escuro é preto; no claro, papel. */
+:root[data-theme="light"] thead th { background: #eef1e9; color: var(--muted-foreground); }
+
+/* ————— Tema claro: contraste garantido —————
+   As telas do painel foram escritas para o fundo preto e fixaram cores
+   claras em texto (branco, neon, cinzas). No tema claro a página fica
+   clara, então esse texto precisa de variante escura: verde-ink para o
+   neon, foreground para o branco e cores de aviso mais profundas. */
+:root[data-theme="light"] .admin-brand span,
+:root[data-theme="light"] .admin-nav__group-label,
+:root[data-theme="light"] .admin-section-head__kicker,
+:root[data-theme="light"] .admin-empty__num,
+:root[data-theme="light"] .admin-card__kicker,
+:root[data-theme="light"] .dash-link,
+:root[data-theme="light"] .image-picker__icon,
+:root[data-theme="light"] .dash-row__head h2,
+:root[data-theme="light"] .dash-refresh:hover,
+:root[data-theme="light"] .dash-queue__item:hover .dash-queue__go,
+:root[data-theme="light"] .dash-queue__item--go .dash-queue__count,
+:root[data-theme="light"] .text-\[\#8bcf16\],
+:root[data-theme="light"] .text-\[\#a6f51b\] { color: var(--primary-ink); }
+:root[data-theme="light"] .text-white { color: var(--foreground); }
+:root[data-theme="light"] .text-\[\#fbbf24\] { color: var(--warning); }
+
+/* Avisos e badges: variante escura sobre fundo claro. */
+:root[data-theme="light"] .admin-notice--ok { color: #166534; border-color: #3f6212; background: rgb(63 98 18 / 0.08); }
+:root[data-theme="light"] .admin-notice--err { color: #b91c1c; border-color: #b91c1c; background: rgb(185 28 28 / 0.08); }
+:root[data-theme="light"] .admin-notice--warn { color: #92400e; border-color: #92400e; background: rgb(146 64 14 / 0.08); }
+:root[data-theme="light"] .admin-badge--ok { background: rgb(22 101 52 / 0.1); color: #166534; border-color: rgb(22 101 52 / 0.3); }
+:root[data-theme="light"] .admin-badge--warn { background: rgb(146 64 14 / 0.1); color: #92400e; border-color: rgb(146 64 14 / 0.3); }
+:root[data-theme="light"] .admin-badge--err { background: rgb(185 28 28 / 0.1); color: #b91c1c; border-color: rgb(185 28 28 / 0.3); }
+
+/* Superfícies escuras fixas: no claro viram papel. */
+:root[data-theme="light"] .image-picker__dropzone { background: #ffffff; border-color: var(--border); }
+:root[data-theme="light"] .image-picker__dropzone:hover { background: #eef2e6; }
+:root[data-theme="light"] .image-picker__preview { background: #ffffff; }
+:root[data-theme="light"] .image-picker__btn { background: rgb(255 255 255 / 0.92); color: #141613; }
+:root[data-theme="light"] .btn-secondary { border-color: var(--border); }
+
+/* Dashboard: contadores, rótulos e bordas que estavam fixos no tema escuro. */
+:root[data-theme="light"] .dash-head__sub,
+:root[data-theme="light"] .dash-queue__text small,
+:root[data-theme="light"] .dash-funnel__label,
+:root[data-theme="light"] .dash-empty p,
+:root[data-theme="light"] .dash-list h3,
+:root[data-theme="light"] .dash-chart figcaption,
+:root[data-theme="light"] .dash-list__name small,
+:root[data-theme="light"] .dash-list__value small,
+:root[data-theme="light"] .dash-stock__worst h3,
+:root[data-theme="light"] .dash-stock__counts span,
+:root[data-theme="light"] .dash-chart__axis { color: var(--muted-foreground); }
+:root[data-theme="light"] .dash-refresh { color: #394133; }
+:root[data-theme="light"] .dash-queue__count,
+:root[data-theme="light"] .dash-queue__text strong,
+:root[data-theme="light"] .dash-funnel__count,
+:root[data-theme="light"] .dash-list__name,
+:root[data-theme="light"] .dash-list__value,
+:root[data-theme="light"] .dash-stock__counts strong,
+:root[data-theme="light"] .dash-sales__numbers strong { color: var(--foreground); }
+:root[data-theme="light"] .dash-queue__item--warn .dash-queue__count { color: #92400e; }
+:root[data-theme="light"] .dash-queue__item--bad .dash-queue__count { color: #b91c1c; }
+:root[data-theme="light"] .dash-queue__item--idle .dash-queue__count { color: var(--muted-foreground); }
+:root[data-theme="light"] .dash-pill--bad { color: #b91c1c; border-color: #b91c1c; }
+:root[data-theme="light"] .dash-queue__item:hover { background: #eef2e6; border-color: #ccd2c2; }
+:root[data-theme="light"] .dash-funnel__link:hover { background: #eef2e6; }
+:root[data-theme="light"] .dash-funnel__track { background: #e3e7dc; }
+:root[data-theme="light"] .dash-empty { border-color: var(--border); }
+:root[data-theme="light"] .dash-list li,
+:root[data-theme="light"] .dash-stock__worst li { border-bottom-color: var(--border); }
+:root[data-theme="light"] .dash-skel { background: #e6eae0; }
+
+/* ————— Seletor de tipo de movimentação (inventário) —————
+   As opções de rádio usavam cor de fundo e borda fixas no estilo
+   inline, então o tema claro mantinha o cartão escuro com o texto
+   branco em cima (ilegível) e a borda cinza-escura sumia no claro.
+   Agora as cores vêm de tokens com variante por tema. */
+.inv-kind {
+  display: block;
+  border: 1px solid #222;
+  background: transparent;
+  color: #ffffff;
+}
+.inv-kind--on {
+  border-color: var(--primary);
+  background: #12160e;
+}
+.inv-kind__title { color: #ffffff; }
+.inv-kind__hint { color: var(--muted-foreground); }
+:root[data-theme="light"] .inv-kind {
+  border-color: var(--border);
+  background: #ffffff;
+  color: var(--foreground);
+}
+:root[data-theme="light"] .inv-kind--on {
+  border-color: var(--primary-ink);
+  background: #eef2e6;
+}
+:root[data-theme="light"] .inv-kind__title { color: var(--foreground); }
 
 /* ————— Admin no celular (setor SMITH) —————
    A sidebar topo-colapsa: marca + hambúrguer na primeira linha, navegação
@@ -848,10 +1101,26 @@ h1, h2, h3 { text-transform: uppercase; letter-spacing: 0.02em; font-weight: 900
   .admin-side { position: relative; height: auto; }
   .admin-side-foot { display: none; }
   .admin-nav { overflow: visible; }
-  .admin-main { padding: 1rem; }
+  /* Folga final do mobile (vale depois dos padding:1rem anteriores): barra
+     de 6 itens + FAB de ajuda sem cobrir o fim do conteúdo. */
+  .admin-main { padding: 1rem; padding-bottom: calc(9.5rem + env(safe-area-inset-bottom)); }
   .admin-table-wrap,
   .table-responsive { overflow-x: auto; -webkit-overflow-scrolling: touch; }
   .field label,
   .field .hint { color: var(--muted-foreground); }
+
+  /* Alvos de toque: no celular nenhum controle fica abaixo de 44px.
+     Botões, links de ação, caixas de seleção e os controles de imagem
+     ganham área clicável suficiente para o dedo. */
+  button { min-height: 44px; min-width: 44px; }
+  [data-slot="button"][data-size="sm"]{min-height:44px;min-width:44px}
+  .dash-pill { display: inline-flex; align-items: center; min-height: 44px; }
+  input[type="checkbox"],
+  input[type="radio"] { width: 24px; height: 24px; min-width: 24px; min-height: 24px; }
+  .admin-table td a,
+  .admin-table td .underline,
+  .admin-card__sub .underline,
+  .dash-link { display: inline-flex; align-items: center; min-height: 44px; }
+  .image-picker__btn { width: 44px; height: 44px; }
 }
 :root[data-theme="light"] .field .hint { color: var(--muted-foreground); }

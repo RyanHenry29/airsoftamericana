@@ -5,9 +5,11 @@
 // empresa (key `empresa_dados`) em system_settings. PUT substitui o objeto
 // inteiro — o formulário carrega o valor atual, edita e salva completo,
 // para nunca apagar um campo que a loja lê.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { adminJson, messageOf } from "../../../lib/api";
 import { useGateRedirect } from "../../../lib/useGate";
+import { Button } from "../../../components/ui/button";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "../../../components/ui/card";
 
 type Commercial = {
   pix_discount_percent: number;
@@ -70,7 +72,11 @@ function centsToInput(cents: unknown): string {
 }
 
 function inputToCents(v: string): number {
-  const n = Number(v.replace(/\s/g, "").replace(",", "."));
+  const t = v.replace(/\s/g, "");
+  // pt-BR com vírgula decimal: pontos são separadores de milhar ("1.234,56").
+  // Sem vírgula, o ponto é decimal legado ("1234.56" vindo de centsToInput).
+  const normalized = t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t;
+  const n = Number(normalized);
   return Number.isFinite(n) && n > 0 ? Math.round(n * 100) : 0;
 }
 
@@ -86,6 +92,12 @@ export default function SettingsPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const [showSensitive, setShowSensitive] = useState(false);
+  const feedbackRef = useRef<HTMLDivElement>(null);
+
+  function scrollFeedbackIntoView() {
+    feedbackRef.current?.scrollIntoView({ block: "nearest" });
+  }
 
   const [comm, setComm] = useState<CommForm>(EMPTY_COMM);
   const [empresa, setEmpresa] = useState<Empresa>(EMPTY_EMPRESA);
@@ -141,6 +153,10 @@ export default function SettingsPage() {
   async function saveCommercial(ev: React.FormEvent) {
     ev.preventDefault();
     if (busy) return;
+    const ok = window.confirm(
+      "Salvar as condições comerciais? As mudanças passam a valer na loja imediatamente (topo, home, checkout e termos).",
+    );
+    if (!ok) return;
     setBusy(true); setError(""); setNotice("");
     try {
       const value: Commercial = {
@@ -168,9 +184,11 @@ export default function SettingsPage() {
         body: JSON.stringify({ value }),
       });
       setNotice("Condições comerciais salvas. A loja inteira passa a usar os novos valores na hora.");
+      scrollFeedbackIntoView();
     } catch (err) {
       setFailure(err);
       setError(messageOf(err, "Falha ao salvar as condições comerciais."));
+      scrollFeedbackIntoView();
     } finally {
       setBusy(false);
     }
@@ -179,6 +197,10 @@ export default function SettingsPage() {
   async function saveEmpresa(ev: React.FormEvent) {
     ev.preventDefault();
     if (busy) return;
+    const ok = window.confirm(
+      "Salvar os dados da empresa? O rodapé da loja será atualizado imediatamente.",
+    );
+    if (!ok) return;
     setBusy(true); setError(""); setNotice("");
     try {
       const value: Empresa = {
@@ -193,9 +215,11 @@ export default function SettingsPage() {
         body: JSON.stringify({ value }),
       });
       setNotice("Dados da empresa salvos. O rodapé da loja atualiza na hora.");
+      scrollFeedbackIntoView();
     } catch (err) {
       setFailure(err);
       setError(messageOf(err, "Falha ao salvar os dados da empresa."));
+      scrollFeedbackIntoView();
     } finally {
       setBusy(false);
     }
@@ -203,14 +227,14 @@ export default function SettingsPage() {
 
   if (loading) {
     return (
-      <main className="px-6 pb-24">
-        <p className="font-mono text-xs text-[#666]" role="status">Carregando configurações…</p>
+      <main className="px-4 sm:px-6 pb-24">
+        <p className="font-mono text-xs text-muted-foreground" role="status">Carregando configurações…</p>
       </main>
     );
   }
 
   return (
-    <main className="px-6 pb-24">
+    <main className="px-4 sm:px-6 pb-24">
       <div className="admin-section-head">
         <div>
           <span className="admin-section-head__kicker">Loja</span>
@@ -220,24 +244,49 @@ export default function SettingsPage() {
             checkout, no rastreamento e nas páginas de termos — sem valor repetido em código.
           </p>
         </div>
+        <div>
+          <button
+            type="button"
+            className="btn-ghost px-3 py-2"
+            onClick={() => setShowSensitive((v) => !v)}
+            aria-pressed={showSensitive}
+            aria-label={showSensitive ? "Ocultar dados sensíveis (CNPJ, telefones e WhatsApp)" : "Mostrar dados sensíveis (CNPJ, telefones e WhatsApp)"}
+            title={showSensitive ? "Ocultar dados sensíveis" : "Mostrar dados sensíveis"}
+          >
+            {showSensitive ? "Ocultar dados sensíveis" : "Mostrar dados sensíveis"}
+          </button>
+        </div>
       </div>
 
-      {error ? <p className="admin-notice admin-notice--err" role="alert">{error}</p> : null}
-      {notice ? <p className="admin-notice admin-notice--ok" role="status">{notice}</p> : null}
+      <div ref={feedbackRef} aria-live="polite" aria-atomic="true">
+        {error ? <p className="admin-notice admin-notice--err" role="alert">{error}</p> : null}
+        {notice ? <p className="admin-notice admin-notice--ok" role="status">{notice}</p> : null}
+      </div>
 
       <form onSubmit={saveCommercial} className="mb-14">
-        <div className="admin-section-head">
-          <div>
-            <span className="admin-section-head__kicker">Regras comerciais</span>
-            <h2 className="admin-section-head__title" style={{ fontSize: "1.15rem" }}>Desconto, parcelamento e frete</h2>
-          </div>
-        </div>
-
-        <div className="admin-form grid grid-cols-1 md:grid-cols-4 gap-4 items-end mb-6">
+        <div className="flex flex-col gap-6">
+        <section aria-labelledby="st-comercial">
+          <Card>
+            <CardHeader>
+              <CardTitle id="st-comercial">Desconto, parcelamento e frete</CardTitle>
+              <CardDescription>Desconto PIX, parcelamento e frete grátis aplicados no checkout.</CardDescription>
+            </CardHeader>
+            <CardContent>
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
           <div className="field">
             <label htmlFor="st-pix">Desconto PIX (%)</label>
-            <input id="st-pix" className="input w-full" type="number" min={0} max={100} step={1}
-              value={comm.pix} onChange={(e) => setComm({ ...comm, pix: e.target.value })} />
+            <input
+              id="st-pix"
+              className="input w-full"
+              type="number"
+              min={0}
+              max={100}
+              step={1}
+              aria-describedby="st-pix-hint"
+              value={comm.pix}
+              onChange={(e) => setComm({ ...comm, pix: e.target.value })}
+            />
+            <p className="hint" id="st-pix-hint">Percentual aplicado no checkout para pagamento via PIX.</p>
           </div>
           <div className="field">
             <label htmlFor="st-inst">Parcelas no cartão (até)</label>
@@ -246,51 +295,86 @@ export default function SettingsPage() {
           </div>
           <div className="field">
             <label htmlFor="st-min">Parcela mínima (R$)</label>
-            <input id="st-min" className="input w-full" type="number" min={0} step={0.01}
+            <input id="st-min" className="input w-full" type="text" inputMode="decimal"
               value={comm.minInst} onChange={(e) => setComm({ ...comm, minInst: e.target.value })} />
           </div>
           <div className="field flex items-end">
-            <label className="font-mono text-[0.75rem] uppercase tracking-widest text-[#666] flex items-center gap-2">
-              <input type="checkbox" checked={comm.noInterest}
-                onChange={(e) => setComm({ ...comm, noInterest: e.target.checked })} />
+            <label className="font-mono text-[0.75rem] uppercase tracking-widest text-muted-foreground min-h-[44px] inline-flex items-center gap-2" htmlFor="st-no-interest">
+              <input
+                id="st-no-interest"
+                type="checkbox"
+                checked={comm.noInterest}
+                onChange={(e) => setComm({ ...comm, noInterest: e.target.checked })}
+              />
               Parcelamento sem juros
             </label>
           </div>
 
           <div className="field">
             <label htmlFor="st-freeship">Frete grátis a partir de (R$)</label>
-            <input id="st-freeship" className="input w-full" type="number" min={0} step={0.01}
-              value={comm.freeShip} onChange={(e) => setComm({ ...comm, freeShip: e.target.value })} />
+            <input
+              id="st-freeship"
+              className="input w-full"
+              type="text"
+              inputMode="decimal"
+              aria-describedby="st-freeship-hint"
+              value={comm.freeShip}
+              onChange={(e) => setComm({ ...comm, freeShip: e.target.value })}
+            />
+            <p className="hint" id="st-freeship-hint">Use 0,00 para desativar a regra de frete grátis.</p>
           </div>
-          <div className="field md:col-span-2">
-            <label htmlFor="st-carriers">Transportadoras (separadas por vírgula)</label>
-            <input id="st-carriers" className="input w-full" placeholder="Correios PAC, SEDEX"
-              value={comm.carriers} onChange={(e) => setComm({ ...comm, carriers: e.target.value })} />
-            <p className="hint">Lista exibida na loja. As cotações atuais são PAC, SEDEX e entrega local.</p>
-          </div>
-          <div className="field">
-            <label htmlFor="st-hours">Horário de atendimento</label>
-            <input id="st-hours" className="input w-full" placeholder="Seg a Sex 10h–17h"
-              value={comm.hours} onChange={(e) => setComm({ ...comm, hours: e.target.value })} />
-          </div>
-
           <div className="field md:col-span-4">
             <label htmlFor="st-announcement">Faixa de anúncio no topo da loja</label>
-            <input id="st-announcement" className="input w-full" placeholder="Vazio = faixa oculta"
-              value={comm.announcement} onChange={(e) => setComm({ ...comm, announcement: e.target.value })} />
+            <input
+              id="st-announcement"
+              className="input w-full"
+              placeholder="Vazio = faixa oculta"
+              aria-describedby="st-announcement-hint"
+              value={comm.announcement}
+              onChange={(e) => setComm({ ...comm, announcement: e.target.value })}
+            />
+            <p className="hint" id="st-announcement-hint">Deixe em branco para ocultar a faixa. O texto aparece no topo de todas as páginas da loja.</p>
           </div>
+        </div>
+            </CardContent>
+          </Card>
+        </section>
 
+        <section aria-labelledby="st-contato">
+          <Card>
+            <CardHeader>
+              <CardTitle id="st-contato">Contato</CardTitle>
+              <CardDescription>Canais públicos de atendimento exibidos na loja e no rodapé.</CardDescription>
+            </CardHeader>
+            <CardContent>
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
           <p className="admin-notice md:col-span-4" role="note" style={{ marginBottom: 0 }}>
             Os números abaixo são o WhatsApp público da loja (o que o cliente vê). O botão
             “Ajuda” do painel fala com o programador — número separado, que não se troca aqui.
           </p>
 
           <div className="field">
+            <label htmlFor="st-hours">Horário de atendimento</label>
+            <input id="st-hours" className="input w-full" placeholder="Seg a Sex 10h–17h"
+              value={comm.hours} onChange={(e) => setComm({ ...comm, hours: e.target.value })} />
+          </div>
+          <div className="field">
             <label htmlFor="st-whatsapp">WhatsApp da loja (contato)</label>
-            <input id="st-whatsapp" className="input w-full" type="tel" inputMode="tel" autoComplete="tel"
+            <input
+              id="st-whatsapp"
+              className="input w-full"
+              type={showSensitive ? "tel" : "password"}
+              inputMode="tel"
+              autoComplete="off"
+              spellCheck={false}
               placeholder="DDI + DDD + número, só dígitos"
-              value={comm.whatsapp} onChange={(e) => setComm({ ...comm, whatsapp: e.target.value })} />
-            <p className="hint">Usado em atendimento, guias e rodapé quando o campo do rodapé está vazio.</p>
+              aria-describedby="st-whatsapp-hint"
+              value={comm.whatsapp}
+              onChange={(e) => setComm({ ...comm, whatsapp: e.target.value })}
+            />
+            <p className="hint" id="st-whatsapp-hint">
+              Usado em atendimento, guias e rodapé quando o campo do rodapé está vazio. Campo mascarado por padrão.
+            </p>
           </div>
           <div className="field">
             <label htmlFor="st-email">E-mail de contato</label>
@@ -304,12 +388,47 @@ export default function SettingsPage() {
           </div>
           <div className="field">
             <label htmlFor="st-swa">WhatsApp da loja (rodapé)</label>
-            <input id="st-swa" className="input w-full" type="tel" inputMode="tel" autoComplete="tel"
+            <input
+              id="st-swa"
+              className="input w-full"
+              type={showSensitive ? "tel" : "password"}
+              inputMode="tel"
+              autoComplete="off"
+              spellCheck={false}
               placeholder="DDI + DDD + número, só dígitos"
-              value={comm.socialWhatsapp} onChange={(e) => setComm({ ...comm, socialWhatsapp: e.target.value })} />
-            <p className="hint">Se preenchido, é este número que o link do rodapé abre. Manter igual ao de contato.</p>
+              aria-describedby="st-swa-hint"
+              value={comm.socialWhatsapp}
+              onChange={(e) => setComm({ ...comm, socialWhatsapp: e.target.value })}
+            />
+            <p className="hint" id="st-swa-hint">
+              Se preenchido, é este número que o link do rodapé abre. Mantenha igual ao de contato. Campo mascarado por padrão.
+            </p>
           </div>
+        </div>
+            </CardContent>
+          </Card>
+        </section>
 
+        <section aria-labelledby="st-entrega">
+          <Card>
+            <CardHeader>
+              <CardTitle id="st-entrega">Entrega</CardTitle>
+              <CardDescription>Transportadoras e endereço usados nas opções de entrega da loja.</CardDescription>
+            </CardHeader>
+            <CardContent>
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+          <div className="field md:col-span-2">
+            <label htmlFor="st-carriers">Transportadoras (separadas por vírgula)</label>
+            <input
+              id="st-carriers"
+              className="input w-full"
+              placeholder="Correios PAC, SEDEX"
+              aria-describedby="st-carriers-hint"
+              value={comm.carriers}
+              onChange={(e) => setComm({ ...comm, carriers: e.target.value })}
+            />
+            <p className="hint" id="st-carriers-hint">Lista exibida na loja. As cotações atuais são PAC, SEDEX e entrega local.</p>
+          </div>
           <div className="field md:col-span-2">
             <label htmlFor="st-street">Endereço — rua</label>
             <input id="st-street" className="input w-full"
@@ -336,26 +455,29 @@ export default function SettingsPage() {
               value={comm.zip} onChange={(e) => setComm({ ...comm, zip: e.target.value })} />
           </div>
         </div>
-
-        <div className="flex items-center gap-4 flex-wrap">
-          <button type="submit" className="btn-primary px-6 py-2" disabled={busy}>
-            {busy ? "Salvando…" : "Salvar condições comerciais"}
-          </button>
-          <span className="font-mono text-[0.75rem] text-[#666]">
-            Vale para PIX, parcelamento, frete grátis, topbar, home, checkout e termos.
-          </span>
+            </CardContent>
+            <CardFooter className="border-t flex-wrap justify-end gap-4">
+              <span className="font-mono text-[0.75rem] text-muted-foreground">
+                Vale para PIX, parcelamento, frete grátis, topbar, home, checkout e termos.
+              </span>
+              <Button type="submit" disabled={busy}>
+                {busy ? "Salvando…" : "Salvar condições comerciais"}
+              </Button>
+            </CardFooter>
+          </Card>
+        </section>
         </div>
       </form>
 
       <form onSubmit={saveEmpresa}>
-        <div className="admin-section-head">
-          <div>
-            <span className="admin-section-head__kicker">Cadastro</span>
-            <h2 className="admin-section-head__title" style={{ fontSize: "1.15rem" }}>Dados da empresa (rodapé)</h2>
-          </div>
-        </div>
-
-        <div className="admin-form grid grid-cols-1 md:grid-cols-4 gap-4 items-end mb-6">
+        <section aria-labelledby="st-loja">
+          <Card>
+            <CardHeader>
+              <CardTitle id="st-loja">Dados da empresa (rodapé)</CardTitle>
+              <CardDescription>Nome, CNPJ e contatos exibidos no rodapé de todas as páginas da loja.</CardDescription>
+            </CardHeader>
+            <CardContent>
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
           <div className="field">
             <label htmlFor="em-fantasia">Nome fantasia</label>
             <input id="em-fantasia" className="input w-full"
@@ -368,13 +490,34 @@ export default function SettingsPage() {
           </div>
           <div className="field">
             <label htmlFor="em-cnpj">CNPJ</label>
-            <input id="em-cnpj" className="input w-full" placeholder="00.000.000/0000-00"
-              value={empresa.cnpj} onChange={(e) => setEmpresa({ ...empresa, cnpj: e.target.value })} />
+            <input
+              id="em-cnpj"
+              className="input w-full"
+              type={showSensitive ? "text" : "password"}
+              inputMode="numeric"
+              autoComplete="off"
+              spellCheck={false}
+              placeholder="00.000.000/0000-00"
+              aria-describedby="em-cnpj-hint"
+              value={empresa.cnpj}
+              onChange={(e) => setEmpresa({ ...empresa, cnpj: e.target.value })}
+            />
+            <p className="hint" id="em-cnpj-hint">Documento da empresa exibido no rodapé. Campo mascarado por padrão.</p>
           </div>
           <div className="field">
             <label htmlFor="em-phone">Telefone principal</label>
-            <input id="em-phone" className="input w-full"
-              value={empresa.telefone_principal} onChange={(e) => setEmpresa({ ...empresa, telefone_principal: e.target.value })} />
+            <input
+              id="em-phone"
+              className="input w-full"
+              type={showSensitive ? "tel" : "password"}
+              inputMode="tel"
+              autoComplete="off"
+              spellCheck={false}
+              aria-describedby="em-phone-hint"
+              value={empresa.telefone_principal}
+              onChange={(e) => setEmpresa({ ...empresa, telefone_principal: e.target.value })}
+            />
+            <p className="hint" id="em-phone-hint">Telefone de contato da empresa. Campo mascarado por padrão.</p>
           </div>
           <div className="field">
             <label htmlFor="em-email">E-mail de contato</label>
@@ -382,15 +525,17 @@ export default function SettingsPage() {
               value={empresa.email_contato} onChange={(e) => setEmpresa({ ...empresa, email_contato: e.target.value })} />
           </div>
         </div>
-
-        <div className="flex items-center gap-4 flex-wrap">
-          <button type="submit" className="btn-primary px-6 py-2" disabled={busy}>
-            {busy ? "Salvando…" : "Salvar dados da empresa"}
-          </button>
-          <span className="font-mono text-[0.75rem] text-[#666]">
-            Razão social e CNPJ saem no rodapé de todas as páginas da loja.
-          </span>
-        </div>
+            </CardContent>
+            <CardFooter className="border-t flex-wrap justify-end gap-4">
+              <span className="font-mono text-[0.75rem] text-muted-foreground">
+                Razão social e CNPJ saem no rodapé de todas as páginas da loja.
+              </span>
+              <Button type="submit" disabled={busy}>
+                {busy ? "Salvando…" : "Salvar dados da empresa"}
+              </Button>
+            </CardFooter>
+          </Card>
+        </section>
       </form>
     </main>
   );

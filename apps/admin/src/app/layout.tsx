@@ -25,12 +25,20 @@ export default function RootLayout({
   return (
     <html lang="pt-BR" suppressHydrationWarning>
       <body className="bg-background text-foreground font-sans antialiased">
+        <a
+          href="#conteudo"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[9999] focus:rounded-md focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-[#111] focus:shadow-lg"
+        >
+          Pular para o conteúdo
+        </a>
         <script
           dangerouslySetInnerHTML={{
             __html: `try{var t=localStorage.getItem("aa-theme");if(t==="light"||t==="dark"){document.documentElement.dataset.theme=t}}catch(e){}`,
           }}
         />
-        {children}
+        <div id="conteudo" tabIndex={-1} className="outline-none">
+          {children}
+        </div>
       </body>
     </html>
   );

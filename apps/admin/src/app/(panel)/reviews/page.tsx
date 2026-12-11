@@ -2,9 +2,8 @@
 // Moderação de avaliações (PDP-04): nasce pendente, só aprovado é público.
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
 import { adminJson, messageOf } from "../../../lib/api";
-import { useGateRedirect } from "../../../lib/useGate";
+import { useAdminList } from "../../../lib/useAdminList";
 
 type Review = {
   id: string;
@@ -26,31 +25,12 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 export default function ReviewsPage() {
-  const [items, setItems] = useState<Review[]>([]);
-  const [status, setStatus] = useState("pendente");
-  const [loading, setLoading] = useState(true);
-  const [failure, setFailure] = useState<unknown>(null);
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
-  const [busyId, setBusyId] = useState<string | null>(null);
-  useGateRedirect(failure);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const json = (await adminJson(`/api/admin/reviews?status=${status}`)) as { reviews?: Review[] };
-      setItems(json.reviews ?? []);
-    } catch (e) {
-      setFailure(e);
-      setError(messageOf(e, "Falha ao carregar avaliações."));
-    } finally {
-      setLoading(false);
-    }
-  }, [status]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const { items, status, setStatus, loading, error, setError, notice, setNotice, busyId, setBusyId, load, setFailure } =
+    useAdminList<Review>({
+      pathForStatus: (s) => `/api/admin/reviews?status=${s}`,
+      extract: (j) => (j as { reviews?: Review[] }).reviews ?? [],
+      loadErrorMessage: "Falha ao carregar avaliações.",
+    });
 
   async function moderate(id: string, next: "aprovado" | "rejeitado") {
     setBusyId(id);
@@ -74,7 +54,7 @@ export default function ReviewsPage() {
   if (loading) {
     return (
       <main className="px-6 pb-24">
-        <p className="font-mono text-xs text-[#666]" role="status">Carregando avaliações…</p>
+        <p className="font-mono text-xs text-muted-foreground" role="status">Carregando avaliações…</p>
       </main>
     );
   }
@@ -107,7 +87,7 @@ export default function ReviewsPage() {
 
       {items.length === 0 ? (
         <div className="admin-empty">
-          <p className="text-[#666] font-mono text-xs">Nenhuma avaliação {STATUS_LABEL[status]?.toLowerCase() ?? ""}.</p>
+          <p className="text-muted-foreground font-mono text-xs">Nenhuma avaliação {STATUS_LABEL[status]?.toLowerCase() ?? ""}.</p>
         </div>
       ) : (
         <div className="admin-table-wrap">
@@ -140,7 +120,7 @@ export default function ReviewsPage() {
                         <button type="button" className="btn-primary px-3 py-1" disabled={busyId === r.id} onClick={() => void moderate(r.id, "aprovado")}>
                           Aprovar
                         </button>
-                        <button type="button" className="font-mono text-xs underline text-[#666]" disabled={busyId === r.id} onClick={() => void moderate(r.id, "rejeitado")}>
+                        <button type="button" className="font-mono text-xs underline text-muted-foreground" disabled={busyId === r.id} onClick={() => void moderate(r.id, "rejeitado")}>
                           Rejeitar
                         </button>
                       </span>

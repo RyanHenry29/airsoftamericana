@@ -2,9 +2,11 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { API_URL, adminFetch } from "../../../../lib/api";
 import { ImagePicker } from "../../../components/ImagePicker";
+import { Button } from "../../../../components/ui/button";
+import { Card } from "../../../../components/ui/card";
 
 type Category = { id: string; name: string; slug: string; ageRestricted?: boolean };
 type Brand = { id: string; name: string; slug: string };
@@ -16,9 +18,9 @@ export default function NewProductPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [fotoUploadId, setFotoUploadId] = useState("");
-  const [fotoBusy, setFotoBusy] = useState(false);
   const [fotoUrl, setFotoUrl] = useState("");
   const [meRole, setMeRole] = useState<string|null>(null);
+  const alertRef = useRef<HTMLParagraphElement>(null);
   const [data, setData] = useState({
     name: "",
     slug: "",
@@ -58,6 +60,11 @@ export default function NewProductPage() {
     load();
   }, []);
 
+  useEffect(() => {
+    if (!error) return;
+    alertRef.current?.scrollIntoView({ block: "nearest" });
+  }, [error]);
+
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
@@ -82,7 +89,7 @@ export default function NewProductPage() {
           tags: data.tags,
           seoTitle: data.seoTitle,
           seoDescription: data.seoDescription,
-          ...(canCost && data.costCents!=="" ? { costCents: Math.round(Number(data.costCents)) } : {}),
+          ...(canCost && data.costCents!=="" ? { costCents: Math.round(Number(data.costCents) * 100) } : {}),
           variants: [
             {
               sku: data.sku.trim(),
@@ -103,7 +110,7 @@ export default function NewProductPage() {
         return;
       }
       const productId = json.product?.id ?? json.id;
-      const imageUrl = fotoUploadId ? (fotoUploadId.startsWith("http") ? fotoUploadId : `/api/banners/image/${fotoUploadId}`) : fotoUrl.trim();
+      const imageUrl = fotoUploadId ? `/api/banners/image/${fotoUploadId}` : fotoUrl.trim();
       if (productId && imageUrl) {
         const imgRes = await adminFetch(`/api/admin/products/${productId}/images`, {
           method: "POST",
@@ -124,7 +131,7 @@ export default function NewProductPage() {
   }
 
   return (
-    <main className="px-6 pb-24">
+    <main className="px-4 sm:px-6 pb-24">
       <header className="mb-12 border-b border-[#111] pb-6">
         <h1 className="font-display font-black text-3xl md:text-4xl uppercase leading-none tracking-tighter text-white">
           Novo produto
@@ -133,16 +140,16 @@ export default function NewProductPage() {
           Variação única com SKU + estoque inicial
         </p>
         <div className="mt-4">
-          <Link href="/assistente" className="btn-outline px-6 py-3">
-            Preencher com IA
-          </Link>
+          <Button asChild variant="outline">
+            <Link href="/assistente">Preencher com IA</Link>
+          </Button>
           <p className="font-mono text-[0.75rem] text-muted-foreground mt-2">
             Tem a foto e as informações do produto? O assistente monta o rascunho para você conferir aqui antes de salvar.
           </p>
         </div>
       </header>
 
-      <form onSubmit={onSubmit} className="border border-[#111] bg-[#0a0a0a] p-8 w-full max-w-4xl grid grid-cols-1 gap-6" noValidate>
+      <Card className="w-full max-w-4xl"><form onSubmit={onSubmit} className="p-4 sm:p-8 grid grid-cols-1 gap-6" noValidate>
         <h2 className="font-display font-black text-xl text-white uppercase">1 · O produto</h2>
         <div className="field">
           <label htmlFor="name">Nome</label>
@@ -188,7 +195,7 @@ export default function NewProductPage() {
           <label htmlFor="description">Descrição</label>
           <textarea id="description" className="input" rows={4} value={data.description} onChange={(e) => setData({ ...data, description: e.target.value })} placeholder="O que é o produto, o que vem na caixa, para quem serve…" />
         </div>
-        <label className="flex items-center gap-3 text-sm font-bold">
+        <label className="flex min-h-[44px] items-center gap-3 text-sm font-bold">
           <input type="checkbox" checked={data.ageRestricted} onChange={(e) => setData({ ...data, ageRestricted: e.target.checked })} className="accent-[#8bcf16]" /> Só maior de 18 anos
           <span className="font-mono text-[0.75rem] text-muted-foreground font-normal">réplicas e itens com restrição de idade</span>
         </label>
@@ -219,10 +226,10 @@ export default function NewProductPage() {
           </div>
         </div>
         <div className="flex flex-wrap gap-6 text-sm font-bold">
-          <label className="flex items-center gap-3">
+          <label className="flex min-h-[44px] items-center gap-3">
             <input type="checkbox" checked={data.published} onChange={(e) => setData({ ...data, published: e.target.checked })} className="accent-[#8bcf16]" /> Publicar na loja agora
           </label>
-          <label className="flex items-center gap-3">
+          <label className="flex min-h-[44px] items-center gap-3">
             <input type="checkbox" checked={data.featured} onChange={(e) => setData({ ...data, featured: e.target.checked })} className="accent-[#8bcf16]" /> Destacar na página inicial
           </label>
         </div>
@@ -236,18 +243,16 @@ export default function NewProductPage() {
           <ImagePicker
             ratio={1}
             uploadPath="/api/admin/products/images/upload"
-            storagePath="/api/admin/products/images/storage-upload"
             hint="JPEG, PNG ou WebP · foto quadrada · WebP 82%"
             label="Enviar foto do produto"
             currentUploadId={fotoUploadId || null}
             onUpload={(uploadId: string) => { setFotoUploadId(uploadId); setFotoUrl(""); }}
-            onBusyChange={setFotoBusy}
             onRemove={() => setFotoUploadId("")}
           />
           <p className="font-mono text-[0.75rem] text-muted-foreground mt-1">A foto entra junto quando você clicar em Cadastrar produto. Depois dá para trocar na página do produto.</p>
         </div>
         <details>
-          <summary className="font-mono text-[0.75rem] uppercase tracking-widest text-muted-foreground cursor-pointer py-1">
+          <summary className="inline-flex min-h-[44px] items-center font-mono text-[0.75rem] uppercase tracking-widest text-muted-foreground cursor-pointer py-1">
             Ou colar o endereço de uma foto já hospedada
           </summary>
           <div className="field mt-2">
@@ -256,7 +261,7 @@ export default function NewProductPage() {
           </div>
         </details>
         <details>
-          <summary className="font-mono text-[0.75rem] uppercase tracking-widest text-muted-foreground cursor-pointer py-1">
+          <summary className="inline-flex min-h-[44px] items-center font-mono text-[0.75rem] uppercase tracking-widest text-muted-foreground cursor-pointer py-1">
             Mais detalhes (opcional)
           </summary>
           <div className="grid grid-cols-1 gap-6 mt-4">
@@ -267,8 +272,8 @@ export default function NewProductPage() {
             <div className="field"><label htmlFor="garantia">Garantia (dias)</label><input id="garantia" className="input" type="number" min={0} value={data.garantiaDias} onChange={e=>setData({...data,garantiaDias:e.target.value})} /></div>
         <div className="field"><label htmlFor="acess">Acessórios incluídos</label><input id="acess" className="input" value={data.acessoriosIncluidos} onChange={e=>setData({...data,acessoriosIncluidos:e.target.value})} /></div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="field"><label htmlFor="tags">Tags (v?rgula)</label><input id="tags" className="input" value={data.tags} onChange={e=>setData({...data,tags:e.target.value})} /></div>
-          {canCost ? <div className="field"><label htmlFor="cost">Custo interno (R$)</label><input id="cost" className="input" inputMode="decimal" value={data.costCents} onChange={e=>setData({...data,costCents:e.target.value})} /><p className="font-mono text-[0.75rem] text-muted-foreground mt-1">Apenas pap?is autorizados; nunca p?blico.</p></div> : <p className="font-mono text-[0.75rem] text-muted-foreground self-end">Custo interno oculto (papel sem permiss?o).</p>}
+          <div className="field"><label htmlFor="tags">Tags (vírgula)</label><input id="tags" className="input" value={data.tags} onChange={e=>setData({...data,tags:e.target.value})} /></div>
+          {canCost ? <div className="field"><label htmlFor="cost">Custo interno (centavos)* </label><input id="cost" className="input" type="number" min={0} value={data.costCents ?? ""} onChange={e=>setData({...data,costCents:e.target.value})} /><p className="font-mono text-[0.75rem] text-muted-foreground mt-1">Apenas para papéis autorizados (superadmin, gerente, financeiro); nunca público.</p></div> : <p className="font-mono text-[0.75rem] text-muted-foreground self-end">Custo interno oculto (papel sem permissão).</p>}
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div className="field"><label htmlFor="seot">Título para o Google</label><input id="seot" className="input" value={data.seoTitle} onChange={e=>setData({...data,seoTitle:e.target.value})} /></div>
@@ -277,17 +282,17 @@ export default function NewProductPage() {
           </div>
         </details>
         {error && (
-          <p role="alert" className="text-destructive font-mono text-xs font-bold mb-4">{error}</p>
+          <p ref={alertRef} role="alert" className="text-destructive font-mono text-xs font-bold mb-4">{error}</p>
         )}
-        <div className="flex gap-4">
-          <button type="submit" className="btn-primary px-8 py-3" disabled={busy || fotoBusy}>
+        <div className="flex flex-wrap gap-4">
+          <Button type="submit" size="lg" className="px-8 w-full sm:w-auto" disabled={busy}>
             {busy ? "Cadastrando..." : "Cadastrar produto"}
-          </button>
-          <Link href="/products" className="font-mono text-[0.75rem] uppercase tracking-widest text-muted-foreground hover:text-[#8bcf16] transition-colors underline underline-offset-4">
-            Cancelar
-          </Link>
+          </Button>
+          <Button asChild variant="ghost" size="sm" className="min-h-11 font-mono text-[0.75rem] tracking-widest underline underline-offset-4">
+            <Link href="/products">Cancelar</Link>
+          </Button>
         </div>
-      </form>
+      </form></Card>
     </main>
   );
 }

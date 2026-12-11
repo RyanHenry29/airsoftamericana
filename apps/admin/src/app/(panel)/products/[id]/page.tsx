@@ -6,6 +6,9 @@ import { useEffect, useState } from "react";
 import { adminJson, messageOf } from "../../../../lib/api";
 import { useGateRedirect } from "../../../../lib/useGate";
 import { ImagePicker } from "../../../components/ImagePicker";
+import { Badge } from "../../../../components/ui/badge";
+import { Button } from "../../../../components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "../../../../components/ui/card";
 
 type Variant = { id: string; sku: string; name: string; priceCents: number; promoPriceCents: number | null; active: boolean; weightGrams: number; inventory?: { physical: number; reserved: number; minQuantity: number } | null };
 type Img = { id: string; url: string; alt: string; kind: string; position: number };
@@ -33,8 +36,6 @@ export default function EditProductPage() {
   const [meRole, setMeRole] = useState<string | null>(null);
   const [p, setP] = useState<Product | null>(null);
   const [variants, setVariants] = useState<Variant[]>([]);
-  const [priceDraft, setPriceDraft] = useState<Record<string, string>>({});
-  const [promoDraft, setPromoDraft] = useState<Record<string, string>>({});
   const [images, setImages] = useState<Img[]>([]);
   const [related, setRelated] = useState<Rel[]>([]);
   const [compatible, setCompatible] = useState<Rel[]>([]);
@@ -57,8 +58,6 @@ export default function EditProductPage() {
         adminJson<any>(`/api/admin/products/${id}/history`).catch(() => ({ items: [] })),
       ]);
       setP(detail.product); setVariants(detail.variants || []); setImages(detail.images || []); setRelated(detail.related || []); setCompatible(detail.compatible || []);
-      setPriceDraft(Object.fromEntries((detail.variants || []).map((v: Variant) => [v.id, (v.priceCents / 100).toFixed(2)])));
-      setPromoDraft(Object.fromEntries((detail.variants || []).map((v: Variant) => [v.id, v.promoPriceCents != null ? (v.promoPriceCents / 100).toFixed(2) : ""])));
       setMeRole(me?.user?.role ?? null);
       setHistory(hist.items || []);
     } catch (e) { setFailure(e); setErr(messageOf(e, "Falha ao carregar produto.")); }
@@ -101,7 +100,7 @@ export default function EditProductPage() {
   }
   async function addUploadedImage(uploadId: string) {
     setSaving(true); setErr("");
-    try { await adminJson(`/api/admin/products/${id}/images`, { method: "POST", body: JSON.stringify({ url: uploadId.startsWith("http") ? uploadId : `/api/banners/image/${uploadId}`, alt: p?.name || "" }) }); await load(); setMsg("Foto enviada."); }
+    try { await adminJson(`/api/admin/products/${id}/images`, { method: "POST", body: JSON.stringify({ url: `/api/banners/image/${uploadId}`, alt: p?.name || "" }) }); await load(); setMsg("Foto enviada."); }
     catch (e) { setFailure(e); setErr(messageOf(e, "Falha ao adicionar a foto enviada.")); } finally { setSaving(false); }
   }
   async function removeImage(imageId: string) {
@@ -114,29 +113,6 @@ export default function EditProductPage() {
     const order = images.map(i => i.id); const t = order[idx]!; order[idx] = order[j]!; order[j] = t;
     setSaving(true);
     try { await adminJson(`/api/admin/products/${id}/images/reorder`, { method: "POST", body: JSON.stringify({ order }) }); await load(); } catch (e) { setErr(messageOf(e, "Falha ao reordenar.")); } finally { setSaving(false); }
-  }
-
-  async function saveVariantPrices() {
-    setSaving(true); setErr(""); setMsg("");
-    const failures: string[] = [];
-    for (const v of variants) {
-      const priceRaw = (priceDraft[v.id] ?? "").replace(",", ".");
-      const promoRaw = (promoDraft[v.id] ?? "").replace(",", ".");
-      const priceCents = Math.round(Number(priceRaw) * 100);
-      if (!Number.isFinite(priceCents) || priceCents <= 0) { failures.push(`${v.sku}: preço inválido`); continue; }
-      let promoPriceCents: number | null = null;
-      if (promoRaw.trim() !== "") {
-        promoPriceCents = Math.round(Number(promoRaw) * 100);
-        if (!Number.isFinite(promoPriceCents) || promoPriceCents < 0 || promoPriceCents > priceCents) { failures.push(`${v.sku}: promo precisa ser ≤ preço`); continue; }
-      }
-      try {
-        await adminJson(`/api/admin/variants/${v.id}`, { method: "PATCH", body: JSON.stringify({ priceCents, promoPriceCents }) });
-      } catch (e) { setFailure(e); failures.push(`${v.sku}: ${messageOf(e, "falha")}`); }
-    }
-    setSaving(false);
-    await load();
-    if (failures.length) setErr(`Preços: ${failures.join(" · ")}`);
-    else setMsg("Preços das variantes salvos.");
   }
 
   async function addRelated() { if (!relId.trim()) return; setSaving(true); try { await adminJson(`/api/admin/products/${id}/related`, { method: "POST", body: JSON.stringify({ relatedProductId: relId.trim() }) }); setRelId(""); await load(); } catch (e) { setErr(messageOf(e, "Falha.")); } finally { setSaving(false); } }
@@ -152,30 +128,31 @@ export default function EditProductPage() {
   function removeVideo(i: number) { if (!p) return; const videos = [...(p.videos || [])]; videos.splice(i,1); setP({ ...p, videos }); }
   function addTech() { if (!techKey.trim()) return; setP(p ? { ...p, technical: { ...(p.technical||{}), [techKey.trim()]: techVal } } : p); setTechKey(""); setTechVal(""); }
 
-  if (loading) return <main className="px-6 pb-24"><p className="font-mono text-xs text-[#666]" role="status">Carregando produto…</p></main>;
-  if (!p) return <main className="px-6 pb-24"><p role="alert" className="text-[#dc2626] font-mono text-xs">{err || "Produto não encontrado."}</p><Link href="/products" className="underline text-[#8bcf16]">Voltar</Link></main>;
+  if (loading) return <main className="px-6 pb-24"><p className="font-mono text-xs text-muted-foreground" role="status">Carregando produto…</p></main>;
+  if (!p) return <main className="px-6 pb-24"><p role="alert" className="text-destructive font-mono text-xs">{err || "Produto não encontrado."}</p><Link href="/products" className="underline text-[#8bcf16]">Voltar</Link></main>;
 
   return (
     <main className="px-6 pb-24">
-      <header className="mb-8 border-b border-[#111] pb-4 flex flex-wrap items-end justify-between gap-4">
+      <header className="sticky top-0 z-10 mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-[#111] bg-background py-2 sm:static">
         <div>
           <h1 className="font-display font-black text-2xl md:text-3xl uppercase text-white">Editar produto</h1>
-          <p className="font-mono text-[0.75rem] uppercase tracking-widest text-[#666] mt-1">{p.slug} · {p.published ? "Publicado" : "Rascunho"}{p.featured ? " · Destaque" : ""}</p>
+          <p className="font-mono text-[0.75rem] uppercase tracking-widest text-muted-foreground mt-1 flex flex-wrap items-center gap-2"><span>{p.slug}</span><Badge variant={p.published ? "success" : "secondary"} size="sm">{p.published ? "Publicado" : "Rascunho"}</Badge>{p.featured ? <Badge variant="default" size="sm">Destaque</Badge> : null}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button type="button" className="font-mono text-[0.75rem] uppercase font-bold py-2 px-3 border border-[#111] text-[#666] hover:text-[#8bcf16]" onClick={() => action(p.published ? "Despublicar este produto?" : "Publicar este produto?", { published: !p.published })} disabled={saving}>{p.published ? "Despublicar" : "Publicar"}</button>
-          <button type="button" className="font-mono text-[0.75rem] uppercase font-bold py-2 px-3 border border-[#111] text-[#666] hover:text-[#8bcf16]" onClick={() => save({ featured: !p.featured })} disabled={saving}>{p.featured ? "Remover destaque" : "Destacar"}</button>
-          <button type="button" className="font-mono text-[0.75rem] uppercase font-bold py-2 px-3 border border-[#dc2626]/40 text-[#dc2626]" onClick={() => action("Arquivar este produto? Ele será despublicado e removido do destaque.", { archived: true })} disabled={saving}>Arquivar</button>
-          <Link href="/products" className="font-mono text-[0.75rem] uppercase text-[#666] underline py-2 px-1">Voltar</Link>
+          <Button type="button" className="min-h-11" onClick={() => save()} disabled={saving}>{saving ? "Salvando…" : "Salvar alterações"}</Button>
+          <Button type="button" variant="outline" size="sm" className="min-h-11" onClick={() => action(p.published ? "Despublicar este produto?" : "Publicar este produto?", { published: !p.published })} disabled={saving}>{p.published ? "Despublicar" : "Publicar"}</Button>
+          <Button type="button" variant="outline" size="sm" className="min-h-11" onClick={() => save({ featured: !p.featured })} disabled={saving}>{p.featured ? "Remover destaque" : "Destacar"}</Button>
+          <Button type="button" variant="destructive" size="sm" className="min-h-11" onClick={() => action("Arquivar este produto? Ele será despublicado e removido do destaque.", { archived: true })} disabled={saving}>Arquivar</Button>
+          <Button asChild variant="ghost" size="sm" className="min-h-11"><Link href="/products">Voltar</Link></Button>
         </div>
       </header>
 
       {msg && <p role="status" className="font-mono text-xs text-[#8bcf16] mb-4">{msg}</p>}
-      {err && <p role="alert" className="font-mono text-xs text-[#dc2626] mb-4">{err}</p>}
+      {err && <p role="alert" className="font-mono text-xs text-destructive mb-4">{err}</p>}
 
       <div className="grid gap-8 max-w-5xl">
-        <section className="border border-[#111] bg-[#0a0a0a] p-6 grid gap-4">
-          <h2 className="font-display font-black text-lg text-white uppercase">Dados principais</h2>
+        <Card>
+          <CardHeader><CardTitle>Dados principais</CardTitle></CardHeader><CardContent className="grid gap-4">
           <div className="grid md:grid-cols-2 gap-4">
             <div className="field"><label htmlFor="name">Nome</label><input id="name" className="input" value={p.name} onChange={e=>setP({...p,name:e.target.value})} /></div>
             <div className="field"><label htmlFor="slug">Slug</label><input id="slug" className="input" value={p.slug} onChange={e=>setP({...p,slug:e.target.value})} /></div>
@@ -184,7 +161,7 @@ export default function EditProductPage() {
           <div className="field"><label htmlFor="desc">Descrição técnica / detalhada</label><textarea id="desc" className="input" rows={5} value={p.description||""} onChange={e=>setP({...p,description:e.target.value})} /></div>
           <div className="grid md:grid-cols-3 gap-4">
             <div className="field"><label htmlFor="cond">Condição</label><select id="cond" className="select" value={p.condicao||"novo"} onChange={e=>setP({...p,condicao:e.target.value})}><option value="novo">Novo</option><option value="usado">Usado</option><option value="seminovo">Seminovo</option></select></div>
-            <div className="field"><label htmlFor="cons">Estado de conservação {(p.condicao==="usado"||p.condicao==="seminovo") && <span className="text-[#dc2626]">*</span>}</label><input id="cons" className="input" value={p.estadoConservacao||""} onChange={e=>setP({...p,estadoConservacao:e.target.value})} aria-required={p.condicao!=="novo"} /></div>
+            <div className="field"><label htmlFor="cons">Estado de conservação {(p.condicao==="usado"||p.condicao==="seminovo") && <span className="text-destructive">*</span>}</label><input id="cons" className="input" value={p.estadoConservacao||""} onChange={e=>setP({...p,estadoConservacao:e.target.value})} aria-required={p.condicao!=="novo"} /></div>
             <div className="field"><label htmlFor="gar">Garantia (dias)</label><input id="gar" className="input" type="number" min={0} value={p.garantiaDias ?? 30} onChange={e=>setP({...p,garantiaDias:Number(e.target.value)})} /></div>
           </div>
           <div className="field"><label htmlFor="acess">Acessórios incluídos</label><input id="acess" className="input" value={p.acessoriosIncluidos||""} onChange={e=>setP({...p,acessoriosIncluidos:e.target.value})} /></div>
@@ -197,95 +174,88 @@ export default function EditProductPage() {
             <div className="field"><label htmlFor="seod">SEO description</label><input id="seod" className="input" value={p.seoDescription||""} onChange={e=>setP({...p,seoDescription:e.target.value})} /></div>
           </div>
           {canCost ? (
-            <div className="field"><label htmlFor="cost">Custo interno (centavos, restrito)</label><input id="cost" className="input" type="number" min={0} value={p.costCents ?? ""} onChange={e=>setP({...p,costCents:e.target.value===""?null:Number(e.target.value)})} /><p className="font-mono text-[0.75rem] text-[#666] mt-1">Visível/editável apenas para papéis autorizados; nunca público.</p></div>
+            <div className="field"><label htmlFor="cost">Custo interno (centavos, restrito)</label><input id="cost" className="input" type="number" min={0} value={p.costCents ?? ""} onChange={e=>setP({...p,costCents:e.target.value===""?null:Number(e.target.value)})} /><p className="font-mono text-[0.75rem] text-muted-foreground mt-1">Visível/editável apenas para papéis autorizados; nunca público.</p></div>
           ) : (
-            <p className="font-mono text-[0.75rem] text-[#666]">Custo interno: oculto para este papel (protegido no backend).</p>
+            <p className="font-mono text-[0.75rem] text-muted-foreground">Custo interno: oculto para este papel (protegido no backend).</p>
           )}
-          <div className="flex gap-3"><button type="button" className="btn-primary px-6 py-2" onClick={()=>save()} disabled={saving}>{saving?"Salvando…":"Salvar alterações"}</button></div>
-        </section>
+          <div className="flex gap-3"><Button type="button" onClick={()=>save()} disabled={saving}>{saving?"Salvando…":"Salvar alterações"}</Button></div>
+        </CardContent></Card>
 
-        <section className="border border-[#111] bg-[#0a0a0a] p-6 grid gap-4">
-          <h2 className="font-display font-black text-lg text-white uppercase">Vídeos</h2>
+        <Card>
+          <CardHeader><CardTitle>Vídeos</CardTitle></CardHeader><CardContent className="grid gap-4">
           <div className="flex flex-wrap gap-2 items-end">
             <div className="field flex-1 min-w-[220px]"><label htmlFor="vurl">URL</label><input id="vurl" className="input" value={vUrl} onChange={e=>setVUrl(e.target.value)} placeholder="https://..." /></div>
             <div className="field"><label htmlFor="vtype">Tipo</label><select id="vtype" className="select" value={vType} onChange={e=>setVType(e.target.value)}><option value="youtube">youtube</option><option value="vimeo">vimeo</option><option value="mp4">mp4</option><option value="external">external</option></select></div>
-            <button type="button" className="btn-primary px-4 py-2" onClick={addVideo}>Adicionar</button>
+            <Button type="button" size="sm" className="min-h-11" onClick={addVideo}>Adicionar</Button>
           </div>
-          {(p.videos||[]).length===0 ? <p className="text-[#666] font-mono text-xs">Nenhum vídeo.</p> : (
-            <ul className="grid gap-2">{(p.videos||[]).map((v,i)=>(<li key={i} className="flex items-center justify-between border border-[#111] p-2 font-mono text-xs"><span className="truncate mr-2"><span className="text-[#8bcf16]">[{v.type}]</span> {v.url}</span><button type="button" className="text-[#dc2626] underline" onClick={()=>removeVideo(i)}>Remover</button></li>))}</ul>
+          {(p.videos||[]).length===0 ? <p className="text-muted-foreground font-mono text-xs">Nenhum vídeo.</p> : (
+            <ul className="grid gap-2">{(p.videos||[]).map((v,i)=>(<li key={i} className="flex items-center justify-between border border-[#111] p-2 font-mono text-xs"><span className="truncate min-w-0 mr-2"><span className="text-[#8bcf16]">[{v.type}]</span> {v.url}</span><Button type="button" variant="link" size="sm" className="min-h-11 text-destructive" onClick={()=>removeVideo(i)}>Remover</Button></li>))}</ul>
           )}
-          <p className="text-[#666] font-mono text-[0.75rem]">Salve o produto após alterar vídeos.</p>
-        </section>
+          <p className="text-muted-foreground font-mono text-[0.75rem]">Salve o produto após alterar vídeos.</p>
+        </CardContent></Card>
 
-        <section className="border border-[#111] bg-[#0a0a0a] p-6 grid gap-4">
-          <h2 className="font-display font-black text-lg text-white uppercase">Campos técnicos (configuráveis)</h2>
+        <Card>
+          <CardHeader><CardTitle>Campos técnicos (configuráveis)</CardTitle></CardHeader><CardContent className="grid gap-4">
           <div className="flex flex-wrap gap-2 items-end">
             <div className="field"><label htmlFor="tk">Chave</label><input id="tk" className="input" value={techKey} onChange={e=>setTechKey(e.target.value)} /></div>
             <div className="field flex-1"><label htmlFor="tv">Valor</label><input id="tv" className="input" value={techVal} onChange={e=>setTechVal(e.target.value)} /></div>
-            <button type="button" className="btn-primary px-4 py-2" onClick={addTech}>Definir</button>
+            <Button type="button" size="sm" className="min-h-11" onClick={addTech}>Definir</Button>
           </div>
-          {Object.keys(p.technical||{}).length===0 ? <p className="text-[#666] font-mono text-xs">Nenhum campo técnico.</p> : (
-            <ul className="grid gap-1 font-mono text-xs">{Object.entries(p.technical||{}).map(([k,v])=>(<li key={k} className="border border-[#111] p-2 flex justify-between"><span>{k}: <span className="text-white">{String(v)}</span></span><button type="button" className="text-[#dc2626] underline" onClick={()=>{ const t={...(p.technical||{})}; delete t[k]; setP({...p,technical:t}); }}>Remover</button></li>))}</ul>
+          {Object.keys(p.technical||{}).length===0 ? <p className="text-muted-foreground font-mono text-xs">Nenhum campo técnico.</p> : (
+            <ul className="grid gap-1 font-mono text-xs">{Object.entries(p.technical||{}).map(([k,v])=>(<li key={k} className="border border-[#111] p-2 flex justify-between"><span>{k}: <span className="text-white">{String(v)}</span></span><Button type="button" variant="link" size="sm" className="min-h-11 text-destructive" onClick={()=>{ const t={...(p.technical||{})}; delete t[k]; setP({...p,technical:t}); }}>Remover</Button></li>))}</ul>
           )}
-        </section>
+        </CardContent></Card>
 
-        <section className="border border-[#111] bg-[#0a0a0a] p-6 grid gap-4">
-          <h2 className="font-display font-black text-lg text-white uppercase">Galeria</h2>
+        <Card>
+          <CardHeader><CardTitle>Galeria</CardTitle></CardHeader><CardContent className="grid gap-4">
           <ImagePicker
             ratio={1}
             uploadPath="/api/admin/products/images/upload"
-            storagePath="/api/admin/products/images/storage-upload"
             hint="JPEG, PNG ou WebP · foto quadrada · WebP 82%"
             label="Enviar foto do produto"
             onUpload={(uploadId: string) => void addUploadedImage(uploadId)}
           />
           <div className="flex flex-wrap gap-2 items-end">
             <div className="field flex-1 min-w-[220px]"><label htmlFor="imgurl">Ou cole o endereço de uma foto já hospedada</label><input id="imgurl" className="input" value={imgUrl} onChange={e=>setImgUrl(e.target.value)} placeholder="https://..." /></div>
-            <button type="button" className="btn-primary px-4 py-2" onClick={addImage} disabled={saving}>Adicionar endereço</button>
+            <Button type="button" size="sm" className="min-h-11" onClick={addImage} disabled={saving}>Adicionar endereço</Button>
           </div>
-          {images.length===0 ? <p className="text-[#666] font-mono text-xs">Nenhuma foto ainda. Envie a primeira acima — produto sem foto fica bloqueado para venda.</p> : (
-            <ul className="grid gap-2">{images.map((im,i)=>(<li key={im.id} className="flex items-center justify-between gap-2 border border-[#111] p-2 font-mono text-xs"><span className="flex items-center gap-2 min-w-0"><img src={im.url} alt={im.alt || p?.name || ""} width={40} height={40} className="object-cover border border-[#111] shrink-0" /><span className="truncate">{i+1}. {im.url}</span></span><span className="flex gap-2 shrink-0"><button type="button" className="underline" onClick={()=>moveImage(im.id,-1)}>↑</button><button type="button" className="underline" onClick={()=>moveImage(im.id,1)}>↓</button><button type="button" className="text-[#dc2626] underline" onClick={()=>removeImage(im.id)}>Remover</button></span></li>))}</ul>
+          {images.length===0 ? <p className="text-muted-foreground font-mono text-xs">Nenhuma foto ainda. Envie a primeira acima — produto sem foto fica bloqueado para venda.</p> : (
+            <ul className="grid gap-2">{images.map((im,i)=>(<li key={im.id} className="flex items-center justify-between gap-2 border border-[#111] p-2 font-mono text-xs"><span className="flex items-center gap-2 min-w-0"><img src={im.url} alt={im.alt || p?.name || ""} width={40} height={40} className="object-cover border border-[#111] shrink-0" /><span className="truncate min-w-0">{i+1}. {im.url}</span></span><span className="flex gap-2 shrink-0"><Button type="button" variant="ghost" size="sm" className="min-h-11 min-w-11" onClick={()=>moveImage(im.id,-1)} aria-label="Mover foto para cima">↑</Button><Button type="button" variant="ghost" size="sm" className="min-h-11 min-w-11" onClick={()=>moveImage(im.id,1)} aria-label="Mover foto para baixo">↓</Button><Button type="button" variant="link" size="sm" className="min-h-11 text-destructive" onClick={()=>removeImage(im.id)}>Remover</Button></span></li>))}</ul>
           )}
-        </section>
+        </CardContent></Card>
 
-        <section className="border border-[#111] bg-[#0a0a0a] p-6 grid gap-4">
-          <h2 className="font-display font-black text-lg text-white uppercase">Relacionados e compatíveis</h2>
+        <Card>
+          <CardHeader><CardTitle>Relacionados e compatíveis</CardTitle></CardHeader><CardContent className="grid gap-4">
           <div className="grid md:grid-cols-2 gap-6">
             <div className="grid gap-2">
-              <label htmlFor="rel" className="font-mono text-[0.75rem] uppercase text-[#666]">ID do produto relacionado</label>
-              <div className="flex gap-2"><input id="rel" className="input flex-1" value={relId} onChange={e=>setRelId(e.target.value)} /><button type="button" className="btn-primary px-3 py-2" onClick={addRelated} disabled={saving}>Adicionar</button></div>
-              {related.length===0 ? <p className="text-[#666] font-mono text-xs">Nenhum.</p> : <ul className="grid gap-1">{related.map(r=>{ const rid=(r as any).relatedProductId||r.id; return <li key={rid} className="flex justify-between border border-[#111] p-2 font-mono text-xs"><span className="truncate mr-2">{rid}</span><button type="button" className="text-[#dc2626] underline" onClick={()=>removeRelated(rid)}>Remover</button></li>; })}</ul>}
+              <label htmlFor="rel" className="font-mono text-[0.75rem] uppercase text-muted-foreground">ID do produto relacionado</label>
+              <div className="flex gap-2"><input id="rel" className="input flex-1" value={relId} onChange={e=>setRelId(e.target.value)} /><Button type="button" size="sm" className="min-h-11" onClick={addRelated} disabled={saving}>Adicionar</Button></div>
+              {related.length===0 ? <p className="text-muted-foreground font-mono text-xs">Nenhum.</p> : <ul className="grid gap-1">{related.map(r=>{ const rid=(r as any).relatedProductId||r.id; return <li key={rid} className="flex justify-between border border-[#111] p-2 font-mono text-xs"><span className="truncate min-w-0 mr-2">{rid}</span><Button type="button" variant="link" size="sm" className="min-h-11 text-destructive" onClick={()=>removeRelated(rid)}>Remover</Button></li>; })}</ul>}
             </div>
             <div className="grid gap-2">
-              <label htmlFor="comp" className="font-mono text-[0.75rem] uppercase text-[#666]">ID do produto compatível</label>
-              <div className="flex gap-2"><input id="comp" className="input flex-1" value={compId} onChange={e=>setCompId(e.target.value)} /><button type="button" className="btn-primary px-3 py-2" onClick={addCompatible} disabled={saving}>Adicionar</button></div>
-              {compatible.length===0 ? <p className="text-[#666] font-mono text-xs">Nenhum.</p> : <ul className="grid gap-1">{compatible.map(r=>{ const cid=(r as any).compatibleProductId||(r as any).compatibleId||r.id; return <li key={cid} className="flex justify-between border border-[#111] p-2 font-mono text-xs"><span className="truncate mr-2">{cid}</span><button type="button" className="text-[#dc2626] underline" onClick={()=>removeCompatible(cid)}>Remover</button></li>; })}</ul>}
+              <label htmlFor="comp" className="font-mono text-[0.75rem] uppercase text-muted-foreground">ID do produto compatível</label>
+              <div className="flex gap-2"><input id="comp" className="input flex-1" value={compId} onChange={e=>setCompId(e.target.value)} /><Button type="button" size="sm" className="min-h-11" onClick={addCompatible} disabled={saving}>Adicionar</Button></div>
+              {compatible.length===0 ? <p className="text-muted-foreground font-mono text-xs">Nenhum.</p> : <ul className="grid gap-1">{compatible.map(r=>{ const cid=(r as any).compatibleProductId||(r as any).compatibleId||r.id; return <li key={cid} className="flex justify-between border border-[#111] p-2 font-mono text-xs"><span className="truncate min-w-0 mr-2">{cid}</span><Button type="button" variant="link" size="sm" className="min-h-11 text-destructive" onClick={()=>removeCompatible(cid)}>Remover</Button></li>; })}</ul>}
             </div>
           </div>
-        </section>
+        </CardContent></Card>
 
-        <section className="border border-[#111] bg-[#0a0a0a] p-6 grid gap-4">
-          <h2 className="font-display font-black text-lg text-white uppercase">Preço e estoque (variantes)</h2>
-          <p className="text-[#666] font-mono text-[0.75rem]">Preço/estoque residem em variantes e inventário. Edição abaixo reflete a variante principal; movimentações de estoque usam o endpoint de inventário (auditado/RBAC).</p>
-          {variants.length===0 ? <p className="text-[#666] font-mono text-xs">Nenhuma variante.</p> : (
+        <Card>
+          <CardHeader><CardTitle>Preço e estoque (variantes)</CardTitle></CardHeader><CardContent className="grid gap-4">
+          <p className="text-muted-foreground font-mono text-[0.75rem]">Preço/estoque residem em variantes e inventário. Edição abaixo reflete a variante principal; movimentações de estoque usam o endpoint de inventário (auditado/RBAC).</p>
+          {variants.length===0 ? <p className="text-muted-foreground font-mono text-xs">Nenhuma variante.</p> : (
             <div className="overflow-x-auto"><table><thead><tr><th>SKU</th><th>Preço</th><th>Promo</th><th>Físico</th><th>Reservado</th><th>Disponível</th><th>Mín.</th></tr></thead>
-              <tbody>{variants.map(v=>{ const inv=v.inventory; const avail=inv?(inv.physical-inv.reserved):null; return <tr key={v.id}><td className="font-mono text-xs">{v.sku}</td><td><input className="input w-24 font-mono text-xs" inputMode="decimal" aria-label={`Preço ${v.sku}`} value={priceDraft[v.id] ?? ""} disabled={saving} onChange={(e) => setPriceDraft((prev) => ({ ...prev, [v.id]: e.target.value }))} /></td><td><input className="input w-24 font-mono text-xs" inputMode="decimal" aria-label={`Promo ${v.sku}`} placeholder="—" value={promoDraft[v.id] ?? ""} disabled={saving} onChange={(e) => setPromoDraft((prev) => ({ ...prev, [v.id]: e.target.value }))} /></td><td>{inv?.physical ?? "—"}</td><td>{inv?.reserved ?? "—"}</td><td>{avail ?? "—"}</td><td>{inv?.minQuantity ?? "—"}</td></tr>; })}</tbody>
+              <tbody>{variants.map(v=>{ const inv=v.inventory; const avail=inv?(inv.physical-inv.reserved):null; return <tr key={v.id}><td className="font-mono text-xs">{v.sku}</td><td>{brl(v.priceCents)}</td><td>{v.promoPriceCents!=null?brl(v.promoPriceCents):"—"}</td><td>{inv?.physical ?? "—"}</td><td>{inv?.reserved ?? "—"}</td><td>{avail ?? "—"}</td><td>{inv?.minQuantity ?? "—"}</td></tr>; })}</tbody>
             </table></div>
           )}
-          {variants.length > 0 ? (
-            <div className="flex items-center gap-3">
-              <button type="button" className="btn-primary px-4 py-2" disabled={saving} onClick={() => void saveVariantPrices()}>Salvar preços</button>
-              <span className="font-mono text-[0.75rem] text-[#666]">Promo vazia = sem promoção. Promo nunca acima do preço.</span>
-            </div>
-          ) : null}
-        </section>
+        </CardContent></Card>
 
-        <section className="border border-[#111] bg-[#0a0a0a] p-6 grid gap-4">
-          <h2 className="font-display font-black text-lg text-white uppercase">Histórico de alterações (append-only)</h2>
-          {history.length===0 ? <p className="text-[#666] font-mono text-xs">Sem histórico registrado.</p> : (
-            <ul className="grid gap-2 max-h-80 overflow-auto">{history.map(h=>(<li key={h.id} className="border border-[#111] p-2 font-mono text-[0.75rem]"><span className="text-white">{h.field}</span> <span className="text-[#666]">{new Date(h.createdAt).toLocaleString("pt-BR")}</span>{h.actorLabel?` · ${h.actorLabel}`:""}<div className="text-[#999] break-all">antes: {h.beforeValue ?? "—"} → depois: {h.afterValue ?? "—"}</div></li>))}</ul>
+        <Card>
+          <CardHeader><CardTitle>Histórico de alterações (append-only)</CardTitle></CardHeader><CardContent className="grid gap-4">
+          {history.length===0 ? <p className="text-muted-foreground font-mono text-xs">Sem histórico registrado.</p> : (
+            <ul className="grid gap-2 max-h-80 overflow-auto">{history.map(h=>(<li key={h.id} className="border border-[#111] p-2 font-mono text-[0.75rem]"><span className="text-white">{h.field}</span> <span className="text-muted-foreground">{new Date(h.createdAt).toLocaleString("pt-BR")}</span>{h.actorLabel?` · ${h.actorLabel}`:""}<div className="text-muted-foreground break-all">antes: {h.beforeValue ?? "—"} → depois: {h.afterValue ?? "—"}</div></li>))}</ul>
           )}
-        </section>
+        </CardContent></Card>
       </div>
     </main>
   );

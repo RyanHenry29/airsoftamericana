@@ -2,118 +2,22 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState, type ComponentType } from "react";
+import { useEffect, useRef, useState, type MouseEvent, type PointerEvent } from "react";
 import {
+  Bell,
   Boxes,
-  ChartColumn,
-  CreditCard,
-  FolderTree,
   Home,
-  Images,
-  LayoutTemplate,
+  Menu,
   MessageCircle,
   Moon,
   Package,
-  PackagePlus,
-  ScrollText,
-  ShieldCheck,
   ShoppingBag,
   Sun,
-  Store,
-  Tags,
-  TicketPercent,
-  TriangleAlert,
-  Users,
-  type LucideProps,
+  X,
 } from "lucide-react";
 import { API_URL, adminJson, clearCsrfToken } from "../lib/api";
+import { ADMIN_GROUPS, AUDIT_ROLES, ORDER_STEPS, type AdminNavItem } from "../lib/admin-resources";
 
-type Icon = ComponentType<LucideProps>;
-
-type NavItem = {
-  href: string;
-  label: string;
-  icon: Icon;
-  exact?: boolean;
-  auditOnly?: boolean;
-};
-
-type NavGroup = {
-  label?: string;
-  items: NavItem[];
-};
-
-/**
- * Menu organizado pela tarefa do dia a dia de quem opera a loja — palavra
- * simples, letra normal, agrupado pelo que se faz junto. Rotas técnicas
- * antigas (importar CSV, assistente de IA) saíram do menu: são botões dentro
- * de Produtos, onde o trabalho acontece.
- */
-const GROUPS: NavGroup[] = [
-  {
-    items: [{ href: "/dashboard", label: "Início", icon: Home, exact: true }],
-  },
-  {
-    items: [
-      { href: "/orders", label: "Pedidos", icon: ShoppingBag },
-    ],
-  },
-  {
-    label: "Produtos",
-    items: [
-      { href: "/products", label: "Lista de produtos", icon: Package, exact: true },
-      { href: "/products/new", label: "Cadastrar produto", icon: PackagePlus },
-      { href: "/inventory", label: "Estoque", icon: Boxes },
-      { href: "/categories", label: "Categorias", icon: FolderTree },
-      { href: "/brands", label: "Marcas", icon: Tags },
-    ],
-  },
-  {
-    label: "Vendas e promoções",
-    items: [
-      { href: "/cupons", label: "Cupons de desconto", icon: TicketPercent },
-      { href: "/reports", label: "Relatórios", icon: ChartColumn },
-    ],
-  },
-  {
-    label: "Aparência da loja",
-    items: [
-      { href: "/banners", label: "Banners da home", icon: Images },
-      { href: "/homepage-sections", label: "Destaques da home", icon: LayoutTemplate },
-    ],
-  },
-  {
-    items: [{ href: "/customers", label: "Clientes", icon: Users }],
-  },
-  {
-    label: "Financeiro",
-    items: [
-      { href: "/gateways", label: "Recebimentos", icon: CreditCard },
-      { href: "/chargebacks", label: "Contestações", icon: TriangleAlert },
-    ],
-  },
-  {
-    label: "Configurações",
-    items: [
-      { href: "/settings", label: "Dados da loja", icon: Store },
-      { href: "/users", label: "Usuários e permissões", icon: Users },
-      { href: "/fraud", label: "Segurança", icon: ShieldCheck },
-      { href: "/auditoria", label: "O que mudou e por quê", icon: ScrollText, auditOnly: true },
-    ],
-  },
-];
-
-const ORDER_STEPS: Array<{ status: string; label: string }> = [
-  { status: "aguardando_pagamento", label: "Novos" },
-  { status: "pagamento_aprovado", label: "Pagos" },
-  { status: "separacao", label: "Em separação" },
-  { status: "enviado", label: "Enviados" },
-  { status: "entregue", label: "Entregues" },
-  { status: "cancelado", label: "Cancelados" },
-];
-
-/** Papéis com leitura de auditoria na matriz da API (módulo audit:read). */
-const AUDIT_ROLES = new Set(["superadmin", "gerente", "financeiro", "somente-leitura"]);
 
 export function AdminNav() {
   const router = useRouter();
@@ -129,6 +33,35 @@ export function AdminNav() {
     return () => window.removeEventListener("popstate", sync);
   }, [pathname]);
   const [open, setOpen] = useState(false);
+  const navRef = useRef<HTMLElement | null>(null);
+  const toggleRef = useRef<HTMLButtonElement | null>(null);
+  const maisRef = useRef<HTMLButtonElement | null>(null);
+  // Quem abriu a gaveta (hambúrguer ou "Mais") recebe o foco de volta ao
+  // fechar por ESC/backdrop; a origem só vale para a abertura corrente.
+  const openerRef = useRef<HTMLButtonElement | null>(null);
+  const openedByKeyboardRef = useRef(false);
+  const openerPointerTypeRef = useRef<string | null>(null);
+
+  function closeMenuAndRestoreFocus() {
+    setOpen(false);
+    (openerRef.current ?? toggleRef.current)?.focus();
+  }
+
+  function noteOpenerPointer(e: PointerEvent<HTMLButtonElement>) {
+    openerPointerTypeRef.current = e.pointerType;
+  }
+
+  function toggleMenu(opener: HTMLButtonElement, e: MouseEvent<HTMLButtonElement>) {
+    if (!open) {
+      openerRef.current = opener;
+      // Clique de teclado (Enter/Espaço) tem detail 0 e não passa por
+      // pointerdown; mouse/toque/caneta definem pointerType antes do clique.
+      const pointerType = openerPointerTypeRef.current;
+      openedByKeyboardRef.current = e.detail === 0 && (pointerType === null || pointerType === "");
+    }
+    openerPointerTypeRef.current = null;
+    setOpen((v) => !v);
+  }
   const [busy, setBusy] = useState(false);
   const [role, setRole] = useState<string | null>(null);
   // Ajuda do PAINEL = programador (11 91944-3132), com mensagem pronta.
@@ -150,6 +83,109 @@ export function AdminNav() {
       cancelled = true;
     };
   }, []);
+
+  // Contadores vivos da sidebar: vêm do mesmo resumo do Dashboard
+  // (pedidos que precisam de ação, ruptura de estoque, chargebacks a vencer).
+  const [counts, setCounts] = useState<{ orders: number; stock: number; chargebacks: number; steps: Record<string, number>; notifications: number }>({
+    orders: 0,
+    stock: 0,
+    chargebacks: 0,
+    steps: {},
+    notifications: 0,
+  });
+  useEffect(() => {
+    let cancelled = false;
+    // O mesmo payload já é lido pelo Dashboard; buscar de novo a cada
+    // navegação era desperdício. Atualiza na abertura e ao voltar para a aba.
+    async function load() {
+      try {
+        const j = await adminJson<{
+          action?: { pendingPayment?: number; awaitingSeparation?: number; separating?: number; chargebacksDueSoon?: number };
+          stock?: { outOfStockVariants?: number };
+        }>("/api/admin/dashboard");
+        if (cancelled || !j) return;
+        setCounts((prev) => ({
+          ...prev,
+          orders: (j.action?.pendingPayment ?? 0) + (j.action?.awaitingSeparation ?? 0),
+          stock: j.stock?.outOfStockVariants ?? 0,
+          chargebacks: j.action?.chargebacksDueSoon ?? 0,
+          steps: {
+            aguardando_pagamento: j.action?.pendingPayment ?? 0,
+            pagamento_aprovado: j.action?.awaitingSeparation ?? 0,
+            separacao: j.action?.separating ?? 0,
+          },
+        }));
+      } catch {
+        /* contadores são auxiliares: nunca bloqueiam a navegação */
+      }
+      // Carrega contagem de notificações não lidas
+      try {
+        const n = await adminJson<{ count: number }>("/api/admin/notifications/unread-count");
+        if (!cancelled) setCounts((prev) => ({ ...prev, notifications: n?.count ?? 0 }));
+      } catch {
+        // ignore
+      }
+    }
+    void load();
+    const onFocus = () => void load();
+    window.addEventListener("focus", onFocus);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("focus", onFocus);
+    };
+  }, []);
+
+  // Gaveta mobile: ESC fecha devolvendo o foco a quem abriu, foco entra no
+  // primeiro link só na abertura por teclado, Tab fica preso dentro do menu
+  // e a página de trás não rola.
+  useEffect(() => {
+    if (!open) return;
+    const node = navRef.current;
+    // O backdrop fica fora do <nav>, mas o filtro por data attribute é a
+    // garantia explícita de ele nunca entrar no ciclo do trap.
+    const focusables = () =>
+      Array.from(node?.querySelectorAll<HTMLElement>("a[href], button:not([disabled]), summary") ?? []).filter(
+        (el) => !el.hasAttribute("data-nav-backdrop"),
+      );
+    const openedByKeyboard = openedByKeyboardRef.current;
+    openedByKeyboardRef.current = false;
+    if (openedByKeyboard) focusables()[0]?.focus();
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    // Girar para >820px com a gaveta aberta: os botões que fecham somem no
+    // desktop, então fecha aqui — o cleanup restaura overflow/trap.
+    const desktop = window.matchMedia("(min-width: 821px)");
+    const onBreakpoint = (e: MediaQueryListEvent) => {
+      if (e.matches) setOpen(false);
+    };
+    desktop.addEventListener("change", onBreakpoint);
+    if (desktop.matches) setOpen(false);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        closeMenuAndRestoreFocus();
+        return;
+      }
+      if (e.key !== "Tab") return;
+      const items = focusables();
+      if (items.length === 0) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (!first || !last) return;
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", onKeyDown);
+      desktop.removeEventListener("change", onBreakpoint);
+    };
+  }, [open]);
 
   const [light, setLight] = useState(false);
   useEffect(() => {
@@ -181,10 +217,10 @@ export function AdminNav() {
     }
   }
 
-  const isActive = (item: NavItem) =>
+  const isActive = (item: AdminNavItem) =>
     item.exact ? pathname === item.href : pathname === item.href || pathname.startsWith(`${item.href}/`);
 
-  const visibleGroups = GROUPS.map((g) => ({
+  const visibleGroups = ADMIN_GROUPS.map((g) => ({
     ...g,
     items: g.items.filter((i) => !i.auditOnly || (role != null && AUDIT_ROLES.has(role))),
   })).filter((g) => g.items.length > 0);
@@ -192,22 +228,61 @@ export function AdminNav() {
   return (
     <>
       <button
+        ref={toggleRef}
         type="button"
         className="admin-menu-toggle"
         aria-expanded={open}
-        aria-label="Menu de navegacao"
-        onClick={() => setOpen((v) => !v)}
+        aria-controls="admin-nav"
+        aria-label="Menu de navegação"
+        onPointerDown={noteOpenerPointer}
+        onClick={(e) => toggleMenu(e.currentTarget, e)}
       >
-        <span className="admin-menu-icon">{open ? "✕" : "☰"}</span>
+        <span className="admin-menu-icon" aria-hidden="true">{open ? <X size={22} /> : <Menu size={22} />}</span>
       </button>
 
-      <nav className={`admin-nav ${open ? "is-open" : ""}`} aria-label="Menu do painel">
+      {/* Backdrop atrás do nav: dentro de .admin-side (contexto z-30 no
+          globals.css), z-40 cobre o conteúdo e o nav aberto (z-50) fica acima. */}
+      {open ? (
+        <button
+          type="button"
+          data-nav-backdrop=""
+          aria-label="Fechar menu"
+          onClick={closeMenuAndRestoreFocus}
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 40,
+            background: "rgb(0 0 0 / 0.55)",
+            border: 0,
+            padding: 0,
+            cursor: "pointer",
+          }}
+        />
+      ) : null}
+
+      <nav
+        id="admin-nav"
+        ref={navRef}
+        className={`admin-nav ${open ? "is-open" : ""}`}
+        aria-label="Menu do painel"
+        style={open ? { position: "relative", zIndex: 50 } : undefined}
+      >
         {visibleGroups.map((group, gi) => (
           <div className="admin-nav__group" key={group.label ?? `top-${gi}`}>
             {group.label ? <p className="admin-nav__group-label">{group.label}</p> : null}
             {group.items.map((item) => {
               const Icon = item.icon;
               const active = isActive(item) && !(item.href === "/orders" && statusParam);
+              const badge =
+                item.href === "/orders" && counts.orders > 0
+                  ? { n: counts.orders, tone: "", label: "pedidos precisando de ação" }
+                  : item.href === "/inventory" && counts.stock > 0
+                    ? { n: counts.stock, tone: " admin-nav__count--alert", label: "variantes sem estoque" }
+                    : item.href === "/notifications" && counts.notifications > 0
+                      ? { n: counts.notifications, tone: " admin-nav__count--new", label: "notificações não lidas" }
+                      : item.href === "/chargebacks" && counts.chargebacks > 0
+                      ? { n: counts.chargebacks, tone: " admin-nav__count--warn", label: "contestações vencendo" }
+                      : null;
               return (
                 <div key={item.href}>
                   <Link
@@ -218,6 +293,11 @@ export function AdminNav() {
                   >
                     <Icon size={18} strokeWidth={2} aria-hidden />
                     <span>{item.label}</span>
+                    {badge ? (
+                      <span className={`admin-nav__count${badge.tone}`} title={`${badge.n} ${badge.label}`} aria-label={`${badge.n} ${badge.label}`}>
+                        {badge.n > 99 ? "99+" : badge.n}
+                      </span>
+                    ) : null}
                   </Link>
                   {item.href === "/orders" ? (
                     <div className="admin-nav__substeps">
@@ -232,6 +312,11 @@ export function AdminNav() {
                             onClick={() => { setStatusParam(s.status); setOpen(false); }}
                           >
                             {s.label}
+                            {(counts.steps[s.status] ?? 0) > 0 ? (
+                              <span className="admin-nav__subcount" aria-label={`${counts.steps[s.status]} pedidos neste passo`}>
+                                {counts.steps[s.status]}
+                              </span>
+                            ) : null}
                           </Link>
                         );
                       })}
@@ -253,6 +338,38 @@ export function AdminNav() {
         >
           {light ? <Moon size={18} strokeWidth={2} aria-hidden /> : <Sun size={18} strokeWidth={2} aria-hidden />}
           <span>{light ? "Tema escuro" : "Tema claro"}</span>
+        </button>
+      </nav>
+
+      <nav className="admin-mobilebar" aria-label="Atalhos rápidos">
+        <Link href="/dashboard" className={pathname === "/dashboard" ? "is-active" : undefined} aria-current={pathname === "/dashboard" ? "page" : undefined} onClick={() => setOpen(false)}>
+          <Home size={20} aria-hidden="true" /><span>Início</span>
+        </Link>
+        <Link href="/notifications" className={pathname === "/notifications" ? "is-active" : undefined} aria-current={pathname === "/notifications" ? "page" : undefined} aria-label={counts.notifications > 0 ? `Notificações — ${counts.notifications} não lidas` : undefined} onClick={() => setOpen(false)}>
+          <Bell size={20} aria-hidden="true" /><span>Notificações</span>
+          {counts.notifications > 0 ? <span className="admin-mobilebar__dot" aria-hidden="true" /> : null}
+        </Link>
+        <Link href="/orders" className={pathname === "/orders" ? "is-active" : undefined} aria-current={pathname === "/orders" ? "page" : undefined} aria-label={counts.orders > 0 ? `Pedidos — ${counts.orders} precisando de ação` : undefined} onClick={() => { setStatusParam(null); setOpen(false); }}>
+          <ShoppingBag size={20} aria-hidden="true" /><span>Pedidos</span>
+          {counts.orders > 0 ? <span className="admin-mobilebar__dot" aria-hidden="true" /> : null}
+        </Link>
+        <Link href="/products" className={pathname.startsWith("/products") ? "is-active" : undefined} aria-current={pathname.startsWith("/products") ? "page" : undefined} onClick={() => setOpen(false)}>
+          <Package size={20} aria-hidden="true" /><span>Produtos</span>
+        </Link>
+        <Link href="/inventory" className={pathname.startsWith("/inventory") ? "is-active" : undefined} aria-current={pathname.startsWith("/inventory") ? "page" : undefined} onClick={() => setOpen(false)}>
+          <Boxes size={20} aria-hidden="true" /><span>Estoque</span>
+        </Link>
+        <button
+          ref={maisRef}
+          type="button"
+          onPointerDown={noteOpenerPointer}
+          onClick={(e) => toggleMenu(e.currentTarget, e)}
+          aria-controls="admin-nav"
+          aria-expanded={open}
+          aria-label={open ? "Fechar menu" : "Abrir menu completo"}
+        >
+          {open ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
+          <span>{open ? "Fechar" : "Mais"}</span>
         </button>
       </nav>
 

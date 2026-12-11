@@ -3,9 +3,9 @@
 // gravar junto a resposta da loja, que aparece na página do produto.
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { adminJson, messageOf } from "../../../lib/api";
-import { useGateRedirect } from "../../../lib/useGate";
+import { useAdminList } from "../../../lib/useAdminList";
 
 type ProductQuestion = {
   id: string;
@@ -26,32 +26,13 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 export default function QuestionsPage() {
-  const [items, setItems] = useState<ProductQuestion[]>([]);
-  const [status, setStatus] = useState("pendente");
-  const [loading, setLoading] = useState(true);
-  const [failure, setFailure] = useState<unknown>(null);
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const { items, status, setStatus, loading, error, setError, notice, setNotice, busyId, setBusyId, load, setFailure } =
+    useAdminList<ProductQuestion>({
+      pathForStatus: (s) => `/api/admin/questions?status=${s}`,
+      extract: (j) => (j as { questions?: ProductQuestion[] }).questions ?? [],
+      loadErrorMessage: "Falha ao carregar perguntas.",
+    });
   const [answers, setAnswers] = useState<Record<string, string>>({});
-  useGateRedirect(failure);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const json = (await adminJson(`/api/admin/questions?status=${status}`)) as { questions?: ProductQuestion[] };
-      setItems(json.questions ?? []);
-    } catch (e) {
-      setFailure(e);
-      setError(messageOf(e, "Falha ao carregar perguntas."));
-    } finally {
-      setLoading(false);
-    }
-  }, [status]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
 
   async function moderate(id: string, next: "aprovado" | "rejeitado", withAnswer: boolean) {
     const answer = withAnswer ? (answers[id] ?? "").trim() : "";
@@ -86,7 +67,7 @@ export default function QuestionsPage() {
   if (loading) {
     return (
       <main className="px-6 pb-24">
-        <p className="font-mono text-xs text-[#666]" role="status">Carregando perguntas…</p>
+        <p className="font-mono text-xs text-muted-foreground" role="status">Carregando perguntas…</p>
       </main>
     );
   }
@@ -119,7 +100,7 @@ export default function QuestionsPage() {
 
       {items.length === 0 ? (
         <div className="admin-empty">
-          <p className="text-[#666] font-mono text-xs">Nenhuma pergunta {STATUS_LABEL[status]?.toLowerCase() ?? ""}.</p>
+          <p className="text-muted-foreground font-mono text-xs">Nenhuma pergunta {STATUS_LABEL[status]?.toLowerCase() ?? ""}.</p>
         </div>
       ) : (
         <div className="admin-table-wrap">
@@ -173,7 +154,7 @@ export default function QuestionsPage() {
                         <button type="button" className="font-mono text-xs underline" disabled={busyId === q.id} onClick={() => void moderate(q.id, "aprovado", false)}>
                           Aprovar sem resposta
                         </button>
-                        <button type="button" className="font-mono text-xs underline text-[#666]" disabled={busyId === q.id} onClick={() => void moderate(q.id, "rejeitado", false)}>
+                        <button type="button" className="font-mono text-xs underline text-muted-foreground" disabled={busyId === q.id} onClick={() => void moderate(q.id, "rejeitado", false)}>
                           Rejeitar
                         </button>
                       </span>

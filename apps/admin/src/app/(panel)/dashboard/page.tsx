@@ -4,6 +4,46 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { adminJson, messageOf } from "../../../lib/api";
 import { useGateRedirect } from "../../../lib/useGate";
+import {
+  CalendarDays,
+  CalendarRange,
+  CheckCircle2,
+  Clock3,
+  Package,
+  PackageCheck,
+  PackageOpen,
+  Plus,
+  Receipt,
+  RefreshCw,
+  TimerOff,
+  TriangleAlert,
+  Truck,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react";
+import { Badge } from "../../../components/ui/badge";
+import { Button } from "../../../components/ui/button";
+import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "../../../components/ui/card";
+import { Progress } from "../../../components/ui/progress";
+import { Separator } from "../../../components/ui/separator";
+import { Skeleton } from "../../../components/ui/skeleton";
+
+const ACTION_ICONS: Record<string, LucideIcon> = {
+  pendingPayment: Clock3,
+  awaitingSeparation: PackageCheck,
+  separating: PackageOpen,
+  awaitingShipment: Truck,
+  deliveryOverdue: TimerOff,
+  chargebacksDueSoon: TriangleAlert,
+};
+
+const FUNNEL_ICONS: Record<string, LucideIcon> = {
+  pagamento_aprovado: Wallet,
+  separacao: PackageOpen,
+  preparando_envio: Package,
+  enviado: Truck,
+  entregue: CheckCircle2,
+};
 
 type Dashboard = {
   generatedAt: string;
@@ -77,6 +117,13 @@ function statusLabel(status: string) {
   return STATUS_LABEL[status] ?? status.replace(/_/g, " ");
 }
 
+function statusVariant(status: string): "success" | "warning" | "destructive" | "secondary" {
+  if (["pagamento_aprovado", "enviado", "entregue"].includes(status)) return "success";
+  if (["cancelado", "reembolsado", "em_disputa", "chargeback_recebido"].includes(status)) return "destructive";
+  if (["aguardando_pagamento", "pagamento_em_processamento", "em_analise_antifraude", "aguardando_revisao_manual"].includes(status)) return "warning";
+  return "secondary";
+}
+
 function when(value: string) {
   try {
     return new Date(value).toLocaleString("pt-BR", {
@@ -92,23 +139,30 @@ function when(value: string) {
 
 export default function DashboardPage() {
   const [data, setData] = useState<Dashboard | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [initialLoading, setInitialLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [status, setStatus] = useState("");
   const [failure, setFailure] = useState<unknown>(null);
   const [error, setError] = useState("");
   useGateRedirect(failure);
 
   const load = useCallback(async () => {
-    setLoading(true);
+    // Um refresh NÃO apaga os dados já carregados: só a primeira abertura
+    // mostra esqueletos. O operador continua vendo números enquanto atualiza.
+    setRefreshing(true);
     try {
       const json = await adminJson<Dashboard>("/api/admin/dashboard");
       setData(json);
       setFailure(null);
       setError("");
+      setStatus(`Atualizado às ${new Date(json.generatedAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`);
     } catch (e) {
       setFailure(e);
       setError(messageOf(e, "Não foi possível carregar o painel."));
+      setStatus("Não foi possível atualizar. Exibindo os últimos dados carregados.");
     } finally {
-      setLoading(false);
+      setInitialLoading(false);
+      setRefreshing(false);
     }
   }, []);
 
@@ -116,19 +170,19 @@ export default function DashboardPage() {
     void load();
   }, [load]);
 
-  if (loading) {
+  if (initialLoading) {
     return (
       <main className="dash" aria-busy="true">
         <div className="dash-head">
           <div>
-            <div className="dash-skel dash-skel--kick" />
-            <div className="dash-skel dash-skel--title" />
+            <Skeleton className="mb-2.5 h-2.5 w-[90px]" />
+            <Skeleton className="h-[30px] w-[min(420px,80vw)]" />
           </div>
         </div>
-        <div className="dash-skel dash-skel--row" />
-        <div className="dash-skel dash-skel--row" />
-        <div className="dash-skel dash-skel--small" />
-        <div className="dash-skel dash-skel--small" />
+        <Skeleton className="h-[190px]" />
+        <Skeleton className="h-[190px]" />
+        <Skeleton className="h-[120px]" />
+        <Skeleton className="h-[120px]" />
       </main>
     );
   }
@@ -138,9 +192,9 @@ export default function DashboardPage() {
       <main className="dash">
         <div className="admin-notice admin-notice--err" role="alert">
           {error || "Painel indisponível."}{" "}
-          <button type="button" onClick={() => void load()} className="underline font-bold">
+          <Button type="button" variant="link" onClick={() => void load()} disabled={refreshing}>
             Tentar de novo
-          </button>
+          </Button>
         </div>
       </main>
     );
@@ -149,6 +203,15 @@ export default function DashboardPage() {
   const { action, funnel, sales, stock } = data;
   const funnelTotal = funnel.reduce((acc, step) => acc + step.count, 0);
   const chartMax = Math.max(1, ...sales.series.map((d) => d.cents));
+  const chartMaxDay = sales.series.reduce<typeof sales.series[number] | undefined>(
+    (best, day) => (!best || day.cents > best.cents ? day : best),
+    undefined,
+  );
+  const chartMinPositiveDay = sales.series.reduce<typeof sales.series[number] | undefined>(
+    (best, day) => (day.cents > 0 && (!best || day.cents < best.cents) ? day : best),
+    undefined,
+  );
+  const topProductMaxRevenue = Math.max(1, ...data.topProducts.map((p) => p.revenueCents));
   const actionItems = [
     {
       key: "pendingPayment",
@@ -206,39 +269,62 @@ export default function DashboardPage() {
         <div>
           <span className="admin-section-head__kicker">Início</span>
           <h1 className="admin-section-head__title">O que precisa de você agora</h1>
-          <p className="dash-head__sub">
-            Pedidos, vendas e estoque lidos do banco · atualizado às{" "}
-            {new Date(data.generatedAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
+          <p className="dash-head__sub" aria-live="polite">
+            {refreshing
+              ? "Atualizando dados do banco…"
+              : status || `Pedidos, vendas e estoque lidos do banco · atualizado às ${new Date(data.generatedAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`}
           </p>
         </div>
         <div className="dash-head__actions">
           {action.deliveryProblems > 0 ? (
-            <Link href="/orders?delivery=problem" className="dash-pill dash-pill--bad">
-              {action.deliveryProblems} problema(s) de entrega
+            <Link href="/orders?delivery=problem" className="dash-pill dash-pill--bad inline-flex min-h-[44px] items-center">
+              <TriangleAlert size={14} aria-hidden="true" /> {action.deliveryProblems} problema(s) de entrega
             </Link>
           ) : null}
-          <button type="button" className="dash-refresh" onClick={() => void load()}>
-            Atualizar
-          </button>
-          <Link href="/products/new" className="btn-primary">
-            Cadastrar produto
-          </Link>
+          <Button
+            variant="outline"
+            onClick={() => void load()}
+            disabled={refreshing}
+          >
+            <RefreshCw size={15} aria-hidden="true" className={refreshing ? "animate-spin" : undefined} /> Atualizar
+          </Button>
+          <Button asChild>
+            <Link href="/products/new">
+              <Plus size={16} aria-hidden="true" /> Cadastrar produto
+            </Link>
+          </Button>
         </div>
       </header>
 
-      <section className="dash-row dash-row--primary" aria-labelledby="dash-agir">
-        <div className="dash-row__head">
-          <h2 id="dash-agir">Preciso agir hoje</h2>
-          <span className="dash-row__meta">clique para abrir a lista já filtrada</span>
-        </div>
+      <section aria-labelledby="dash-agir">
+        <Card className="border-t-[3px] border-t-primary">
+          <CardHeader className="gap-2 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
+            <CardTitle id="dash-agir">Preciso agir hoje</CardTitle>
+            <CardDescription>clique para abrir a lista já filtrada</CardDescription>
+          </CardHeader>
+          <CardContent>
+        {actionItems.every((item) => item.value === 0) ? (
+          <div className="dash-allclear" role="status">
+            <CheckCircle2 size={18} aria-hidden="true" />
+            <span><strong>Tudo em dia.</strong> Nenhum pedido ou contestação esperando você agora.</span>
+          </div>
+        ) : null}
         <div className="dash-queue">
-          {actionItems.map((item) => (
+          {actionItems.map((item) => {
+            const QueueIcon = ACTION_ICONS[item.key];
+            return (
             <Link
               key={item.key}
               href={item.href}
               className={`dash-queue__item dash-queue__item--${item.tone}`}
+              aria-label={`${item.label}: ${item.value}. ${item.hint}. Abrir lista filtrada.`}
             >
-              <span className="dash-queue__count">{item.value}</span>
+              <span className="dash-queue__count" aria-hidden="true">{item.value}</span>
+              {QueueIcon ? (
+                <span className="dash-queue__icon" aria-hidden="true">
+                  <QueueIcon size={20} strokeWidth={1.8} />
+                </span>
+              ) : null}
               <span className="dash-queue__text">
                 <strong>{item.label}</strong>
                 <small>{item.hint}</small>
@@ -247,17 +333,20 @@ export default function DashboardPage() {
                 Abrir
               </span>
             </Link>
-          ))}
+            );
+          })}
         </div>
+          </CardContent>
+        </Card>
       </section>
 
-      <section className="dash-row dash-row--primary" aria-labelledby="dash-funil">
-        <div className="dash-row__head">
-          <h2 id="dash-funil">Andamento dos pedidos</h2>
-          <span className="dash-row__meta">
-            {funnelTotal} pedido(s) na operação agora
-          </span>
-        </div>
+      <section aria-labelledby="dash-funil">
+        <Card className="border-t-[3px] border-t-primary">
+          <CardHeader className="gap-2 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
+            <CardTitle id="dash-funil">Andamento dos pedidos</CardTitle>
+            <CardDescription>{funnelTotal} pedido(s) na operação agora</CardDescription>
+          </CardHeader>
+          <CardContent>
         {funnelTotal === 0 ? (
           <div className="dash-empty">
             <p>Nenhum pedido em andamento. Quando a primeira venda paga entrar, ela aparece aqui.</p>
@@ -268,9 +357,15 @@ export default function DashboardPage() {
             <ol className="dash-funnel">
               {funnel.map((step, index) => {
                 const width = Math.max(2, Math.round((step.count / funnelTotal) * 100));
-                return (
+                const FunnelIcon = FUNNEL_ICONS[step.key];
+              return (
                   <li key={step.key} className="dash-funnel__step">
                     <Link href={`/orders?status=${step.key}`} className="dash-funnel__link">
+                      {FunnelIcon ? (
+                        <span className="dash-funnel__icon" aria-hidden="true">
+                          <FunnelIcon size={18} strokeWidth={1.8} />
+                        </span>
+                      ) : null}
                       <span className="dash-funnel__count">{step.count}</span>
                       <span className="dash-funnel__label">{step.label}</span>
                       <span className="dash-funnel__track" aria-hidden="true">
@@ -289,50 +384,78 @@ export default function DashboardPage() {
             </p>
           </>
         )}
+          </CardContent>
+        </Card>
       </section>
 
-      <section className="dash-row" aria-labelledby="dash-vendas">
-        <div className="dash-row__head">
-          <h2 id="dash-vendas">Vendas</h2>
-          <span className="dash-row__meta">pedidos com pagamento confirmado</span>
-        </div>
+      <section aria-labelledby="dash-vendas" className="flex flex-col gap-6">
+        <Card className="border-t-[3px] border-t-primary">
+          <CardHeader>
+            <CardTitle id="dash-vendas">Vendas do mês</CardTitle>
+            <CardAction>
+              <Badge variant="success">confirmado</Badge>
+            </CardAction>
+            <CardDescription>pedidos com pagamento confirmado neste mês</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="grid items-start gap-6 sm:grid-cols-2">
+              <div>
+                <p className="text-4xl font-semibold tracking-tight sm:text-5xl">{brl(sales.monthCents)}</p>
+                <p className="mt-2 text-sm text-muted-foreground">{sales.monthOrders} pedido(s) neste mês</p>
+              </div>
+              <div>
+                <div className="flex items-center justify-between gap-4 text-sm">
+                  <span className="inline-flex items-center gap-2 text-muted-foreground">
+                    <CalendarDays size={13} aria-hidden="true" /> Hoje
+                  </span>
+                  <span className="text-right">
+                    <span className="font-medium">{brl(sales.todayCents)}</span>
+                    <span className="block text-xs text-muted-foreground">{sales.todayOrders} pedido(s)</span>
+                  </span>
+                </div>
+                <Separator className="my-3" />
+                <div className="flex items-center justify-between gap-4 text-sm">
+                  <span className="inline-flex items-center gap-2 text-muted-foreground">
+                    <CalendarRange size={13} aria-hidden="true" /> Últimos 7 dias
+                  </span>
+                  <span className="text-right">
+                    <span className="font-medium">{brl(sales.weekCents)}</span>
+                    <span className="block text-xs text-muted-foreground">{sales.weekOrders} pedido(s)</span>
+                  </span>
+                </div>
+                <Separator className="my-3" />
+                <div className="flex items-center justify-between gap-4 text-sm">
+                  <span className="inline-flex items-center gap-2 text-muted-foreground">
+                    <Receipt size={13} aria-hidden="true" /> Ticket médio do mês
+                  </span>
+                  <span className="text-right">
+                    <span className="font-medium">{brl(sales.ticketCents)}</span>
+                    <span className="block text-xs text-muted-foreground">por pedido pago</span>
+                  </span>
+                </div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
 
-        <div className="dash-sales">
-          <div className="dash-sales__numbers">
-            <div>
-              <span>Hoje</span>
-              <strong>{brl(sales.todayCents)}</strong>
-              <small>{sales.todayOrders} pedido(s)</small>
-            </div>
-            <div>
-              <span>Últimos 7 dias</span>
-              <strong>{brl(sales.weekCents)}</strong>
-              <small>{sales.weekOrders} pedido(s)</small>
-            </div>
-            <div>
-              <span>Este mês</span>
-              <strong>{brl(sales.monthCents)}</strong>
-              <small>{sales.monthOrders} pedido(s)</small>
-            </div>
-            <div>
-              <span>Ticket médio do mês</span>
-              <strong>{brl(sales.ticketCents)}</strong>
-              <small>por pedido pago</small>
-            </div>
-          </div>
+        <Card>
+          <CardHeader>
+            <CardTitle>Vendas</CardTitle>
+            <CardDescription>por dia, nos últimos 30 dias</CardDescription>
+          </CardHeader>
+          <CardContent>
 
           <figure className="dash-chart">
             <figcaption>Últimos 30 dias</figcaption>
-            <div
-              className="dash-chart__bars"
-              role="img"
-              aria-label={`Vendas dos últimos 30 dias. Maior dia: ${brl(chartMax)}.`}
-            >
+            <div className="dash-chart__bars" aria-hidden="true">
               {sales.series.map((day) => (
                 <span
                   key={day.date}
                   className="dash-chart__bar"
-                  style={{ height: `${Math.max(2, Math.round((day.cents / chartMax) * 100))}%` }}
+                  style={{
+                    height: `${Math.max(2, Math.round((day.cents / chartMax) * 100))}%`,
+                    ...(day.cents === chartMax ? { background: "var(--primary)" } : {}),
+                  }}
                   title={`${day.label}: ${brl(day.cents)} · ${day.orders} pedido(s)`}
                 />
               ))}
@@ -342,8 +465,30 @@ export default function DashboardPage() {
               <span>{sales.series[Math.floor(sales.series.length / 2)]?.label ?? ""}</span>
               <span>{sales.series[sales.series.length - 1]?.label ?? ""}</span>
             </div>
+            {chartMaxDay ? (
+              <p className="mt-2 text-sm text-muted-foreground [overflow-wrap:anywhere]">
+                Maior dia: {chartMaxDay.label} · {brl(chartMaxDay.cents)}
+                {chartMinPositiveDay && chartMinPositiveDay.cents > 0 && chartMinPositiveDay.date !== chartMaxDay.date
+                  ? ` · Menor dia: ${chartMinPositiveDay.label} · ${brl(chartMinPositiveDay.cents)}`
+                  : null}
+              </p>
+            ) : null}
+            {/* Equivalente textual do gráfico: leitor de tela e teclado têm
+                acesso aos mesmos valores, sem depender de cor ou altura. */}
+            <table className="sr-only">
+              <caption>Vendas por dia nos últimos 30 dias</caption>
+              <thead><tr><th scope="col">Data</th><th scope="col">Vendas</th><th scope="col">Pedidos pagos</th></tr></thead>
+              <tbody>
+                {sales.series.map((day) => (
+                  <tr key={day.date}>
+                    <th scope="row">{day.label}</th>
+                    <td>{brl(day.cents)}</td>
+                    <td>{day.orders}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </figure>
-        </div>
 
         <div className="dash-lists">
           <div className="dash-list">
@@ -355,9 +500,12 @@ export default function DashboardPage() {
                 {data.topProducts.map((p, index) => (
                   <li key={`${p.sku}-${index}`}>
                     <span className="dash-list__rank">{index + 1}</span>
-                    <span className="dash-list__name">
+                    <span className="dash-list__name min-w-0 [overflow-wrap:anywhere]">
                       {p.name}
                       <small>{p.sku}</small>
+                    </span>
+                    <span aria-hidden="true" className="w-10 shrink-0 sm:w-16">
+                      <Progress value={Math.round((p.revenueCents / topProductMaxRevenue) * 100)} className="h-1.5 w-10 sm:w-16" />
                     </span>
                     <span className="dash-list__value">
                       {p.qty} un.
@@ -377,15 +525,15 @@ export default function DashboardPage() {
               <ol>
                 {data.latestOrders.map((order) => (
                   <li key={order.id}>
-                    <span className="dash-list__name">
-                      <Link href={`/orders?status=${order.status}`} className="dash-link">
+                    <span className="dash-list__name min-w-0 [overflow-wrap:anywhere]">
+                      <Link href={`/orders/${order.id}`} className="dash-link">
                         {order.number}
                       </Link>
                       <small>{order.customerName} · {when(order.createdAt)}</small>
                     </span>
                     <span className="dash-list__value">
                       {brl(order.totalCents)}
-                      <small>{statusLabel(order.status)}</small>
+                      <small><Badge variant={statusVariant(order.status)} size="sm">{statusLabel(order.status)}</Badge></small>
                     </span>
                   </li>
                 ))}
@@ -393,13 +541,22 @@ export default function DashboardPage() {
             )}
           </div>
         </div>
+          </CardContent>
+          <CardFooter className="border-t">
+            <Button variant="outline" className="w-full" asChild>
+              <Link href="/orders">Ver todos os pedidos</Link>
+            </Button>
+          </CardFooter>
+        </Card>
       </section>
 
-      <section className="dash-row dash-row--tight" aria-labelledby="dash-estoque">
-        <div className="dash-row__head">
-          <h2 id="dash-estoque">Estoque e cadastro</h2>
-          <span className="dash-row__meta">o que trava a venda antes de acontecer</span>
-        </div>
+      <section aria-labelledby="dash-estoque">
+        <Card>
+          <CardHeader className="gap-2 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
+            <CardTitle id="dash-estoque">Estoque e cadastro</CardTitle>
+            <CardDescription>o que trava a venda antes de acontecer</CardDescription>
+          </CardHeader>
+          <CardContent className="pb-4">
 
         <div className="dash-stock">
           <div className="dash-stock__counts">
@@ -433,7 +590,7 @@ export default function DashboardPage() {
               <ol>
                 {stock.worst.map((item) => (
                   <li key={item.variantId}>
-                    <span className="dash-list__name">
+                    <span className="dash-list__name min-w-0 [overflow-wrap:anywhere]">
                       {item.productName}
                       <small>{item.sku} · {item.variantName}</small>
                     </span>
@@ -447,6 +604,8 @@ export default function DashboardPage() {
             )}
           </div>
         </div>
+          </CardContent>
+        </Card>
       </section>
     </main>
   );

@@ -71,6 +71,17 @@ function fmt(v: string | null | undefined) {
   }
 }
 
+function maskIp(ip: string | null | undefined) {
+  if (!ip) return "—";
+  const v4 = ip.match(/^(\d{1,3}\.\d{1,3})\.\d{1,3}\.\d{1,3}$/);
+  if (v4) return `${v4[1]}.•.•`;
+  if (ip.includes(":")) {
+    const parts = ip.split(":").filter(Boolean);
+    if (parts.length >= 2) return `${parts.slice(0, 2).join(":")}:••••:••••`;
+  }
+  return "•••";
+}
+
 export default function UsersPage() {
   const [data, setData] = useState<UsersPayload | null>(null);
   const [sessions, setSessions] = useState<SessionRow[]>([]);
@@ -141,16 +152,17 @@ export default function UsersPage() {
       return;
     }
     setError("");
+    setNotice("");
     try {
       await adminJson(`/api/admin/users/${id}`, {
         method: "PATCH",
         body: JSON.stringify({ role, confirm: true }),
       });
+      await load();
       setNotice("Papel atualizado.");
-      await load();
     } catch (e) {
-      setError(messageOf(e, "Falha ao alterar o papel."));
       await load();
+      setError(messageOf(e, "Falha ao alterar o papel."));
     }
   }
 
@@ -158,6 +170,7 @@ export default function UsersPage() {
     e.preventDefault();
     setBusy(true);
     setError("");
+    setNotice("");
     setInvite(null);
     try {
       const payload = await adminJson<InvitePayload>("/api/admin/invites", {
@@ -180,6 +193,7 @@ export default function UsersPage() {
   async function revokeInvite(id: string, email: string) {
     if (!window.confirm(`Revogar o convite de ${email}?`)) return;
     setError("");
+    setNotice("");
     try {
       await adminJson(`/api/admin/invites/${id}`, { method: "DELETE" });
       setNotice("Convite revogado.");
@@ -189,9 +203,10 @@ export default function UsersPage() {
     }
   }
 
-  async function revokeSession(id: string) {
-    if (!window.confirm("Revogar esta sessão?")) return;
+  async function revokeSession(id: string, label: string) {
+    if (!window.confirm(`Revogar esta sessão (${label})? Você precisará entrar novamente nesse dispositivo.`)) return;
     setError("");
+    setNotice("");
     try {
       await adminJson(`/api/admin/sessions/${id}`, { method: "DELETE" });
       setNotice("Sessão revogada.");
@@ -204,6 +219,7 @@ export default function UsersPage() {
   async function revokeOthers() {
     if (!window.confirm("Revogar todas as outras sessões? Você permanecerá conectado apenas nesta sessão.")) return;
     setError("");
+    setNotice("");
     try {
       const res = await adminJson<{ revoked: number }>("/api/admin/sessions/revoke-others", {
         method: "POST",
@@ -220,6 +236,7 @@ export default function UsersPage() {
     const label = window.prompt("Novo nome da passkey:", current || "Passkey");
     if (label === null) return;
     setError("");
+    setNotice("");
     try {
       await adminJson(`/api/admin/mfa/webauthn/credentials/${id}`, {
         method: "PATCH",
@@ -250,6 +267,7 @@ export default function UsersPage() {
   async function removePasskey(id: string, label: string | null) {
     if (!window.confirm(`Remover a passkey "${label || "Passkey"}"?`)) return;
     setError("");
+    setNotice("");
     try {
       await adminJson(`/api/admin/mfa/webauthn/credentials/${id}`, { method: "DELETE", body: JSON.stringify({}) });
       setNotice("Passkey removida.");
@@ -276,6 +294,7 @@ export default function UsersPage() {
 
   async function registerPasskey() {
     setError("");
+    setNotice("");
     setBusy(true);
     try {
       const { startRegistration } = await import("@simplewebauthn/browser");
@@ -299,6 +318,7 @@ export default function UsersPage() {
   async function regenerateRecovery() {
     if (!window.confirm("Regenerar códigos de recuperação? Os códigos atuais deixarão de funcionar.")) return;
     setError("");
+    setNotice("");
     try {
       const res = await adminJson<{ recoveryCodes?: string[] }>("/api/admin/mfa/recovery/regenerate", {
         method: "POST",
@@ -332,7 +352,9 @@ export default function UsersPage() {
       await navigator.clipboard.writeText(regenCodes.join("\n"));
       setCopiedCodes(true);
       setTimeout(() => setCopiedCodes(false), 2000);
-    } catch {}
+    } catch {
+      setError("Não foi possível copiar os códigos. Copie manualmente.");
+    }
   }
 
   const isSuper = data?.actor?.role === "superadmin";
@@ -340,8 +362,9 @@ export default function UsersPage() {
 
   if (loading) {
     return (
-      <main className="px-6 pb-24">
-        <div className="grid grid-cols-1 gap-4">
+      <main className="px-6 pb-24" aria-busy="true">
+        <p className="sr-only" role="status" aria-live="polite">Carregando usuários e permissões…</p>
+        <div className="grid grid-cols-1 gap-4" aria-hidden="true">
           <div className="h-20 bg-[#0a0a0a] border border-[#111]" />
           <div className="h-20 bg-[#0a0a0a] border border-[#111]" />
         </div>
@@ -359,12 +382,14 @@ export default function UsersPage() {
         </div>
       </div>
 
-      {error ? (
-        <p className="admin-notice admin-notice--err" role="alert">{error}</p>
-      ) : null}
-      {notice ? (
-        <p className="admin-notice admin-notice--ok">{notice}</p>
-      ) : null}
+      <div aria-live="polite" aria-atomic="true">
+        {error ? (
+          <p className="admin-notice admin-notice--err" role="alert">{error}</p>
+        ) : null}
+        {notice ? (
+          <p className="admin-notice admin-notice--ok" role="status">{notice}</p>
+        ) : null}
+      </div>
 
       {regenCodes ? (
         <section className="admin-empty mb-12" style={{ borderColor: "var(--primary)" }}>
@@ -378,7 +403,7 @@ export default function UsersPage() {
           </ul>
           <div className="flex gap-4 mt-6 flex-wrap">
             <button type="button" onClick={copyRegenCodes} className="btn-secondary px-6 py-3 border border-[#8bcf16] text-[#8bcf16]">{copiedCodes ? "Copiado" : "Copiar códigos"}</button>
-            <button type="button" onClick={() => setRegenCodes(null)} className="btn-secondary px-6 py-3 border border-[#111] text-[#666]">Fechar</button>
+            <button type="button" onClick={() => { if (window.confirm("Fechar os códigos de recuperação? Eles não serão exibidos novamente.")) setRegenCodes(null); }} className="btn-secondary px-6 py-3 border border-[#111] text-muted-foreground">Já salvei, fechar</button>
           </div>
         </section>
       ) : null}
@@ -416,11 +441,11 @@ export default function UsersPage() {
                     <td>
                       <div className="font-mono text-sm font-bold text-white">
                         {u.name}
-                        {u.id === actorId ? <span className="text-[#666] font-normal"> (você)</span> : null}
+                        {u.id === actorId ? <span className="text-muted-foreground font-normal"> (você)</span> : null}
                       </div>
                       {u.needsRoleReview ? (
-                        <span className="font-mono text-[0.75rem] uppercase tracking-widest text-[#dc2626] block mt-1">
-                          needs_role_review
+                        <span className="font-mono text-[0.75rem] uppercase tracking-widest text-destructive block mt-1">
+                          Revisar papel
                         </span>
                       ) : null}
                     </td>
@@ -439,7 +464,7 @@ export default function UsersPage() {
                         </select>
                       ) : (
                         <span
-                          className="font-mono text-sm text-[#666]"
+                          className="font-mono text-sm text-muted-foreground"
                           title={u.id === actorId ? "Você não pode alterar o próprio papel" : undefined}
                         >
                           {u.role}
@@ -457,7 +482,7 @@ export default function UsersPage() {
                         {u.mfaEnabled ? "Ativo" : "Pendente"}
                       </span>
                     </td>
-                    <td className="font-mono text-sm text-[#666]">{fmt(u.lastLoginAt)}</td>
+                    <td className="font-mono text-sm text-muted-foreground">{fmt(u.lastLoginAt)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -477,12 +502,12 @@ export default function UsersPage() {
 
           <form onSubmit={createInvite} className="admin-form grid grid-cols-1 md:grid-cols-3 gap-4 items-end max-w-3xl">
             <div className="field">
-              <label htmlFor="invite-email">E-mail</label>
-              <input id="invite-email" type="email" required className="input w-full" value={inviteForm.email} onChange={(e) => setInviteForm({ ...inviteForm, email: e.target.value })} />
+              <label htmlFor="invite-email">E-mail do convidado</label>
+              <input id="invite-email" name="invite-email" type="email" autoComplete="email" spellCheck={false} required className="input w-full" value={inviteForm.email} onChange={(e) => setInviteForm({ ...inviteForm, email: e.target.value })} />
             </div>
             <div className="field">
-              <label htmlFor="invite-role">Papel</label>
-              <select id="invite-role" className="select w-full" value={inviteForm.role} onChange={(e) => setInviteForm({ ...inviteForm, role: e.target.value })}>
+              <label htmlFor="invite-role">Papel inicial</label>
+              <select id="invite-role" name="invite-role" className="select w-full" value={inviteForm.role} onChange={(e) => setInviteForm({ ...inviteForm, role: e.target.value })}>
                 {ROLES.filter((r) => r !== "superadmin").map((r) => (
                   <option key={r} value={r}>{r}</option>
                 ))}
@@ -499,9 +524,26 @@ export default function UsersPage() {
                 Token de uso único, válido até {fmt(invite.expiresAt)}. Não será exibido novamente após sair desta tela.
               </p>
               <div className="mt-4">
+                <p className="font-mono text-[0.75rem] uppercase tracking-widest text-muted-foreground mb-2">Link de convite (sensível)</p>
                 <code className="block font-mono text-xs text-white border border-[#111] bg-[#000] px-3 py-2 break-all">
                   {`${typeof window !== "undefined" ? window.location.origin : ""}/convite?token=${invite.token}`}
                 </code>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    setError("");
+                    setNotice("");
+                    try {
+                      await navigator.clipboard.writeText(`${window.location.origin}/convite?token=${invite.token}`);
+                      setNotice("Link do convite copiado.");
+                    } catch {
+                      setError("Não foi possível copiar o link. Copie manualmente.");
+                    }
+                  }}
+                  className="btn-secondary mt-3 px-6 py-3 border border-[#8bcf16] text-[#8bcf16]"
+                >
+                  Copiar link
+                </button>
               </div>
             </div>
           ) : null}
@@ -516,13 +558,20 @@ export default function UsersPage() {
                   {invites.map((i) => (
                     <tr key={i.id}>
                       <td className="font-mono text-sm text-white">{i.email}</td>
-                      <td className="font-mono text-sm text-[#666]">{i.role}</td>
-                      <td className="font-mono text-sm text-[#666]">{fmt(i.expiresAt)}</td>
-                      <td className="font-mono text-[0.75rem] uppercase text-[#666]">{i.status === "active" ? "Ativo" : i.status === "expired" ? "Expirado" : "Usado"}</td>
+                      <td className="font-mono text-sm text-muted-foreground">{i.role}</td>
+                      <td className="font-mono text-sm text-muted-foreground">{fmt(i.expiresAt)}</td>
+                      <td className="font-mono text-[0.75rem] uppercase text-muted-foreground">{i.status === "active" ? "Ativo" : i.status === "expired" ? "Expirado" : "Usado"}</td>
                       <td>
                         {i.status === "active" ? (
-                          <button type="button" onClick={() => revokeInvite(i.id, i.email)} className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#111] text-[#666] hover:border-[#dc2626] hover:text-[#dc2626]">Revogar</button>
-                        ) : <span className="font-mono text-[0.75rem] text-[#333]">—</span>}
+                          <button
+                            type="button"
+                            onClick={() => revokeInvite(i.id, i.email)}
+                            aria-label={`Revogar convite de ${i.email}`}
+                            className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#111] text-muted-foreground hover:border-[#dc2626] hover:text-destructive"
+                          >
+                            Revogar
+                          </button>
+                        ) : <span className="font-mono text-[0.75rem] text-muted-foreground">—</span>}
                       </td>
                     </tr>
                   ))}
@@ -540,37 +589,46 @@ export default function UsersPage() {
             <h2 className="admin-section-head__title">Minhas sessões</h2>
           </div>
           {sessions.length > 1 ? (
-            <button type="button" onClick={revokeOthers} className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#111] text-[#666] hover:border-[#dc2626] hover:text-[#dc2626]">
+            <button type="button" onClick={revokeOthers} className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#111] text-muted-foreground hover:border-[#dc2626] hover:text-destructive">
               Revogar outras sessões
             </button>
           ) : null}
         </div>
         {sessions.length === 0 ? (
-          <p className="font-mono text-xs text-[#666]">Nenhuma sessão ativa registrada.</p>
+          <p className="font-mono text-xs text-muted-foreground">Nenhuma sessão ativa registrada.</p>
         ) : (
           <div className="admin-table-wrap">
             <table className="admin-table">
               <thead>
-                <tr><th>Dispositivo</th><th>IP</th><th>Início</th><th>Último uso</th><th>Expira</th><th>Ação</th></tr>
+                <tr><th>Dispositivo</th><th>IP (parcial)</th><th>Início</th><th>Último uso</th><th>Expira</th><th>Ação</th></tr>
               </thead>
               <tbody>
-                {sessions.map((s) => (
+                {sessions.map((s) => {
+                  const deviceLabel = s.userAgent ?? "dispositivo desconhecido";
+                  return (
                   <tr key={s.id}>
                     <td className="font-mono text-sm text-white">
-                      <span className="block max-w-[260px] truncate" title={s.userAgent ?? ""}>{s.userAgent ?? "desconhecido"}</span>
+                      <span className="block max-w-[260px] truncate">{deviceLabel}</span>
                       {s.current ? <span className="font-mono text-[0.75rem] uppercase tracking-widest text-[#8bcf16] block mt-1">sessão atual</span> : null}
                     </td>
-                    <td className="font-mono text-sm text-[#666]">{s.ip ?? "—"}</td>
-                    <td className="font-mono text-sm text-[#666]">{fmt(s.createdAt)}</td>
-                    <td className="font-mono text-sm text-[#666]">{fmt(s.lastSeenAt)}</td>
-                    <td className="font-mono text-sm text-[#666]">{fmt(s.expiresAt)}</td>
+                    <td className="font-mono text-sm text-muted-foreground">{maskIp(s.ip)}</td>
+                    <td className="font-mono text-sm text-muted-foreground">{fmt(s.createdAt)}</td>
+                    <td className="font-mono text-sm text-muted-foreground">{fmt(s.lastSeenAt)}</td>
+                    <td className="font-mono text-sm text-muted-foreground">{fmt(s.expiresAt)}</td>
                     <td>
-                      <button type="button" onClick={() => revokeSession(s.id)} disabled={s.current} className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#111] text-[#666] hover:border-[#dc2626] hover:text-[#dc2626] transition-colors disabled:text-[#333] disabled:hover:border-[#111]">
+                      <button
+                        type="button"
+                        onClick={() => revokeSession(s.id, maskIp(s.ip))}
+                        disabled={s.current}
+                        aria-label={s.current ? "Sessão atual (não pode ser revogada)" : `Revogar sessão iniciada em ${fmt(s.createdAt)}`}
+                        className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#111] text-muted-foreground hover:border-[#dc2626] hover:text-destructive transition-colors disabled:text-muted-foreground disabled:hover:border-[#111]"
+                      >
                         {s.current ? "Atual" : "Revogar"}
                       </button>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -584,16 +642,16 @@ export default function UsersPage() {
             <h2 className="admin-section-head__title">Minhas passkeys</h2>
           </div>
           <div className="flex gap-2 flex-wrap">
-            <button type="button" onClick={registerPasskey} disabled={busy} className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#111] text-[#666] hover:border-[#8bcf16] hover:text-[#8bcf16] disabled:text-[#333]">
+            <button type="button" onClick={registerPasskey} disabled={busy} className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#111] text-muted-foreground hover:border-[#8bcf16] hover:text-[#8bcf16] disabled:text-muted-foreground">
               {busy ? "Aguarde..." : "Cadastrar passkey"}
             </button>
-            <button type="button" onClick={regenerateRecovery} className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#111] text-[#666] hover:border-[#8bcf16] hover:text-[#8bcf16]">
+            <button type="button" onClick={regenerateRecovery} className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#111] text-muted-foreground hover:border-[#8bcf16] hover:text-[#8bcf16]">
               Regenerar códigos de recuperação
             </button>
           </div>
         </div>
         {passkeys.length === 0 ? (
-          <p className="font-mono text-xs text-[#666]">Nenhuma passkey registrada. Use "Cadastrar passkey" neste dispositivo compatível (cancelamento e incompatibilidade são tratados).</p>
+          <p className="font-mono text-xs text-muted-foreground">Nenhuma passkey registrada. Use "Cadastrar passkey" neste dispositivo compatível (cancelamento e incompatibilidade são tratados).</p>
         ) : (
           <div className="admin-table-wrap">
             <table className="admin-table">
@@ -604,11 +662,11 @@ export default function UsersPage() {
                 {passkeys.map((p) => (
                   <tr key={p.id}>
                     <td className="font-mono text-sm text-white">{p.label || "Passkey"}</td>
-                    <td className="font-mono text-sm text-[#666]">{fmt(p.createdAt)}</td>
-                    <td className="font-mono text-sm text-[#666]">{fmt(p.lastUsedAt)}</td>
+                    <td className="font-mono text-sm text-muted-foreground">{fmt(p.createdAt)}</td>
+                    <td className="font-mono text-sm text-muted-foreground">{fmt(p.lastUsedAt)}</td>
                     <td className="flex gap-2">
-                      <button type="button" onClick={() => renamePasskey(p.id, p.label)} className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#111] text-[#666] hover:border-[#8bcf16] hover:text-[#8bcf16]">Renomear</button>
-                      <button type="button" onClick={() => removePasskey(p.id, p.label)} className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#111] text-[#666] hover:border-[#dc2626] hover:text-[#dc2626]">Remover</button>
+                      <button type="button" onClick={() => renamePasskey(p.id, p.label)} aria-label={`Renomear passkey ${p.label || "sem nome"}`} className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#111] text-muted-foreground hover:border-[#8bcf16] hover:text-[#8bcf16]">Renomear</button>
+                      <button type="button" onClick={() => removePasskey(p.id, p.label)} aria-label={`Remover passkey ${p.label || "sem nome"}`} className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#111] text-muted-foreground hover:border-[#dc2626] hover:text-destructive">Remover</button>
                     </td>
                   </tr>
                 ))}

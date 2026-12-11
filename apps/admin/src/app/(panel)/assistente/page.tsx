@@ -303,7 +303,7 @@ export default function AssistentePage() {
         <h1 className="font-display font-black text-3xl md:text-4xl uppercase leading-none tracking-tighter text-white">
           Assistente de cadastro
         </h1>
-        <p className="font-mono text-[0.75rem] uppercase tracking-widest text-[#666] mt-2">
+        <p className="font-mono text-[0.75rem] uppercase tracking-widest text-muted-foreground mt-2">
           Foto + descrição → rascunho revisável · o assistente não publica sozinho
         </p>
       </header>
@@ -312,7 +312,7 @@ export default function AssistentePage() {
         {/* -------------------------------------------------- conversas */}
         <aside className="border border-[#111] bg-[#0a0a0a] p-4 h-fit">
           <div className="flex items-center justify-between gap-2 mb-3">
-            <h2 className="font-mono text-[0.75rem] uppercase tracking-widest text-[#666]">Conversas</h2>
+            <h2 className="font-mono text-[0.75rem] uppercase tracking-widest text-muted-foreground">Conversas</h2>
             <button type="button" className="btn btn-outline btn-sm" onClick={newConversation}>Nova</button>
           </div>
           {loadingList ? (
@@ -321,7 +321,7 @@ export default function AssistentePage() {
               <div className="h-9 bg-[#111] animate-pulse" />
             </div>
           ) : convs.length === 0 ? (
-            <p className="font-mono text-xs text-[#666]">
+            <p className="font-mono text-xs text-muted-foreground">
               Nenhuma conversa ainda. Envie a primeira foto de produto ao lado.
             </p>
           ) : (
@@ -332,7 +332,7 @@ export default function AssistentePage() {
                     type="button"
                     onClick={() => { setConvId(c.id); loadThread(c.id); }}
                     className={`w-full text-left px-2 py-2 border font-mono text-xs transition-colors truncate ${
-                      c.id === convId ? "border-[#8bcf16] text-[#8bcf16]" : "border-[#111] text-[#999] hover:border-[#333]"
+                      c.id === convId ? "border-[#8bcf16] text-[#8bcf16]" : "border-[#111] text-muted-foreground hover:border-[#333]"
                     }`}
                     title={c.title}
                   >
@@ -355,8 +355,8 @@ export default function AssistentePage() {
                 </div>
               ) : messages.length === 0 && !sending ? (
                 <div className="py-8 text-center">
-                  <p className="font-display font-black uppercase text-xl text-[#333]">Bancada vazia</p>
-                  <p className="font-mono text-xs text-[#666] mt-2">
+                  <p className="font-display font-black uppercase text-xl text-foreground">Bancada vazia</p>
+                  <p className="font-mono text-xs text-muted-foreground mt-2">
                     Envie a foto principal do produto e diga o que sabe sobre ele — frente, verso e caixa em
                     mensagens separadas. O assistente monta o rascunho com categoria, marca, cor e ficha técnica
                     reais do catálogo.
@@ -365,7 +365,7 @@ export default function AssistentePage() {
               ) : (
                 messages.map((m) => (
                   <article key={m.id} className={m.role === "assistant" ? "max-w-[85%]" : "max-w-[85%] ml-auto"}>
-                    <p className="font-mono text-[0.75rem] uppercase tracking-widest text-[#555] mb-1">
+                    <p className="font-mono text-[0.75rem] uppercase tracking-widest text-muted-foreground mb-1">
                       {m.role === "assistant" ? "Assistente" : "Você"}
                     </p>
                     <div className={`border p-3 text-sm leading-relaxed whitespace-pre-wrap ${
@@ -390,7 +390,7 @@ export default function AssistentePage() {
                 ))
               )}
               {sending && (
-                <p className="font-mono text-xs text-[#666] animate-pulse" role="status">
+                <p className="font-mono text-xs text-muted-foreground animate-pulse" role="status">
                   Lendo o material e montando o rascunho…
                 </p>
               )}
@@ -461,7 +461,7 @@ export default function AssistentePage() {
                   <h2 className="font-display font-black text-2xl uppercase tracking-tighter text-[#a6f51b]">
                     Rascunho pronto
                   </h2>
-                  <p className="font-mono text-[0.75rem] uppercase tracking-widest text-[#666] mt-1">
+                  <p className="font-mono text-[0.75rem] uppercase tracking-widest text-muted-foreground mt-1">
                     Revisado contra o catálogo real · preço e estoque são seus
                   </p>
                 </div>
@@ -537,23 +537,23 @@ export default function AssistentePage() {
                 {/* ficha técnica editável */}
                 <div className="md:col-span-2">
                   <div className="flex items-center justify-between mb-2">
-                    <span className="font-mono text-[0.75rem] font-black uppercase tracking-widest text-[#666]">Ficha técnica</span>
+                    <span className="font-mono text-[0.75rem] font-black uppercase tracking-widest text-muted-foreground">Ficha técnica</span>
                     <button type="button" className="btn btn-outline btn-sm" onClick={addSpec}>+ Especificação</button>
                   </div>
                   {Object.keys(form.technical).length === 0 ? (
-                    <p className="font-mono text-xs text-[#666]">Sem especificações. Some com o que não está visível na foto.</p>
+                    <p className="font-mono text-xs text-muted-foreground">Sem especificações. Some com o que não está visível na foto.</p>
                   ) : (
                     <div className="space-y-2">
                       {Object.entries(form.technical).map(([k, v]) => (
                         <div key={k} className="flex gap-2 items-center">
-                          <span className="font-mono text-xs text-[#999] w-40 shrink-0 truncate" title={k}>{k}</span>
+                          <span className="font-mono text-xs text-muted-foreground w-40 shrink-0 truncate" title={k}>{k}</span>
                           <input
                             className="input flex-1"
                             value={v}
                             aria-label={`Valor de ${k}`}
                             onChange={(e) => setSpec(k, e.target.value)}
                           />
-                          <button type="button" className="text-[#dc2626] text-xs underline shrink-0" onClick={() => setSpec(k, "")}>
+                          <button type="button" className="text-destructive text-xs underline shrink-0" onClick={() => setSpec(k, "")}>
                             remover
                           </button>
                         </div>

@@ -5,6 +5,9 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { adminJson, messageOf } from "../../../../lib/api";
 import { useGateRedirect } from "../../../../lib/useGate";
+import { Badge } from "../../../../components/ui/badge";
+import { Button } from "../../../../components/ui/button";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "../../../../components/ui/card";
 import {
   canBuyMeLabel,
   isMeShipment,
@@ -503,11 +506,12 @@ export default function OrderDetailPage() {
   if (!data) {
     return (
       <main className="px-6 pb-24">
+        <h1 className="sr-only">Pedido não encontrado</h1>
         <div className="admin-notice admin-notice--err" role="alert">
           {error || "Pedido não encontrado."}{" "}
-          <button type="button" onClick={() => void load()} className="underline font-bold">
+          <Button type="button" variant="link" size="sm" className="h-auto min-h-0 px-0 font-bold underline" onClick={() => void load()}>
             Tentar de novo
-          </button>{" "}
+          </Button>{" "}
           <Link href="/orders" className="underline font-bold">
             Voltar para pedidos
           </Link>
@@ -547,74 +551,75 @@ export default function OrderDetailPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <span
-            className={`admin-badge ${
-              order.status === "pagamento_aprovado"
-                ? "admin-badge--ok"
-                : order.status.includes("cancel") || order.status.includes("reembols") || order.status.includes("disputa") || order.status.includes("chargeback")
-                  ? "admin-badge--err"
-                  : "admin-badge--warn"
-            }`}
-          >
-            {statusLabel(order.status).toUpperCase()}
-          </span>
-          <button type="button" className="btn-secondary px-4 py-2" onClick={() => void load()} disabled={loading || busy}>
+          <Button type="button" variant="outline" onClick={() => void load()} disabled={loading || busy}>
             Atualizar
-          </button>
+          </Button>
         </div>
       </div>
 
       {actionError ? <p className="admin-notice admin-notice--err" role="alert">{actionError}</p> : null}
       {notice ? <p className="admin-notice admin-notice--ok" role="status">{notice}</p> : null}
 
-      <section className="admin-card mb-8" aria-labelledby="proxima-acao">
-        <span className="admin-card__kicker">Próxima ação</span>
-        <h2 id="proxima-acao" className="text-white font-bold text-lg mb-2">
-          {nextActionLabel(data)}
-        </h2>
-
-        <div className="flex flex-wrap gap-2 mt-4">
-          {canApprove ? (
-            <button type="button" className="btn-primary px-5 py-2" disabled={busy} onClick={() => void transition("pagamento_aprovado")}>
-              Aprovar pagamento
-            </button>
-          ) : null}
-          {awaitingPaymentConfirmation ? (
-            <span className="font-mono text-xs text-[#666] self-center">
-              O botão de aprovar aparece quando o gateway confirmar o pagamento.
-            </span>
-          ) : null}
-          {otherTransitions.map((to) => (
-            <button
-              key={to}
-              type="button"
-              className={to === "pagamento_aprovado" ? "btn-primary px-5 py-2" : "btn-secondary px-5 py-2"}
-              disabled={busy}
-              onClick={() => void transition(to)}
+      <Card className="mb-8" aria-labelledby="proxima-acao">
+        <CardHeader>
+          <CardTitle id="proxima-acao">Próxima ação</CardTitle>
+          <CardDescription>{nextActionLabel(data)}</CardDescription>
+          <CardAction>
+            <Badge
+              variant={
+                order.status === "pagamento_aprovado"
+                  ? "success"
+                  : order.status === "cancelado" || order.status === "reembolsado"
+                    ? "destructive"
+                    : "warning"
+              }
             >
-              {TRANSITION_LABEL[to] ?? statusLabel(to)}
-            </button>
-          ))}
-          {isCancellable ? (
-            <button
-              type="button"
-              className="font-mono text-xs uppercase font-bold py-2 px-4 border border-[#111] text-[#dc2626] hover:bg-[#dc2626] hover:text-white transition-colors"
-              disabled={busy}
-              onClick={() => void transition("cancelado")}
-            >
-              Cancelar pedido
-            </button>
-          ) : null}
-        </div>
-      </section>
+              {statusLabel(order.status).toUpperCase()}
+            </Badge>
+          </CardAction>
+        </CardHeader>
+        <CardContent>
+          <div className="flex flex-wrap gap-2">
+            {canApprove ? (
+              <Button type="button" variant="default" disabled={busy} onClick={() => void transition("pagamento_aprovado")}>
+                Aprovar pagamento
+              </Button>
+            ) : null}
+            {awaitingPaymentConfirmation ? (
+              <span className="font-mono text-xs text-muted-foreground self-center">
+                O botão de aprovar aparece quando o gateway confirmar o pagamento.
+              </span>
+            ) : null}
+            {otherTransitions.map((to) => (
+              <Button
+                key={to}
+                type="button"
+                variant={to === "reembolsado" ? "destructive" : to === "pagamento_aprovado" ? "default" : "outline"}
+                disabled={busy}
+                onClick={() => void transition(to)}
+              >
+                {TRANSITION_LABEL[to] ?? statusLabel(to)}
+              </Button>
+            ))}
+            {isCancellable ? (
+              <Button type="button" variant="destructive" disabled={busy} onClick={() => void transition("cancelado")}>
+                Cancelar pedido
+              </Button>
+            ) : null}
+          </div>
+        </CardContent>
+      </Card>
 
       {order.status === "separacao" ? (
-        <section className="mb-12" aria-labelledby="checklist-separacao">
-          <h2 id="checklist-separacao" className="admin-section-head__kicker" style={{ display: "block", marginBottom: "0.5rem" }}>
-            Checklist de separação · conferidos {checkedCount} de {items.length}
-          </h2>
+        <Card className="mb-12" aria-labelledby="checklist-separacao">
+          <CardHeader>
+            <CardTitle id="checklist-separacao">
+              Checklist de separação · conferidos {checkedCount} de {items.length}
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
           <div className="admin-table-wrap">
-            <table className="admin-table">
+            <table className="admin-table admin-table--cards">
               <thead>
                 <tr>
                   <th>Conferido</th>
@@ -626,62 +631,70 @@ export default function OrderDetailPage() {
               <tbody>
                 {items.map((item) => (
                   <tr key={item.id}>
-                    <td>
-                      <input
-                        type="checkbox"
-                        aria-label={`Conferir ${item.name}`}
-                        checked={checked.has(item.id)}
-                        onChange={(e) => {
-                          setChecked((prev) => {
-                            const next = new Set(prev);
-                            if (e.target.checked) next.add(item.id);
-                            else next.delete(item.id);
-                            return next;
-                          });
-                        }}
-                      />
+                    <td data-label="Conferido">
+                      <label
+                        className="grid min-h-11 min-w-11 place-items-center"
+                        aria-label={`Marcar ${item.name} como separado`}
+                      >
+                        <input
+                          type="checkbox"
+                          aria-label={`Marcar ${item.name} como separado`}
+                          checked={checked.has(item.id)}
+                          onChange={(e) => {
+                            setChecked((prev) => {
+                              const next = new Set(prev);
+                              if (e.target.checked) next.add(item.id);
+                              else next.delete(item.id);
+                              return next;
+                            });
+                          }}
+                        />
+                        <span className="sr-only">Marcar {item.name} como separado</span>
+                      </label>
                     </td>
-                    <td className="font-mono text-sm text-white">
+                    <td data-label="Item" className="font-mono text-sm text-white">
                       <div className="flex items-center gap-3">
                         {item.imageUrl ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img src={item.imageUrl} alt="" width={40} height={40} className="object-contain border border-[#111]" />
                         ) : (
-                          <span className="w-10 h-10 border border-[#111] flex items-center justify-center text-[#333]" aria-hidden="true">
+                          <span className="w-10 h-10 border border-[#111] flex items-center justify-center text-muted-foreground" aria-hidden="true">
                             ?
                           </span>
                         )}
                         {item.name}
                       </div>
                     </td>
-                    <td className="font-mono text-xs text-[#666]">{item.sku}</td>
-                    <td className="font-mono text-sm text-white">{item.quantity}</td>
+                    <td data-label="SKU" className="font-mono text-xs text-muted-foreground">{item.sku}</td>
+                    <td data-label="Qtd." className="font-mono text-sm text-white">{item.quantity}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
           <div className="mt-4 flex flex-wrap items-center gap-3">
-            <button
+            <Button
               type="button"
-              className="btn-primary px-6 py-2"
+              variant="default"
               disabled={!allChecked || busy}
               onClick={() => void transition("preparando_envio", `Separação conferida: ${checkedCount}/${items.length} itens`)}
             >
               Finalizar separação
-            </button>
-            <span className="font-mono text-xs text-[#666]">
+            </Button>
+            <span className="font-mono text-xs text-muted-foreground">
               {allChecked ? "Todos os itens conferidos." : "Marque todos os itens para finalizar."}
             </span>
           </div>
-        </section>
+          </CardContent>
+        </Card>
       ) : null}
 
       {order.status === "preparando_envio" ? (
-        <section className="mb-12" aria-labelledby="expedicao">
-          <h2 id="expedicao" className="admin-section-head__kicker" style={{ display: "block", marginBottom: "0.5rem" }}>
-            Expedição
-          </h2>
+        <Card className="mb-12" aria-labelledby="expedicao">
+          <CardHeader>
+            <CardTitle id="expedicao">Expedição</CardTitle>
+          </CardHeader>
+          <CardContent>
           <form onSubmit={registerShipment} className="admin-form grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
             <div className="field">
               <label htmlFor="ship-carrier">Transportadora (obrigatória)</label>
@@ -716,60 +729,61 @@ export default function OrderDetailPage() {
               />
             </div>
             <div className="field">
-              <button type="submit" className="btn-primary px-6 py-2 w-full" disabled={busy}>
+              <Button type="submit" variant="default" className="w-full" disabled={busy}>
                 {busy ? "Registrando…" : "Marcar como enviado"}
-              </button>
+              </Button>
             </div>
           </form>
-          <p className="font-mono text-xs text-[#666] mt-3">
+          <p className="font-mono text-xs text-muted-foreground mt-3">
             Registrar a expedição muda o pedido para enviado e cria o evento de rastreio na mesma transação.
           </p>
-        </section>
+          </CardContent>
+        </Card>
       ) : null}
 
       {canBuyMeLabel(order.status, !!shipment) || isMeShipment(shipment?.provider) ? (
-        <section className="mb-12" aria-labelledby="etiqueta-me">
-          <h2 id="etiqueta-me" className="admin-section-head__kicker" style={{ display: "block", marginBottom: "0.5rem" }}>
-            Etiqueta Melhor Envio
-          </h2>
-          <div className="admin-card">
-            <p className="font-mono text-xs text-[#666]">
+        <Card className="mb-12" aria-labelledby="etiqueta-me">
+          <CardHeader>
+            <CardTitle id="etiqueta-me">Etiqueta Melhor Envio</CardTitle>
+            <CardDescription>
               A cotação usa o endereço do pedido e os dados da loja. A compra recota no servidor e debita a carteira
               Melhor Envio. Sem credencial configurada, a API responde erro explícito — nada é simulado.
-            </p>
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
 
             {isMeShipment(shipment?.provider) ? (
-              <div className="mt-4 flex flex-wrap items-center gap-3">
-                <button
+              <div className="flex flex-wrap items-center gap-3">
+                <Button
                   type="button"
-                  className="btn-secondary px-4 py-2"
+                  variant="outline"
                   disabled={meBusy !== null || meBuyingId !== null}
                   onClick={() => void syncMeLabel()}
                 >
                   {meBusy === "sync" ? "Sincronizando…" : "Sincronizar rastreio"}
-                </button>
-                <span className="font-mono text-xs text-[#666]">
+                </Button>
+                <span className="font-mono text-xs text-muted-foreground">
                   {shipment?.externalStatus
                     ? `Status no provedor: ${shipmentEventLabel(shipment.externalStatus)}`
                     : "Etiqueta já gerada para este pedido."}
                 </span>
               </div>
             ) : (
-              <div className="mt-4">
-                <button
+              <div>
+                <Button
                   type="button"
-                  className="btn-primary px-5 py-2"
+                  variant="default"
                   disabled={meBusy !== null || meBuyingId !== null}
                   onClick={() => void quoteMeLabel()}
                 >
                   {meBusy === "quote" ? "Cotando…" : "Cotar etiqueta"}
-                </button>
+                </Button>
 
                 {meQuote ? (
                   <div className="mt-4">
                     {meQuote.options.length > 0 ? (
                       <div className="admin-table-wrap">
-                        <table className="admin-table">
+                        <table className="admin-table admin-table--cards">
                           <thead>
                             <tr>
                               <th>Serviço</th>
@@ -781,18 +795,18 @@ export default function OrderDetailPage() {
                           <tbody>
                             {meQuote.options.map((option) => (
                               <tr key={option.id}>
-                                <td className="font-mono text-sm text-white">{quoteOptionTitle(option)}</td>
-                                <td className="font-mono text-sm text-[#666]">{quoteOptionDeadline(option)}</td>
-                                <td className="font-mono text-sm text-white">{brl(option.priceCents)}</td>
-                                <td>
-                                  <button
+                                <td data-label="Serviço" className="font-mono text-sm text-white">{quoteOptionTitle(option)}</td>
+                                <td data-label="Prazo" className="font-mono text-sm text-muted-foreground">{quoteOptionDeadline(option)}</td>
+                                <td data-label="Preço" className="font-mono text-sm text-white">{brl(option.priceCents)}</td>
+                                <td data-label="Ação">
+                                  <Button
                                     type="button"
-                                    className="btn-primary px-4 py-2"
+                                    variant="default"
                                     disabled={meBusy !== null || meBuyingId !== null}
                                     onClick={() => void buyMeLabel(option)}
                                   >
                                     {meBuyingId === option.id ? "Comprando…" : "Comprar etiqueta"}
-                                  </button>
+                                  </Button>
                                 </td>
                               </tr>
                             ))}
@@ -801,7 +815,7 @@ export default function OrderDetailPage() {
                       </div>
                     ) : null}
                     {meQuote.rejected.length > 0 ? (
-                      <p className="font-mono text-xs text-[#666] mt-3">
+                      <p className="font-mono text-xs text-muted-foreground mt-3">
                         Indisponíveis: {meQuote.rejected.map((r) => `${r.name} (${r.error})`).join(" · ")}
                       </p>
                     ) : null}
@@ -809,24 +823,24 @@ export default function OrderDetailPage() {
                 ) : null}
               </div>
             )}
-          </div>
-        </section>
+          </CardContent>
+        </Card>
       ) : null}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        <section className="lg:col-span-2" aria-labelledby="itens">
-          <div className="flex items-center justify-between gap-3" style={{ marginBottom: "0.5rem" }}>
-            <h2 id="itens" className="admin-section-head__kicker" style={{ display: "block" }}>
-              Itens do pedido
-            </h2>
-            {items.length > 0 ? (
-              <button type="button" className="btn-secondary px-4 py-2" onClick={() => window.print()}>
-                Imprimir lista de separação
-              </button>
-            ) : null}
-          </div>
-          <div className="admin-table-wrap mb-8">
-            <table className="admin-table">
+        <div className="lg:col-span-2 flex flex-col gap-8">
+          <Card aria-labelledby="itens">
+            <CardHeader className="flex-row items-center justify-between">
+              <CardTitle id="itens">Itens do pedido</CardTitle>
+              {items.length > 0 ? (
+                <Button type="button" variant="outline" onClick={() => window.print()}>
+                  Imprimir lista de separação
+                </Button>
+              ) : null}
+            </CardHeader>
+            <CardContent>
+          <div className="admin-table-wrap">
+            <table className="admin-table admin-table--cards">
               <thead>
                 <tr>
                   <th>Item</th>
@@ -839,20 +853,24 @@ export default function OrderDetailPage() {
               <tbody>
                 {items.map((item) => (
                   <tr key={item.id}>
-                    <td className="font-mono text-sm text-white">{item.name}</td>
-                    <td className="font-mono text-xs text-[#666]">{item.sku}</td>
-                    <td className="font-mono text-sm text-white">{item.quantity}</td>
-                    <td className="font-mono text-sm text-[#666]">{brl(item.unitPriceCents)}</td>
-                    <td className="font-mono text-sm text-white">{brl(item.totalCents)}</td>
+                    <td data-label="Item" className="font-mono text-sm text-white">{item.name}</td>
+                    <td data-label="SKU" className="font-mono text-xs text-muted-foreground">{item.sku}</td>
+                    <td data-label="Qtd." className="font-mono text-sm text-white">{item.quantity}</td>
+                    <td data-label="Unitário" className="font-mono text-sm text-muted-foreground">{brl(item.unitPriceCents)}</td>
+                    <td data-label="Total" className="font-mono text-sm text-white">{brl(item.totalCents)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+            </CardContent>
+          </Card>
 
-          <h2 className="admin-section-head__kicker" style={{ display: "block", marginBottom: "0.5rem" }}>
-            Linha do tempo
-          </h2>
+          <Card aria-labelledby="linha-do-tempo">
+            <CardHeader>
+              <CardTitle id="linha-do-tempo">Linha do tempo</CardTitle>
+            </CardHeader>
+            <CardContent>
           {timeline.length === 0 ? (
             <div className="admin-empty">
               <p className="admin-empty__text">Nenhum evento registrado ainda.</p>
@@ -865,35 +883,42 @@ export default function OrderDetailPage() {
                     className={`absolute -left-[1.35rem] top-1 w-2 h-2 ${entry.source === "expedição" ? "bg-[#fbbf24]" : "bg-[#8bcf16]"}`}
                     aria-hidden="true"
                   />
-                  <div className="font-mono text-xs text-[#666]">{when(entry.at)} · {entry.source}</div>
+                  <div className="font-mono text-xs text-muted-foreground">{when(entry.at)} · {entry.source}</div>
                   <div className="font-mono text-sm text-white">{entry.title}</div>
-                  {entry.detail ? <div className="font-mono text-xs text-[#666]">{entry.detail}</div> : null}
+                  {entry.detail ? <div className="font-mono text-xs text-muted-foreground">{entry.detail}</div> : null}
                 </li>
               ))}
             </ol>
           )}
-        </section>
+            </CardContent>
+          </Card>
+        </div>
 
-        <aside className="lg:col-span-1">
-          <h2 className="admin-section-head__kicker" style={{ display: "block", marginBottom: "0.5rem" }}>
-            Resumo
-          </h2>
-          <div className="admin-card mb-6">
-            <span className="admin-card__kicker">Total do pedido</span>
-            <div className="admin-card__value">{brl(order.totalCents)}</div>
-            <dl className="font-mono text-xs text-[#666] mt-3 space-y-1">
+        <aside className="lg:col-span-1 flex flex-col gap-6">
+          <Card aria-labelledby="resumo">
+            <CardHeader>
+              <CardTitle id="resumo">Resumo</CardTitle>
+              <CardDescription>Total do pedido</CardDescription>
+            </CardHeader>
+            <CardContent>
+            <div className="text-xl font-bold text-foreground">{brl(order.totalCents)}</div>
+            <dl className="font-mono text-xs text-muted-foreground mt-3 space-y-1">
               <div className="flex justify-between"><dt>Subtotal</dt><dd>{brl(order.subtotalCents)}</dd></div>
               <div className="flex justify-between"><dt>Desconto{order.couponCode ? ` (${order.couponCode})` : ""}</dt><dd>-{brl(order.discountCents)}</dd></div>
               <div className="flex justify-between"><dt>Frete</dt><dd>{brl(order.shippingCents)}</dd></div>
             </dl>
-          </div>
+            </CardContent>
+          </Card>
 
-          <div className="admin-card mb-6">
-            <span className="admin-card__kicker">Pagamento</span>
+          <Card aria-labelledby="pagamento">
+            <CardHeader>
+              <CardTitle id="pagamento">Pagamento</CardTitle>
+            </CardHeader>
+            <CardContent>
             {payment ? (
               <>
-                <div className="admin-card__value">{brl(payment.amountCents)}</div>
-                <p className="font-mono text-xs text-[#666] mt-2">
+                <div className="text-xl font-bold text-foreground">{brl(payment.amountCents)}</div>
+                <p className="font-mono text-xs text-muted-foreground mt-2">
                   {payment.provider} · {payment.method} · {payment.status}
                   <br />
                   {payment.capturedAt ? `capturado em ${when(payment.capturedAt)}` : `criado em ${when(payment.createdAt)}`}
@@ -906,7 +931,7 @@ export default function OrderDetailPage() {
                       void refundPaymentAction();
                     }}
                   >
-                    <label className="font-mono text-[0.7rem] uppercase tracking-widest text-[#666]" htmlFor="refund-amount">
+                    <label className="font-mono text-[0.7rem] uppercase tracking-widest text-muted-foreground" htmlFor="refund-amount">
                       Estornar (R$ — vazio = total)
                     </label>
                     <input
@@ -917,7 +942,7 @@ export default function OrderDetailPage() {
                       onChange={(e) => setRefundForm({ ...refundForm, amount: e.target.value })}
                       placeholder="0,00"
                     />
-                    <label className="font-mono text-[0.7rem] uppercase tracking-widest text-[#666]" htmlFor="refund-reason">
+                    <label className="font-mono text-[0.7rem] uppercase tracking-widest text-muted-foreground" htmlFor="refund-reason">
                       Motivo *
                     </label>
                     <input
@@ -928,49 +953,59 @@ export default function OrderDetailPage() {
                       onChange={(e) => setRefundForm({ ...refundForm, reason: e.target.value })}
                       placeholder="Ex.: cliente desistiu da compra"
                     />
-                    <button type="submit" className="btn-secondary px-4 py-2" disabled={busy}>
+                    <Button type="submit" variant="destructive" disabled={busy}>
                       Estornar pagamento
-                    </button>
+                    </Button>
                   </form>
                 ) : null}
               </>
             ) : (
-              <p className="font-mono text-xs text-[#666]">Nenhum pagamento registrado para este pedido.</p>
+              <p className="font-mono text-xs text-muted-foreground">Nenhum pagamento registrado para este pedido.</p>
             )}
-          </div>
+            </CardContent>
+          </Card>
 
-          <div className="admin-card mb-6">
-            <span className="admin-card__kicker">Cliente</span>
+          <Card aria-labelledby="cliente">
+            <CardHeader>
+              <CardTitle id="cliente">Cliente</CardTitle>
+            </CardHeader>
+            <CardContent>
             <p className="font-mono text-sm text-white">{customer?.name ?? order.customerName}</p>
-            <p className="font-mono text-xs text-[#666]">
+            <p className="font-mono text-xs text-muted-foreground">
               {customer?.email ?? order.customerEmail}
               <br />
               CPF: {customer?.cpf ?? "—"} · Tel.: {customer?.phone ?? "—"}
             </p>
-            <div className="font-mono text-xs text-[#666] mt-3">
+            <div className="font-mono text-xs text-muted-foreground mt-3">
               {addressLines(order.addressJson).map((line) => (
                 <div key={line}>{line}</div>
               ))}
             </div>
-          </div>
+            </CardContent>
+          </Card>
 
-          <div className="admin-card mb-6">
-            <span className="admin-card__kicker">Risco</span>
-            <div className="admin-card__value">
-              <span
-                className={`admin-badge ${
-                  order.riskLevel === "alto" ? "admin-badge--err" : order.riskLevel === "medio" ? "admin-badge--warn" : "admin-badge--ok"
-                }`}
+          <Card aria-labelledby="risco">
+            <CardHeader>
+              <CardTitle id="risco">Risco</CardTitle>
+            </CardHeader>
+            <CardContent>
+            <div className="text-xl font-bold text-foreground">
+              <Badge
+                variant={order.riskLevel === "alto" ? "destructive" : order.riskLevel === "medio" ? "warning" : "success"}
               >
                 {(order.riskLevel ?? "baixo").toUpperCase()} ({order.riskScore ?? 0})
-              </span>
+              </Badge>
             </div>
-          </div>
+            </CardContent>
+          </Card>
 
-          <div className="admin-card">
-            <span className="admin-card__kicker">Expedição</span>
+          <Card aria-labelledby="expedicao-resumo">
+            <CardHeader>
+              <CardTitle id="expedicao-resumo">Expedição</CardTitle>
+            </CardHeader>
+            <CardContent>
             {shipment ? (
-              <p className="font-mono text-xs text-[#666]">
+              <p className="font-mono text-xs text-muted-foreground">
                 {shipment.carrier}
                 <br />
                 Rastreio: {shipment.trackingCode || "sem código"}
@@ -980,26 +1015,24 @@ export default function OrderDetailPage() {
                 Postado em {when(shipment.shippedAt ?? shipment.createdAt)}
               </p>
             ) : (
-              <p className="font-mono text-xs text-[#666]">Nenhuma etiqueta registrada.</p>
+              <p className="font-mono text-xs text-muted-foreground">Nenhuma etiqueta registrada.</p>
             )}
             {shipment?.trackingCode ? (
-              <button
+              <Button
                 type="button"
-                className="btn-secondary px-4 py-2 mt-3"
+                variant="outline"
+                className="mt-3"
                 onClick={() => void copyTracking(shipment.trackingCode as string)}
               >
                 {copied ? "Copiado" : "Copiar código de rastreio"}
-              </button>
+              </Button>
             ) : null}
             {shipment?.trackingUrl ? (
-              <a
-                href={shipment.trackingUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="btn-secondary px-4 py-2 mt-3 inline-block"
-              >
-                Abrir rastreio no provedor
-              </a>
+              <Button asChild variant="outline" className="mt-3">
+                <a href={shipment.trackingUrl} target="_blank" rel="noreferrer">
+                  Abrir rastreio no provedor
+                </a>
+              </Button>
             ) : null}
             <form
               className="mt-5 flex flex-col gap-2 border-t border-[#111] pt-4"
@@ -1008,7 +1041,7 @@ export default function OrderDetailPage() {
                 void saveInvoice();
               }}
             >
-              <span className="font-mono text-[0.7rem] uppercase tracking-widest text-[#666]">Nota fiscal (manual)</span>
+              <CardDescription>Nota fiscal (manual)</CardDescription>
               <input
                 className="input"
                 aria-label="Chave da NF-e (44 dígitos)"
@@ -1024,17 +1057,22 @@ export default function OrderDetailPage() {
                 onChange={(e) => setInvoiceForm({ ...invoiceForm, url: e.target.value })}
                 placeholder="URL pública da nota (https://…)"
               />
-              <button type="submit" className="btn-secondary px-4 py-2" disabled={busy}>
+              <Button type="submit" variant="outline" disabled={busy}>
                 Salvar nota fiscal
-              </button>
+              </Button>
             </form>
-          </div>
+            </CardContent>
+          </Card>
 
           {order.customerNotes ? (
-            <div className="admin-card mt-6">
-              <span className="admin-card__kicker">Observação do cliente</span>
-              <p className="font-mono text-xs text-[#666]">{order.customerNotes}</p>
-            </div>
+            <Card aria-labelledby="observacao-cliente">
+              <CardHeader>
+                <CardTitle id="observacao-cliente">Observação do cliente</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="font-mono text-xs text-muted-foreground">{order.customerNotes}</p>
+              </CardContent>
+            </Card>
           ) : null}
         </aside>
       </div>

@@ -193,7 +193,7 @@ export default function AuditoriaPage() {
       ) : null}
 
       {loading && items.length === 0 ? (
-        <p className="font-mono text-xs text-[#666]" role="status">Carregando histórico…</p>
+        <p className="font-mono text-xs text-muted-foreground" role="status">Carregando histórico…</p>
       ) : items.length === 0 && !error ? (
         <div className="admin-empty">
           <h2 className="admin-empty__title">Nenhuma alteração registrada</h2>
@@ -218,12 +218,12 @@ export default function AuditoriaPage() {
                   const where = detail || (r.entityId ? `${r.entity} #${r.entityId.slice(0, 8)}` : r.entity);
                   return (
                     <tr key={r.id}>
-                      <td className="font-mono text-[0.75rem] text-[#666]">
+                      <td className="font-mono text-[0.75rem] text-muted-foreground">
                         {r.createdAt ? new Date(r.createdAt).toLocaleString("pt-BR") : "—"}
                       </td>
                       <td className="font-mono text-sm text-white">{who}</td>
                       <td className="font-mono text-sm font-bold text-white">{actionLabel(r.action)}</td>
-                      <td className="font-mono text-[0.75rem] text-[#666]">{where}</td>
+                      <td className="font-mono text-[0.75rem] text-muted-foreground">{where}</td>
                     </tr>
                   );
                 })}

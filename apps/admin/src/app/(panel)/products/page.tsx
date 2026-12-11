@@ -5,6 +5,8 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { adminJson, messageOf } from "../../../lib/api";
 import { useGateRedirect } from "../../../lib/useGate";
+import { Eye, EyeOff, Pencil, Star } from "lucide-react";
+import { Badge } from "../../../components/ui/badge";
 
 type Variant = {
   id: string;
@@ -125,8 +127,9 @@ function ProductsInner() {
 
   if (loading) {
     return (
-      <main className="px-6 pb-24">
-        <div className="grid grid-cols-1 gap-4">
+      <main className="px-6 pb-24" aria-busy="true">
+        <p className="sr-only" role="status" aria-live="polite">Carregando produtos...</p>
+        <div className="grid grid-cols-1 gap-4" aria-hidden="true">
           <div className="h-20 bg-[#0a0a0a] border border-[#111]" />
           <div className="h-20 bg-[#0a0a0a] border border-[#111]" />
         </div>
@@ -137,13 +140,18 @@ function ProductsInner() {
   if (error && items.length === 0) {
     return (
       <main className="px-6 py-24 text-center">
-        <div className="font-mono font-black text-6xl uppercase tracking-tighter text-[#dc2626] mb-6">
-          ERR
+        <div className="font-mono font-black text-6xl uppercase tracking-tighter text-destructive mb-6" aria-hidden="true">
+          ERRO
         </div>
         <h1 className="font-display font-black text-4xl md:text-5xl uppercase leading-none tracking-tighter text-white mb-6">
-          Erro ao carregar
+          Erro ao carregar produtos
         </h1>
-        <p className="text-[#666] font-mono text-xs mb-10 max-w-md mx-auto">{error}</p>
+        <p className="text-muted-foreground font-mono text-xs mb-10 max-w-md mx-auto" role="alert" aria-live="assertive">
+          {error}
+        </p>
+        <button type="button" className="btn-primary px-8 py-3" onClick={() => void load()}>
+          Tentar novamente
+        </button>
       </main>
     );
   }
@@ -154,43 +162,52 @@ function ProductsInner() {
         <div>
           <span className="admin-section-head__kicker">Catálogo</span>
           <h1 className="admin-section-head__title">Produtos</h1>
-          <p className="admin-section-head__subtitle">CRUD real · {items.length} produto(s) no sistema{filtered.length !== items.length ? ` · ${filtered.length} na filtragem` : ""}</p>
+          <p className="admin-section-head__subtitle" aria-live="polite">
+            {items.length} produto(s) no catálogo
+            {filtered.length !== items.length ? ` · ${filtered.length} exibido(s) após filtros` : ""}.
+          </p>
         </div>
-        <div style={{ display: "flex", gap: "0.75rem" }}>
-          <Link href="/products/import" className="btn-outline px-6 py-3">Importar planilha</Link>
-          <Link href="/products/new" className="btn-primary px-8 py-3">NOVO PRODUTO</Link>
+        <div className="flex flex-wrap gap-3">
+          <Link href="/products/import" className="btn-outline px-6 py-3 flex-1 sm:flex-none inline-flex items-center justify-center text-center">Importar planilha</Link>
+          <Link href="/products/new" className="btn-primary px-8 py-3 flex-1 sm:flex-none inline-flex items-center justify-center text-center">Novo produto</Link>
         </div>
       </div>
 
       {error ? (
-        <p className="admin-notice admin-notice--err" role="alert">{error}</p>
+        <p className="admin-notice admin-notice--err" role="alert" aria-live="assertive">{error}</p>
       ) : null}
 
       {items.length === 0 ? (
         <div className="admin-empty">
-          <div className="admin-empty__num">0</div>
-          <h2 className="admin-empty__title">Nenhum produto ainda</h2>
-          <p className="admin-empty__text">Cadastre o primeiro produto para a vitrine não ficar vazia. Use a importação CSV para carregar o catálogo real.</p>
+          <div className="admin-empty__num" aria-hidden="true">0</div>
+          <h2 className="admin-empty__title">Nenhum produto cadastrado</h2>
+          <p className="admin-empty__text">Cadastre o primeiro produto para a vitrine não ficar vazia. Você também pode importar o catálogo por planilha.</p>
           <div style={{ display: "flex", gap: "0.75rem", justifyContent: "center" }}>
-            <Link href="/products/new" className="btn-primary px-8 py-3">CADASTRAR PRODUTO</Link>
+            <Link href="/products/new" className="btn-primary px-8 py-3">Cadastrar produto</Link>
             <Link href="/products/import" className="btn-outline px-8 py-3">Importar planilha</Link>
           </div>
         </div>
       ) : (
         <>
-          <form className="mb-8 flex flex-wrap gap-4 items-end" onSubmit={(e) => e.preventDefault()}>
+          <form
+            className="mb-8 flex flex-wrap gap-4 items-end"
+            aria-label="Filtros da lista de produtos"
+            onSubmit={(e) => e.preventDefault()}
+          >
             <div className="field" style={{ flex: "1 1 260px" }}>
-              <label htmlFor="prod-q">Buscar</label>
+              <label htmlFor="prod-q">Buscar produto</label>
               <input
                 id="prod-q"
                 className="input w-full"
-                placeholder="Nome, slug ou SKU…"
+                type="search"
+                placeholder="Nome, slug ou SKU"
+                autoComplete="off"
                 value={q}
                 onChange={(e) => resetPage(() => setQ(e.target.value))}
               />
             </div>
             <div className="field">
-              <label htmlFor="prod-status">Status</label>
+              <label htmlFor="prod-status">Status de publicação</label>
               <select id="prod-status" className="select" value={statusFilter} onChange={(e) => resetPage(() => setStatusFilter(e.target.value as typeof statusFilter))}>
                 <option value="all">Todos</option>
                 <option value="published">Publicados</option>
@@ -198,43 +215,44 @@ function ProductsInner() {
               </select>
             </div>
             <div className="field">
-              <label htmlFor="prod-ready">Prontidão</label>
+              <label htmlFor="prod-ready">Prontidão para venda</label>
               <select id="prod-ready" className="select" value={readyFilter} onChange={(e) => resetPage(() => setReadyFilter(e.target.value as typeof readyFilter))}>
-                <option value="all">Todas</option>
-                <option value="ready">Pronto para venda</option>
-                <option value="blocked">Bloqueado para venda</option>
-                <option value="noimage">Sem foto (publicados)</option>
-                <option value="nodesc">Sem descrição (publicados)</option>
-                <option value="noweight">Sem peso (publicados)</option>
+                <option value="all">Todos</option>
+                <option value="ready">Prontos para venda</option>
+                <option value="blocked">Bloqueados para venda</option>
+                <option value="noimage">Publicados sem foto</option>
+                <option value="nodesc">Publicados sem descrição</option>
+                <option value="noweight">Publicados sem peso</option>
               </select>
             </div>
           </form>
 
           {pageItems.length === 0 ? (
             <div className="admin-empty">
-              <h2 className="admin-empty__title">Nada neste filtro</h2>
-              <p className="admin-empty__text">Ajuste a busca ou limpe os filtros para ver o catálogo completo.</p>
+              <h2 className="admin-empty__title">Nenhum produto encontrado</h2>
+              <p className="admin-empty__text">Nenhum produto corresponde aos filtros atuais. Ajuste a busca ou limpe os filtros para ver o catálogo completo.</p>
               <button
                 type="button"
                 className="btn-primary px-8 py-3"
                 onClick={() => resetPage(() => { setQ(""); setStatusFilter("all"); setReadyFilter("all"); })}
               >
-                LIMPAR FILTROS
+                Limpar filtros
               </button>
             </div>
           ) : (
             <div className="admin-table-wrap">
-              <table className="admin-table">
+              <table className="admin-table admin-table--cards">
+                <caption className="sr-only">Lista de produtos do catálogo</caption>
                 <thead>
                   <tr>
-                    <th>Nome</th>
-                    <th>SKU</th>
-                    <th>Preço</th>
-                    <th>Estoque disp.</th>
-                    <th>Status</th>
-                    <th>Pronto p/ venda</th>
-                    <th>18+</th>
-                    <th>Ações</th>
+                    <th scope="col">Produto</th>
+                    <th scope="col">SKU</th>
+                    <th scope="col">Preço</th>
+                    <th scope="col">Estoque disp.</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Pronto p/ venda</th>
+                    <th scope="col">18+</th>
+                    <th scope="col">Ações</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -247,56 +265,76 @@ function ProductsInner() {
                     const available = p.variants.reduce((a, v) => a + (v.stock?.available ?? 0), 0);
                     const readiness = p.readiness;
                     const missingLabels = (readiness?.missing ?? []).map((k) => READINESS_LABELS[k] ?? k);
+                    const statusLabel = `${p.published ? "Publicado" : "Rascunho"}${p.featured ? ", em destaque" : ""}`;
                     return (
                       <tr key={p.id} className="group">
                         <td>
                           <div className="p-name font-display font-black text-white">{p.name}</div>
-                          <span className="p-slug font-mono uppercase tracking-widest text-[#666] block mt-1">{p.slug}</span>
+                          <span className="p-slug font-mono uppercase tracking-widest text-muted-foreground block mt-1">{p.slug}</span>
                         </td>
-                        <td className="font-mono text-sm font-bold text-white">{first?.sku ?? "—"}</td>
-                        <td className="font-mono text-sm text-white">{price}</td>
-                        <td className={`font-mono text-sm font-bold ${available === 0 ? "text-[#dc2626]" : "text-white"}`}>{available}</td>
-                        <td>
-                          <span className={`font-mono text-[0.75rem] uppercase font-bold ${p.published ? "text-[#8bcf16]" : "text-[#666]"}`}>
-                            {p.published ? "Publicado" : "Rascunho"}{p.featured ? " · Destaque" : ""}
+                        <td data-label="SKU" className="font-mono text-sm font-bold text-white">{first?.sku ?? "—"}</td>
+                        <td data-label="Preço" className="font-mono text-sm font-bold text-white">{price}</td>
+                        <td data-label="Estoque disp." className={`font-mono text-sm font-bold ${available === 0 ? "text-destructive" : "text-white"}`}>
+                          {available}
+                          <span className="sr-only">{available === 1 ? " unidade disponível" : " unidades disponíveis"}</span>
+                        </td>
+                        <td data-label="Status">
+                          <span className={`font-mono text-[0.75rem] uppercase font-bold ${p.published ? "text-[#8bcf16]" : "text-muted-foreground"}`}>
+                            {statusLabel}
                           </span>
                         </td>
-                        <td>
+                        <td data-label="Pronto p/ venda">
                           {readiness?.ready ? (
-                            <span className="admin-badge admin-badge--ok admin-badge--sm">Pronto</span>
+                            <Badge variant="success" size="sm">Pronto</Badge>
                           ) : missingLabels.length ? (
-                            <span
-                              className="admin-badge admin-badge--warn admin-badge--sm"
-                              title={`Falta para vender: ${missingLabels.join(", ")}`}
-                            >
-                              Falta {missingLabels[0]}{missingLabels.length > 1 ? ` +${missingLabels.length - 1}` : ""}
-                            </span>
+                            <details>
+                              <summary
+                                className="inline-flex min-h-[44px] cursor-pointer list-none items-center justify-center gap-1 whitespace-nowrap rounded-full border border-warning/30 bg-warning/15 px-2 py-0.5 text-[0.6875rem] font-medium text-warning [&::-webkit-details-marker]:hidden"
+                                aria-label={`Falta para vender: ${missingLabels.join(", ")}. Toque para ver a lista completa dos itens faltantes.`}
+                                title={`Falta para vender: ${missingLabels.join(", ")}`}
+                              >
+                                Falta {missingLabels[0]}{missingLabels.length > 1 ? ` +${missingLabels.length - 1}` : ""}
+                              </summary>
+                              <ul className="mt-2 list-disc ps-5 text-xs text-warning" aria-label="Itens faltantes para vender">
+                                {missingLabels.map((label) => (
+                                  <li key={label}>{label}</li>
+                                ))}
+                              </ul>
+                            </details>
                           ) : (
-                            <span className="admin-badge admin-badge--err admin-badge--sm">Bloqueado</span>
+                            <Badge variant="destructive" size="sm">Bloqueado</Badge>
                           )}
                         </td>
-                        <td>
-                          <span className={`admin-badge ${p.ageRestricted ? "admin-badge--warn" : "admin-badge--ok"}`}>
+                        <td data-label="18+">
+                          <Badge variant={p.ageRestricted ? "warning" : "success"}>
                             {p.ageRestricted ? "Sim" : "Não"}
-                          </span>
+                          </Badge>
                         </td>
-                        <td>
-                          <div className="flex flex-wrap gap-2 whitespace-nowrap">
-                          <Link href={`/products/${p.id}`} className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#111] text-[#666] hover:border-[#8bcf16] hover:text-[#8bcf16] transition-colors">Editar</Link>
-                          <button
-                            type="button"
-                            className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#111] text-[#666] hover:border-[#8bcf16] hover:text-[#8bcf16] transition-colors"
-                            onClick={() => { if (p.published && !confirm("Despublicar este produto?")) return; toggle(p.id, "published", p.published); }}
-                          >
-                            {p.published ? "Despublicar" : "Publicar"}
-                          </button>
-                          <button
-                            type="button"
-                            className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#111] text-[#666] hover:border-[#8bcf16] hover:text-[#8bcf16] transition-colors"
-                            onClick={() => toggle(p.id, "featured", p.featured)}
-                          >
-                            {p.featured ? "Sem destaque" : "Destacar"}
-                          </button>
+                        <td data-label="Ações">
+                          <div className="flex flex-wrap gap-2">
+                            <Link
+                              href={`/products/${p.id}`}
+                              className="inline-flex items-center gap-1.5 font-mono text-[0.75rem] uppercase font-bold min-h-11 py-1 px-3 border border-[#111] text-muted-foreground hover:border-[#8bcf16] hover:text-[#8bcf16] transition-colors"
+                              aria-label={`Editar produto ${p.name}`}
+                            >
+                              <Pencil size={12} aria-hidden="true" /> Editar
+                            </Link>
+                            <button
+                              type="button"
+                              className="inline-flex items-center gap-1.5 font-mono text-[0.75rem] uppercase font-bold min-h-11 py-1 px-3 border border-[#111] text-muted-foreground hover:border-[#8bcf16] hover:text-[#8bcf16] transition-colors"
+                              aria-label={`${p.published ? "Despublicar" : "Publicar"} produto ${p.name}`}
+                              onClick={() => { if (p.published && !confirm("Despublicar este produto? Ele deixará de aparecer na vitrine.")) return; toggle(p.id, "published", p.published); }}
+                            >
+                              {p.published ? <EyeOff size={12} aria-hidden="true" /> : <Eye size={12} aria-hidden="true" />} {p.published ? "Despublicar" : "Publicar"}
+                            </button>
+                            <button
+                              type="button"
+                              className="inline-flex items-center gap-1.5 font-mono text-[0.75rem] uppercase font-bold min-h-11 py-1 px-3 border border-[#111] text-muted-foreground hover:border-[#8bcf16] hover:text-[#8bcf16] transition-colors"
+                              aria-label={`${p.featured ? "Remover destaque de" : "Destacar"} produto ${p.name}`}
+                              onClick={() => toggle(p.id, "featured", p.featured)}
+                            >
+                              <Star size={12} aria-hidden="true" fill={p.featured ? "currentColor" : "none"} /> {p.featured ? "Sem destaque" : "Destacar"}
+                            </button>
                           </div>
                         </td>
                       </tr>
@@ -308,15 +346,29 @@ function ProductsInner() {
           )}
 
           {pageCount > 1 ? (
-            <div className="mt-6 flex flex-wrap items-center gap-4">
-              <button type="button" className="btn-secondary px-6 py-2" disabled={currentPage <= 1} onClick={() => setPage(currentPage - 1)}>
+            <nav className="mt-6 flex flex-wrap items-center gap-4" aria-label="Paginação de produtos">
+              <button
+                type="button"
+                className="btn-secondary px-6 py-2"
+                disabled={currentPage <= 1}
+                aria-label="Página anterior"
+                onClick={() => setPage(currentPage - 1)}
+              >
                 Anterior
               </button>
-              <span className="min-w-0 font-mono text-xs text-[#666]">Página {currentPage} de {pageCount} · {filtered.length} produto(s)</span>
-              <button type="button" className="btn-secondary px-6 py-2" disabled={currentPage >= pageCount} onClick={() => setPage(currentPage + 1)}>
+              <span className="min-w-0 font-mono text-xs text-muted-foreground" aria-live="polite">
+                Página {currentPage} de {pageCount} · {filtered.length} produto(s)
+              </span>
+              <button
+                type="button"
+                className="btn-secondary px-6 py-2"
+                disabled={currentPage >= pageCount}
+                aria-label="Próxima página"
+                onClick={() => setPage(currentPage + 1)}
+              >
                 Próxima
               </button>
-            </div>
+            </nav>
           ) : null}
         </>
       )}
@@ -328,8 +380,8 @@ export default function ProductsPage() {
   return (
     <Suspense
       fallback={
-        <main className="px-6 pb-24">
-          <p className="font-mono text-xs text-[#666]" role="status">Carregando produtos…</p>
+        <main className="px-6 pb-24" aria-busy="true">
+          <p className="font-mono text-xs text-muted-foreground" role="status" aria-live="polite">Carregando produtos...</p>
         </main>
       }
     >
