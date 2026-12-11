@@ -1518,6 +1518,16 @@ export const MIGRATION_STEPS: MigrationStep[] = [
       `CREATE INDEX IF NOT EXISTS "product_change_history_actor_user_id_idx" ON "product_change_history" ("actor_user_id");`,
     ],
   },
+  {
+    name: "047_fk_indexes_leading",
+    description:
+      "Índices nas FKs que só apareciam como membro não-líder de índice composto (variant_id em cart_items; related/compatible product_id): apaga por produto/variante sem seq-scan. Os demais índices desta família já vivem nos steps antigos (declarados no schema no mesmo pacote).",
+    statements: [
+      `CREATE INDEX IF NOT EXISTS "cart_items_variant_id_idx" ON "cart_items" ("variant_id");`,
+      `CREATE INDEX IF NOT EXISTS "related_products_related_product_id_idx" ON "related_products" ("related_product_id");`,
+      `CREATE INDEX IF NOT EXISTS "compatible_products_compatible_product_id_idx" ON "compatible_products" ("compatible_product_id");`,
+    ],
+  },
 ];
 
 /**

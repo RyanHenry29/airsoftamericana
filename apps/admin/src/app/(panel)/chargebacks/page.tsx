@@ -1,5 +1,7 @@
 "use client";
 
+import { Skeleton } from "../../../components/ui/skeleton";
+
 import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -40,7 +42,7 @@ function brl(cents: number) {
 
 export default function ChargebacksPage() {
   return (
-    <Suspense fallback={<main className="px-6 pb-24"><p className="font-mono text-xs text-muted-foreground" role="status">Carregando chargebacks…</p></main>}>
+    <Suspense fallback={<main className="px-6 pb-24"><div role="status" aria-busy="true" aria-label="Carregando chargebacks"><Skeleton className="h-24 w-full" /></div></main>}>
       <ChargebacksInner />
     </Suspense>
   );
@@ -161,7 +163,7 @@ function ChargebacksInner() {
   if (loading) {
     return (
       <main className="px-6 pb-24">
-        <p className="font-mono text-xs text-muted-foreground" role="status">Carregando chargebacks…</p>
+        <div role="status" aria-busy="true" aria-label="Carregando chargebacks"><Skeleton className="h-24 w-full" /></div>
       </main>
     );
   }

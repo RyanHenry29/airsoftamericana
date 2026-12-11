@@ -43,7 +43,7 @@ import {
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { signJwt, verifyJwt, registerAuth } from "./src/middleware/auth.js";
 import { hashPassword, verifyPasswordDetailed, DUMMY_PASSWORD_HASH } from "./src/lib/crypto.js";
-import { cartItemSchema, checkoutSchema, loginSchema, orderStatusLabel, registerSchema, shipmentEventLabel } from "@airsoft/shared";
+import { cartItemSchema, checkoutSchema, decodeHtmlEntities, loginSchema, orderStatusLabel, registerSchema, shipmentEventLabel } from "@airsoft/shared";
 import { validateCoupon } from "./src/services/coupons.js";
 import { handleCheckout } from "./src/services/checkout.js";
 import { getOrderDetailForCustomer } from "./src/services/orders.js";
@@ -694,6 +694,8 @@ async function route(
       .from(schema.categories)
       .where(eq(schema.categories.active, true))
       .orderBy(asc(schema.categories.position), asc(schema.categories.name));
+    // Mesmo contrato do Fastify: entidades HTML do legado decodificadas.
+    for (const r of rows) r.name = decodeHtmlEntities(r.name);
     const tree = rows
       .filter((c) => !c.parentId)
       .map((root) => ({
@@ -729,8 +731,8 @@ async function route(
       : [];
     const countByBrand = new Map(counts.map((c) => [c.brandId, Number(c.count)]));
     return json(res, 200, rows.map((brand) => ({
-      id: brand.id, name: brand.name, slug: brand.slug,
-      logoUrl: brand.logoUrl, description: brand.description,
+      id: brand.id, name: decodeHtmlEntities(brand.name), slug: brand.slug,
+      logoUrl: brand.logoUrl, description: brand.description ? decodeHtmlEntities(brand.description) : brand.description,
       productCount: countByBrand.get(brand.id) ?? 0,
     })));
   }
@@ -796,6 +798,7 @@ async function route(
 
   // ── Storefront: support ticket (POST) ─────────────────────────────────────
   if (method === "POST" && path === "/api/store/tickets") {
+    if (rateLimited(res, req, trackRateLimitRule)) return;
     const body = (await readBody(req)) as { name?: string; email?: string; subject?: string; message?: string };
     const name = (body?.name ?? "").trim();
     const email = (body?.email ?? "").trim().toLowerCase();
@@ -803,7 +806,7 @@ async function route(
     const message = (body?.message ?? "").trim();
     if (!name || !email || !subject || !message) return json(res, 400, { error: { code: "invalid_input", message: "Preencha todos os campos" } });
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) return json(res, 400, { error: { code: "invalid_input", message: "E-mail inválido" } });
-    const [ticket] = await db.insert(schema.supportTickets).values({ name: name.slice(0, 120), email: email.slice(0, 254), subject: subject.slice(0, 160), message }).returning();
+    const [ticket] = await db.insert(schema.supportTickets).values({ name: name.slice(0, 120), email: email.slice(0, 254), subject: subject.slice(0, 160), message: message.slice(0, 4000) }).returning();
     await db.insert(schema.notifications).values({ kind: "support_ticket", title: "Chamado aberto: " + subject.slice(0, 120), body: "Novo chamado de " + name, severity: "info" });
     return json(res, 201, { ticket: ticket ? { id: ticket.id, status: ticket.status } : null });
   }

@@ -1,5 +1,7 @@
 "use client";
 
+import { Skeleton } from "../../../components/ui/skeleton";
+
 import { useCallback, useEffect, useState } from "react";
 import { adminJson, messageOf } from "../../../lib/api";
 import { useGateRedirect } from "../../../lib/useGate";
@@ -193,7 +195,7 @@ export default function AuditoriaPage() {
       ) : null}
 
       {loading && items.length === 0 ? (
-        <p className="font-mono text-xs text-muted-foreground" role="status">Carregando histórico…</p>
+        <div role="status" aria-busy="true" aria-label="Carregando histórico"><Skeleton className="h-24 w-full" /></div>
       ) : items.length === 0 && !error ? (
         <div className="admin-empty">
           <h2 className="admin-empty__title">Nenhuma alteração registrada</h2>

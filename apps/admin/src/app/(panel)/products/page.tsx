@@ -343,7 +343,7 @@ export default function ProductsPage() {
     <Suspense
       fallback={
         <main className="px-6 pb-24">
-          <p className="font-mono text-xs text-muted-foreground" role="status">Carregando produtos…</p>
+          <div role="status" aria-busy="true" aria-label="Carregando produtos"><Skeleton className="h-24 w-full" /></div>
         </main>
       }
     >

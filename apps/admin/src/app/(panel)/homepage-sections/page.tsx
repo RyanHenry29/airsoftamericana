@@ -1,5 +1,7 @@
 "use client";
 
+import { Skeleton } from "../../../components/ui/skeleton";
+
 // language: TSX, file: apps/admin/src/app/homepage-sections/page.tsx, target: Next.js App Router
 // Seções da homepage (CMS da loja): ordem, ativação e títulos que a home
 // renderiza em /api/store/home. Reorder usa POST /reorder com os ids na ordem.
@@ -191,7 +193,7 @@ export default function HomepageSectionsPage() {
   if (loading) {
     return (
       <main className="px-6 pb-24">
-        <p className="font-mono text-xs text-muted-foreground" role="status">Carregando seções…</p>
+        <div role="status" aria-busy="true" aria-label="Carregando seções"><Skeleton className="h-24 w-full" /></div>
       </main>
     );
   }

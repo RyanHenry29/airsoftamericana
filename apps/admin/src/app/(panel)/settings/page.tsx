@@ -1,5 +1,7 @@
 "use client";
 
+import { Skeleton } from "../../../components/ui/skeleton";
+
 // language: TSX, file: apps/admin/src/app/settings/page.tsx, target: Next.js admin
 // Configurações da loja: regras comerciais (key `commercial`) e dados da
 // empresa (key `empresa_dados`) em system_settings. PUT substitui o objeto
@@ -204,7 +206,7 @@ export default function SettingsPage() {
   if (loading) {
     return (
       <main className="px-6 pb-24">
-        <p className="font-mono text-xs text-muted-foreground" role="status">Carregando configurações…</p>
+        <div role="status" aria-busy="true" aria-label="Carregando configurações"><Skeleton className="h-24 w-full" /></div>
       </main>
     );
   }

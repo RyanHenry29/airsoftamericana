@@ -2,6 +2,8 @@
 // Moderação de avaliações (PDP-04): nasce pendente, só aprovado é público.
 "use client";
 
+import { Skeleton } from "../../../components/ui/skeleton";
+
 import { adminJson, messageOf } from "../../../lib/api";
 import { useAdminList } from "../../../lib/useAdminList";
 
@@ -54,7 +56,7 @@ export default function ReviewsPage() {
   if (loading) {
     return (
       <main className="px-6 pb-24">
-        <p className="font-mono text-xs text-muted-foreground" role="status">Carregando avaliações…</p>
+        <div role="status" aria-busy="true" aria-label="Carregando avaliações"><Skeleton className="h-24 w-full" /></div>
       </main>
     );
   }

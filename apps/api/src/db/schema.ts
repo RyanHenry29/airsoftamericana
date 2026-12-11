@@ -429,7 +429,10 @@ export const cartItems = pgTable(
     variantId: uuid("variant_id").notNull().references(() => productVariants.id, { onDelete: "cascade" }),
     quantity: integer("quantity").notNull(),
   },
-  (t) => [uniqueIndex("cart_items_cart_variant_idx").on(t.cartId, t.variantId)],
+  (t) => [
+    uniqueIndex("cart_items_cart_variant_idx").on(t.cartId, t.variantId),
+    index("cart_items_variant_id_idx").on(t.variantId),
+  ],
 );
 
 export const orders = pgTable(
@@ -581,7 +584,7 @@ export const refunds = pgTable("refunds", {
   providerRefundId: varchar("provider_refund_id", { length: 120 }),
   requestedByUserId: uuid("requested_by_user_id").references(() => users.id),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().default(sql`now()`),
-});
+}, (t) => [index("refunds_payment_idx").on(t.paymentId)]);
 
 export const fraudRules = pgTable(
   "fraud_rules",
@@ -673,6 +676,7 @@ export const chargebacks = pgTable(
     uniqueIndex("chargebacks_dispute_idx").on(t.provider, t.providerDisputeId),
     index("chargebacks_order_idx").on(t.orderId),
     index("chargebacks_respond_by_idx").on(t.respondBy),
+    index("chargebacks_payment_idx").on(t.paymentId),
   ],
 );
 
@@ -911,6 +915,8 @@ export const banners = pgTable(
   (t) => [
     index("banners_active_idx").on(t.active),
     index("banners_position_idx").on(t.position),
+    index("banners_image_upload_idx").on(t.imageUploadId),
+    index("banners_image_mobile_upload_idx").on(t.imageMobileUploadId),
   ],
 );
 
@@ -964,7 +970,10 @@ export const relatedProducts = pgTable(
     relatedProductId: uuid("related_product_id").notNull().references(() => products.id, { onDelete: "cascade" }),
     position: integer("position").notNull().default(0),
   },
-  (t) => [uniqueIndex("related_products_pair_idx").on(t.productId, t.relatedProductId)],
+  (t) => [
+    uniqueIndex("related_products_pair_idx").on(t.productId, t.relatedProductId),
+    index("related_products_related_product_id_idx").on(t.relatedProductId),
+  ],
 );
 
 /** Avaliações de compradores (PDP-04): nascem pendentes; só aprovado é público. */
@@ -1023,7 +1032,10 @@ export const compatibleProducts = pgTable(
     compatibleProductId: uuid("compatible_product_id").notNull().references(() => products.id, { onDelete: "cascade" }),
     position: integer("position").notNull().default(0),
   },
-  (t) => [uniqueIndex("compatible_products_pair_idx").on(t.productId, t.compatibleProductId)],
+  (t) => [
+    uniqueIndex("compatible_products_pair_idx").on(t.productId, t.compatibleProductId),
+    index("compatible_products_compatible_product_id_idx").on(t.compatibleProductId),
+  ],
 );
 
 export const productChangeHistory = pgTable(
@@ -1072,6 +1084,7 @@ export const supportTickets = pgTable(
   (t) => [
     index("support_tickets_status_idx").on(t.status),
     index("support_tickets_created_idx").on(t.createdAt),
+    index("support_tickets_customer_idx").on(t.customerId),
   ],
 );
 

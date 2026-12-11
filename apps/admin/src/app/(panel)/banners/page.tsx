@@ -1,5 +1,7 @@
 "use client";
 
+import { Skeleton } from "../../../components/ui/skeleton";
+
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { adminJson, messageOf } from "../../../lib/api";
@@ -206,7 +208,7 @@ export default function BannersPage() {
   if (loading) {
     return (
       <main className="px-6 pb-24">
-        <p className="font-mono text-xs text-muted-foreground" role="status">Carregando banners…</p>
+        <div role="status" aria-busy="true" aria-label="Carregando banners"><Skeleton className="h-24 w-full" /></div>
       </main>
     );
   }

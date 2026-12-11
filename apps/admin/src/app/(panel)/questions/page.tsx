@@ -3,6 +3,8 @@
 // gravar junto a resposta da loja, que aparece na página do produto.
 "use client";
 
+import { Skeleton } from "../../../components/ui/skeleton";
+
 import { useState } from "react";
 import { adminJson, messageOf } from "../../../lib/api";
 import { useAdminList } from "../../../lib/useAdminList";
@@ -67,7 +69,7 @@ export default function QuestionsPage() {
   if (loading) {
     return (
       <main className="px-6 pb-24">
-        <p className="font-mono text-xs text-muted-foreground" role="status">Carregando perguntas…</p>
+        <div role="status" aria-busy="true" aria-label="Carregando perguntas"><Skeleton className="h-24 w-full" /></div>
       </main>
     );
   }

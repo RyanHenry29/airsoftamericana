@@ -69,7 +69,7 @@ async function adminLogin(page: Page, email = "admin-mfa@e2e.local", secretEnv =
     // TOTP: gerar/submeter com folga dentro da janela de 30s (senão o código
     // expira no meio e tentativas repetidas disparam o bloqueio do servidor).
     let ok = false;
-    for (let attempt = 0; attempt < 2 && !ok; attempt++) {
+    for (let attempt = 0; attempt < 3 && !ok; attempt++) {
       const intoWindow = new Date().getSeconds() % 30;
       // Tentativa seguinte (ou janela já no fim): espera virar — reusar o
       // mesmo código de 30s é rejeitado pelo servidor (replay), inclusive
@@ -467,7 +467,9 @@ test.describe.serial("QA fluxos reais", () => {
     await shot(page, "17-rev-confirmacao");
 
     // Confirma o PIX via webhook sandbox assinado e expede até entregue.
-    await adminLogin(page, "admin-mfa-catalog@e2e.local", "E2E_TOTP_SECRET_CATALOG");
+    // Usuário csv4 (dedicado): o catalog é reutilizado nos testes 3/8/11 e
+    // o replay de TOTP na mesma janela de 30s derrubava este login.
+    await adminLogin(page, "admin-mfa-csv4@e2e.local", "E2E_TOTP_SECRET_CSV4");
     const lj = await (await page.request.get(`${API}/api/admin/orders`)).json();
     const arr = [lj.orders, lj.items, lj].find(Array.isArray) ?? [];
     const ord = arr.find((o: any) => String(o.number).includes(revOrderNumber.replace(/^#/, "")));

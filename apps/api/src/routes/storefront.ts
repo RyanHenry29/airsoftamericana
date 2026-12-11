@@ -367,7 +367,7 @@ export function registerStorefrontRoutes(app: FastifyInstance, db: Db): void {
   });
 
   // ---------------------------------------------------------------- Chamado de atendimento
-  app.post("/api/store/tickets", async (request, reply) => {
+  app.post("/api/store/tickets", { preHandler: authRateLimit(trackRateLimitRule) }, async (request, reply) => {
     const body = request.body as {
       name?: string;
       email?: string;
@@ -392,7 +392,7 @@ export function registerStorefrontRoutes(app: FastifyInstance, db: Db): void {
 
     const [ticket] = await db
       .insert(schema.supportTickets)
-      .values({ name: name.slice(0, 120), email: email.slice(0, 254), subject: subject.slice(0, 160), message })
+      .values({ name: name.slice(0, 120), email: email.slice(0, 254), subject: subject.slice(0, 160), message: message.slice(0, 4000) })
       .returning();
     await db.insert(schema.notifications).values({
       kind: "support_ticket",

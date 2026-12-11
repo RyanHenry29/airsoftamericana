@@ -1,5 +1,7 @@
 "use client";
 
+import { Skeleton } from "../../../components/ui/skeleton";
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { adminJson, messageOf } from "../../../lib/api";
 import { useGateRedirect } from "../../../lib/useGate";
@@ -179,7 +181,7 @@ export default function CuponsPage() {
   if (loading) {
     return (
       <main className="px-6 pb-24">
-        <p className="font-mono text-xs text-muted-foreground" role="status">Carregando cupons…</p>
+        <div role="status" aria-busy="true" aria-label="Carregando cupons"><Skeleton className="h-24 w-full" /></div>
       </main>
     );
   }

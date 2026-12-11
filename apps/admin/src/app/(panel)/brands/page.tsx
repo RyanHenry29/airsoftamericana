@@ -1,5 +1,7 @@
 "use client";
 
+import { Skeleton } from "../../../components/ui/skeleton";
+
 import { useCallback, useEffect, useState } from "react";
 import { adminJson, messageOf } from "../../../lib/api";
 import { useGateRedirect } from "../../../lib/useGate";
@@ -64,7 +66,7 @@ export default function BrandsPage() {
     finally { setBusy(false); }
   }
 
-  if (loading) return <main className="px-6 pb-24"><p className="font-mono text-xs text-muted-foreground" role="status">Carregando marcas...</p></main>;
+  if (loading) return (<main className="px-6 pb-24"><div role="status" aria-busy="true" aria-label="Carregando marcas"><Skeleton className="h-24 w-full" /></div></main>);
 
   return (
     <main className="px-6 pb-24">

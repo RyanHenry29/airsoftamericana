@@ -1,5 +1,7 @@
 "use client";
 
+import { Skeleton } from "../../../components/ui/skeleton";
+
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -408,7 +410,7 @@ function InventoryInner() {
         </div>
 
         {itemsState.kind === "loading" ? (
-          <p className="font-mono text-xs text-muted-foreground" role="status">Carregando saldo…</p>
+          <div role="status" aria-busy="true" aria-label="Carregando saldo"><Skeleton className="h-16 w-full" /></div>
         ) : itemsState.kind === "error" ? (
           <SectionError message={itemsState.message} onRetry={() => void loadItems()} />
         ) : visible.length === 0 ? (
@@ -480,7 +482,7 @@ function InventoryInner() {
       <section aria-label="Movimentos recentes">
         <h2 className="admin-section-head__kicker" style={{ marginBottom: "0.5rem", display: "block" }}>Movimentos recentes</h2>
         {movementsState.kind === "loading" ? (
-          <p className="font-mono text-xs text-muted-foreground" role="status">Carregando movimentações…</p>
+          <div role="status" aria-busy="true" aria-label="Carregando movimentações"><Skeleton className="h-16 w-full" /></div>
         ) : movementsState.kind === "error" ? (
           <SectionError message={movementsState.message} onRetry={() => void loadMovements()} />
         ) : movements.length === 0 ? (
@@ -527,7 +529,7 @@ export default function InventoryPage() {
     <Suspense
       fallback={
         <main className="px-6 pb-24">
-          <p className="font-mono text-xs text-muted-foreground" role="status">Carregando estoque…</p>
+          <div role="status" aria-busy="true" aria-label="Carregando estoque"><Skeleton className="h-24 w-full" /></div>
         </main>
       }
     >
