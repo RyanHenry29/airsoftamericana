@@ -910,6 +910,9 @@ export function registerAdminRoutes(app: FastifyInstance, db: Db): void {
       return;
     }
     await audit(request, "review.moderated", "product_reviews", id);
+    // Publicação/rejeição reflete na PDP na hora (sem esperar o ISR de 60s).
+    const [prod] = await db.select({ slug: schema.products.slug }).from(schema.products).where(eq(schema.products.id, row.productId)).limit(1);
+    if (prod?.slug) await notifyStoreRevalidate([`/${prod.slug}`, "/"]);
     reply.send({ review: row });
   });
 
@@ -955,6 +958,9 @@ export function registerAdminRoutes(app: FastifyInstance, db: Db): void {
         adminUserId: userIdOf(request),
       });
       await audit(request, "question.moderated", "product_questions", id);
+      // Resposta aprovada aparece na PDP na hora (purga a página do produto).
+      const [prod] = await db.select({ slug: schema.products.slug }).from(schema.products).where(eq(schema.products.id, row.productId)).limit(1);
+      if (prod?.slug) await notifyStoreRevalidate([`/${prod.slug}`, "/"]);
       reply.send({ question: row });
     } catch (err) {
       if ((err as { status?: number }).status === 404) {

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { adminJson, messageOf } from "../../../lib/api";
 import { useGateRedirect } from "../../../lib/useGate";
+import { Skeleton } from "../../../components/ui/skeleton";
 
 type Order = {
   id: string;
@@ -91,26 +92,27 @@ function OrdersInner() {
   const [busyId, setBusyId] = useState<string | null>(null);
   useGateRedirect(failure);
 
-  useEffect(() => {
-    async function load() {
-      setLoading(true);
-      try {
-        // Entrega atrasada/problema é filtro de servidor: a lista precisa ter
-        // exatamente as mesmas linhas que o cartão do painel contou.
-        const url = deliveryFilter
-          ? `/api/admin/orders?delivery=${encodeURIComponent(deliveryFilter)}`
-          : "/api/admin/orders";
-        const json = await adminJson<{ items?: Order[] }>(url);
-        setItems(json.items ?? []);
-        setFailure(null);
-        setError("");
-      } catch (e) {
-        setFailure(e);
-        setError(messageOf(e, "Falha ao carregar pedidos."));
-      } finally {
-        setLoading(false);
-      }
+  async function load() {
+    setLoading(true);
+    try {
+      // Entrega atrasada/problema é filtro de servidor: a lista precisa ter
+      // exatamente as mesmas linhas que o cartão do painel contou.
+      const url = deliveryFilter
+        ? `/api/admin/orders?delivery=${encodeURIComponent(deliveryFilter)}`
+        : "/api/admin/orders";
+      const json = await adminJson<{ items?: Order[] }>(url);
+      setItems(json.items ?? []);
+      setFailure(null);
+      setError("");
+    } catch (e) {
+      setFailure(e);
+      setError(messageOf(e, "Falha ao carregar pedidos."));
+    } finally {
+      setLoading(false);
     }
+  }
+
+  useEffect(() => {
     load();
   }, [deliveryFilter]);
 
@@ -160,9 +162,9 @@ function OrdersInner() {
   if (loading) {
     return (
       <main className="px-6 pb-24">
-        <div className="grid grid-cols-1 gap-4">
-          <div className="h-20 bg-[#0a0a0a] border border-[#111]" />
-          <div className="h-20 bg-[#0a0a0a] border border-[#111]" />
+        <div className="grid grid-cols-1 gap-4" role="status" aria-busy="true" aria-label="Carregando pedidos">
+          <Skeleton className="h-20 w-full" />
+          <Skeleton className="h-20 w-full" />
         </div>
       </main>
     );
@@ -178,6 +180,9 @@ function OrdersInner() {
           Erro ao carregar
         </h1>
         <p className="text-muted-foreground font-mono text-xs mb-10 max-w-md mx-auto">{error}</p>
+        <button type="button" className="btn-primary px-8 py-3" disabled={loading} onClick={() => void load()}>
+          Tentar de novo
+        </button>
       </main>
     );
   }
@@ -318,8 +323,8 @@ export default function OrdersPage() {
     <Suspense
       fallback={
         <main className="px-6 pb-24">
-          <div className="grid grid-cols-1 gap-4">
-            <div className="h-20 bg-[#0a0a0a] border border-[#111]" />
+          <div className="grid grid-cols-1 gap-4" role="status" aria-busy="true" aria-label="Carregando pedidos">
+            <Skeleton className="h-20 w-full" />
           </div>
         </main>
       }

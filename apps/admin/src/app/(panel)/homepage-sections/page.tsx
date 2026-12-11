@@ -342,11 +342,13 @@ export default function HomepageSectionsPage() {
                         <>
                           <input
                             className="input"
+                            aria-label="Título da seção"
                             value={form.title}
                             onChange={(e) => setForm({ ...form, title: e.target.value })}
                           />
                           <input
                             className="input mt-1"
+                            aria-label="Subtítulo da seção"
                             value={form.subtitle}
                             placeholder="Subtítulo"
                             onChange={(e) => setForm({ ...form, subtitle: e.target.value })}
@@ -369,6 +371,7 @@ export default function HomepageSectionsPage() {
                       {isEditing ? (
                         <select
                           className="select"
+                          aria-label="Tipo da seção"
                           value={form.kind}
                           onChange={(e) => setForm({ ...form, kind: e.target.value })}
                         >
@@ -386,6 +389,7 @@ export default function HomepageSectionsPage() {
                           className="input"
                           type="number"
                           min={0}
+                          aria-label="Posição da seção"
                           value={form.position}
                           onChange={(e) => setForm({ ...form, position: Number(e.target.value) })}
                         />

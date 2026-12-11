@@ -140,9 +140,9 @@ export default function EditProductPage() {
   }
 
   async function addRelated() { if (!relId.trim()) return; setSaving(true); try { await adminJson(`/api/admin/products/${id}/related`, { method: "POST", body: JSON.stringify({ relatedProductId: relId.trim() }) }); setRelId(""); await load(); } catch (e) { setErr(messageOf(e, "Falha.")); } finally { setSaving(false); } }
-  async function removeRelated(rid: string) { if (!confirm("Remover relacionado?")) return; try { await adminJson(`/api/admin/products/${id}/related/${rid}`, { method: "DELETE" }); await load(); } catch (e) { setErr(messageOf(e, "Falha.")); } }
+  async function removeRelated(rid: string) { if (!confirm("Remover relacionado?")) return; setSaving(true); try { await adminJson(`/api/admin/products/${id}/related/${rid}`, { method: "DELETE" }); await load(); } catch (e) { setErr(messageOf(e, "Falha.")); } finally { setSaving(false); } }
   async function addCompatible() { if (!compId.trim()) return; setSaving(true); try { await adminJson(`/api/admin/products/${id}/compatible`, { method: "POST", body: JSON.stringify({ compatibleProductId: compId.trim() }) }); setCompId(""); await load(); } catch (e) { setErr(messageOf(e, "Falha.")); } finally { setSaving(false); } }
-  async function removeCompatible(cid: string) { if (!confirm("Remover compatível?")) return; try { await adminJson(`/api/admin/products/${id}/compatible/${cid}`, { method: "DELETE" }); await load(); } catch (e) { setErr(messageOf(e, "Falha.")); } }
+  async function removeCompatible(cid: string) { if (!confirm("Remover compatível?")) return; setSaving(true); try { await adminJson(`/api/admin/products/${id}/compatible/${cid}`, { method: "DELETE" }); await load(); } catch (e) { setErr(messageOf(e, "Falha.")); } finally { setSaving(false); } }
 
   function addVideo() {
     if (!vUrl.trim() || !/^https?:\/\//i.test(vUrl)) { setErr("Informe uma URL de vídeo válida (http/https)."); return; }
@@ -243,7 +243,7 @@ export default function EditProductPage() {
             <button type="button" className="btn-primary px-4 py-2" onClick={addImage} disabled={saving}>Adicionar endereço</button>
           </div>
           {images.length===0 ? <p className="text-muted-foreground font-mono text-xs">Nenhuma foto ainda. Envie a primeira acima — produto sem foto fica bloqueado para venda.</p> : (
-            <ul className="grid gap-2">{images.map((im,i)=>(<li key={im.id} className="flex items-center justify-between gap-2 border border-[#111] p-2 font-mono text-xs"><span className="flex items-center gap-2 min-w-0"><img src={im.url} alt={im.alt || p?.name || ""} width={40} height={40} className="object-cover border border-[#111] shrink-0" /><span className="truncate">{i+1}. {im.url}</span></span><span className="flex gap-2 shrink-0"><button type="button" className="underline" onClick={()=>moveImage(im.id,-1)}>↑</button><button type="button" className="underline" onClick={()=>moveImage(im.id,1)}>↓</button><button type="button" className="text-destructive underline" onClick={()=>removeImage(im.id)}>Remover</button></span></li>))}</ul>
+            <ul className="grid gap-2">{images.map((im,i)=>(<li key={im.id} className="flex items-center justify-between gap-2 border border-[#111] p-2 font-mono text-xs"><span className="flex items-center gap-2 min-w-0"><img src={im.url} alt={im.alt || p?.name || ""} width={40} height={40} className="object-cover border border-[#111] shrink-0" /><span className="truncate">{i+1}. {im.url}</span></span><span className="flex gap-2 shrink-0"><button type="button" className="underline" disabled={saving} onClick={()=>moveImage(im.id,-1)}>↑</button><button type="button" className="underline" disabled={saving} onClick={()=>moveImage(im.id,1)}>↓</button><button type="button" className="text-destructive underline" disabled={saving} onClick={()=>removeImage(im.id)}>Remover</button></span></li>))}</ul>
           )}
         </section>
 
@@ -253,12 +253,12 @@ export default function EditProductPage() {
             <div className="grid gap-2">
               <label htmlFor="rel" className="font-mono text-[0.75rem] uppercase text-muted-foreground">ID do produto relacionado</label>
               <div className="flex gap-2"><input id="rel" className="input flex-1" value={relId} onChange={e=>setRelId(e.target.value)} /><button type="button" className="btn-primary px-3 py-2" onClick={addRelated} disabled={saving}>Adicionar</button></div>
-              {related.length===0 ? <p className="text-muted-foreground font-mono text-xs">Nenhum.</p> : <ul className="grid gap-1">{related.map(r=>{ const rid=(r as any).relatedProductId||r.id; return <li key={rid} className="flex justify-between border border-[#111] p-2 font-mono text-xs"><span className="truncate mr-2">{rid}</span><button type="button" className="text-destructive underline" onClick={()=>removeRelated(rid)}>Remover</button></li>; })}</ul>}
+              {related.length===0 ? <p className="text-muted-foreground font-mono text-xs">Nenhum.</p> : <ul className="grid gap-1">{related.map(r=>{ const rid=(r as any).relatedProductId||r.id; return <li key={rid} className="flex justify-between border border-[#111] p-2 font-mono text-xs"><span className="truncate mr-2">{rid}</span><button type="button" className="text-destructive underline" disabled={saving} onClick={()=>removeRelated(rid)}>Remover</button></li>; })}</ul>}
             </div>
             <div className="grid gap-2">
               <label htmlFor="comp" className="font-mono text-[0.75rem] uppercase text-muted-foreground">ID do produto compatível</label>
               <div className="flex gap-2"><input id="comp" className="input flex-1" value={compId} onChange={e=>setCompId(e.target.value)} /><button type="button" className="btn-primary px-3 py-2" onClick={addCompatible} disabled={saving}>Adicionar</button></div>
-              {compatible.length===0 ? <p className="text-muted-foreground font-mono text-xs">Nenhum.</p> : <ul className="grid gap-1">{compatible.map(r=>{ const cid=(r as any).compatibleProductId||(r as any).compatibleId||r.id; return <li key={cid} className="flex justify-between border border-[#111] p-2 font-mono text-xs"><span className="truncate mr-2">{cid}</span><button type="button" className="text-destructive underline" onClick={()=>removeCompatible(cid)}>Remover</button></li>; })}</ul>}
+              {compatible.length===0 ? <p className="text-muted-foreground font-mono text-xs">Nenhum.</p> : <ul className="grid gap-1">{compatible.map(r=>{ const cid=(r as any).compatibleProductId||(r as any).compatibleId||r.id; return <li key={cid} className="flex justify-between border border-[#111] p-2 font-mono text-xs"><span className="truncate mr-2">{cid}</span><button type="button" className="text-destructive underline" disabled={saving} onClick={()=>removeCompatible(cid)}>Remover</button></li>; })}</ul>}
             </div>
           </div>
         </section>

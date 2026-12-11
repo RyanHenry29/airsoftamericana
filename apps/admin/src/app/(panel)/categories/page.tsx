@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { adminJson, messageOf } from "../../../lib/api";
 import { useGateRedirect } from "../../../lib/useGate";
+import { Skeleton } from "../../../components/ui/skeleton";
 
 type CategoryNode = {
   id: string;
@@ -160,9 +161,9 @@ export default function CategoriesPage() {
   if (loading) {
     return (
       <main className="px-6 pb-24">
-        <div className="grid grid-cols-1 gap-4">
-          <div className="h-20 bg-[#0a0a0a] border border-[#111]" />
-          <div className="h-20 bg-[#0a0a0a] border border-[#111]" />
+        <div className="grid grid-cols-1 gap-4" role="status" aria-busy="true" aria-label="Carregando categorias">
+          <Skeleton className="h-20 w-full" />
+          <Skeleton className="h-20 w-full" />
         </div>
       </main>
     );

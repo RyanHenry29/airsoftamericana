@@ -1487,6 +1487,14 @@ export const MIGRATION_STEPS: MigrationStep[] = [
       ON "product_questions" ("product_id", "status");`,
     ],
   },
+  {
+    name: "045_customer_token_version",
+    description:
+      "Revogação de JWT de cliente no reset de senha: coluna token_version incrementada a cada reset; login embute o valor atual e a verificação confere (tokens antigos sem o claim valem como 0).",
+    statements: [
+      `ALTER TABLE "customers" ADD COLUMN IF NOT EXISTS "token_version" integer NOT NULL DEFAULT 0;`,
+    ],
+  },
 ];
 
 /**

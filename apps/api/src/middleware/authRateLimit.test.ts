@@ -1,5 +1,6 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, afterEach } from "vitest";
 import { authRateLimit } from "./authRateLimit.js";
+import { clientIp } from "../lib/client-ip.js";
 
 /** Fakes mínimos: o limiter só usa request.ip e o reply (header/status/send). */
 function fakeRequest(ip: string) {
@@ -89,5 +90,26 @@ describe("authRateLimit", () => {
     const registerReply = fakeReply();
     await register(fakeRequest("203.0.113.20"), registerReply as never);
     expect(registerReply.sent).toHaveLength(0);
+  });
+});
+
+describe("clientIp — gate de proxy", () => {
+  afterEach(() => {
+    delete process.env.TRUST_PROXY_HEADERS;
+  });
+
+  it("sem borda confiável, ignora x-real-ip forjado e usa o socket", () => {
+    expect(clientIp({ "x-real-ip": "203.0.113.9" }, "192.0.2.1")).toBe("192.0.2.1");
+  });
+
+  it("com TRUST_PROXY_HEADERS=1, honra x-real-ip válido", () => {
+    process.env.TRUST_PROXY_HEADERS = "1";
+    expect(clientIp({ "x-real-ip": "203.0.113.9" }, "192.0.2.1")).toBe("203.0.113.9");
+  });
+
+  it("com proxy confiável, descarta valor que não é IP", () => {
+    process.env.TRUST_PROXY_HEADERS = "1";
+    expect(clientIp({ "x-real-ip": "não-é-ip" }, "192.0.2.1")).toBe("192.0.2.1");
+    expect(clientIp({}, "também-não")).toBe("desconhecido");
   });
 });

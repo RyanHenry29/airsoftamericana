@@ -33,6 +33,9 @@ let rawBase = "";
 let sessionToken = "";
 
 beforeAll(async () => {
+  // Estes testes forjam x-real-ip como uma borda faria: opt-in explícito do
+  // gate de proxy (em produção quem liga é a Vercel via VERCEL=1).
+  process.env.TRUST_PROXY_HEADERS = "1";
   const db = await getDb();
   await migrate(db);
 

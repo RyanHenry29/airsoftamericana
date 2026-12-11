@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { adminJson, messageOf } from "../../../lib/api";
+import { Skeleton } from "../../../components/ui/skeleton";
 import { useGateRedirect } from "../../../lib/useGate";
 
 const ROLES = [
@@ -140,6 +141,8 @@ export default function UsersPage() {
       await load();
       return;
     }
+    if (busy) return;
+    setBusy(true);
     setError("");
     try {
       await adminJson(`/api/admin/users/${id}`, {
@@ -151,6 +154,8 @@ export default function UsersPage() {
     } catch (e) {
       setError(messageOf(e, "Falha ao alterar o papel."));
       await load();
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -179,6 +184,8 @@ export default function UsersPage() {
 
   async function revokeInvite(id: string, email: string) {
     if (!window.confirm(`Revogar o convite de ${email}?`)) return;
+    if (busy) return;
+    setBusy(true);
     setError("");
     try {
       await adminJson(`/api/admin/invites/${id}`, { method: "DELETE" });
@@ -186,11 +193,15 @@ export default function UsersPage() {
       await loadInvites();
     } catch (e) {
       setError(messageOf(e, "Falha ao revogar o convite."));
+    } finally {
+      setBusy(false);
     }
   }
 
   async function revokeSession(id: string) {
     if (!window.confirm("Revogar esta sessão?")) return;
+    if (busy) return;
+    setBusy(true);
     setError("");
     try {
       await adminJson(`/api/admin/sessions/${id}`, { method: "DELETE" });
@@ -198,11 +209,15 @@ export default function UsersPage() {
       await loadSessions();
     } catch (e) {
       setError(messageOf(e, "Falha ao revogar a sessão."));
+    } finally {
+      setBusy(false);
     }
   }
 
   async function revokeOthers() {
     if (!window.confirm("Revogar todas as outras sessões? Você permanecerá conectado apenas nesta sessão.")) return;
+    if (busy) return;
+    setBusy(true);
     setError("");
     try {
       const res = await adminJson<{ revoked: number }>("/api/admin/sessions/revoke-others", {
@@ -213,12 +228,16 @@ export default function UsersPage() {
       await loadSessions();
     } catch (e) {
       setError(messageOf(e, "Falha ao revogar as outras sessões."));
+    } finally {
+      setBusy(false);
     }
   }
 
   async function renamePasskey(id: string, current: string | null) {
     const label = window.prompt("Novo nome da passkey:", current || "Passkey");
     if (label === null) return;
+    if (busy) return;
+    setBusy(true);
     setError("");
     try {
       await adminJson(`/api/admin/mfa/webauthn/credentials/${id}`, {
@@ -244,11 +263,15 @@ export default function UsersPage() {
         return;
       }
       setError(messageOf(e, "Falha ao renomear a passkey."));
+    } finally {
+      setBusy(false);
     }
   }
 
   async function removePasskey(id: string, label: string | null) {
     if (!window.confirm(`Remover a passkey "${label || "Passkey"}"?`)) return;
+    if (busy) return;
+    setBusy(true);
     setError("");
     try {
       await adminJson(`/api/admin/mfa/webauthn/credentials/${id}`, { method: "DELETE", body: JSON.stringify({}) });
@@ -271,6 +294,8 @@ export default function UsersPage() {
         return;
       }
       setError(messageOf(e, "Falha ao remover a passkey."));
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -298,6 +323,8 @@ export default function UsersPage() {
 
   async function regenerateRecovery() {
     if (!window.confirm("Regenerar códigos de recuperação? Os códigos atuais deixarão de funcionar.")) return;
+    if (busy) return;
+    setBusy(true);
     setError("");
     try {
       const res = await adminJson<{ recoveryCodes?: string[] }>("/api/admin/mfa/recovery/regenerate", {
@@ -323,6 +350,8 @@ export default function UsersPage() {
         return;
       }
       setError(messageOf(e, "Falha ao regenerar códigos de recuperação."));
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -341,9 +370,9 @@ export default function UsersPage() {
   if (loading) {
     return (
       <main className="px-6 pb-24">
-        <div className="grid grid-cols-1 gap-4">
-          <div className="h-20 bg-[#0a0a0a] border border-[#111]" />
-          <div className="h-20 bg-[#0a0a0a] border border-[#111]" />
+        <div className="grid grid-cols-1 gap-4" role="status" aria-busy="true" aria-label="Carregando usuários e sessões">
+          <Skeleton className="h-20 w-full" />
+          <Skeleton className="h-20 w-full" />
         </div>
       </main>
     );
@@ -363,7 +392,7 @@ export default function UsersPage() {
         <p className="admin-notice admin-notice--err" role="alert">{error}</p>
       ) : null}
       {notice ? (
-        <p className="admin-notice admin-notice--ok">{notice}</p>
+        <p className="admin-notice admin-notice--ok" role="status">{notice}</p>
       ) : null}
 
       {regenCodes ? (
@@ -431,7 +460,7 @@ export default function UsersPage() {
                           className="select"
                           value={u.role}
                           aria-label={`Papel de ${u.name}`}
-                          onChange={(e) => changeRole(u.id, e.target.value, u.name)}
+                          disabled={busy} onChange={(e) => changeRole(u.id, e.target.value, u.name)}
                         >
                           {ROLES.map((r) => (
                             <option key={r} value={r}>{r}</option>
@@ -521,7 +550,7 @@ export default function UsersPage() {
                       <td className="font-mono text-[0.75rem] uppercase text-muted-foreground">{i.status === "active" ? "Ativo" : i.status === "expired" ? "Expirado" : "Usado"}</td>
                       <td>
                         {i.status === "active" ? (
-                          <button type="button" onClick={() => revokeInvite(i.id, i.email)} className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#111] text-muted-foreground hover:border-[#dc2626] hover:text-destructive">Revogar</button>
+                          <button type="button" onClick={() => revokeInvite(i.id, i.email)} disabled={busy} className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#111] text-muted-foreground hover:border-[#dc2626] hover:text-destructive">Revogar</button>
                         ) : <span className="font-mono text-[0.75rem] text-muted-foreground">—</span>}
                       </td>
                     </tr>
@@ -540,7 +569,7 @@ export default function UsersPage() {
             <h2 className="admin-section-head__title">Minhas sessões</h2>
           </div>
           {sessions.length > 1 ? (
-            <button type="button" onClick={revokeOthers} className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#111] text-muted-foreground hover:border-[#dc2626] hover:text-destructive">
+            <button type="button" onClick={revokeOthers} disabled={busy} className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#111] text-muted-foreground hover:border-[#dc2626] hover:text-destructive">
               Revogar outras sessões
             </button>
           ) : null}
@@ -565,7 +594,7 @@ export default function UsersPage() {
                     <td className="font-mono text-sm text-muted-foreground">{fmt(s.lastSeenAt)}</td>
                     <td className="font-mono text-sm text-muted-foreground">{fmt(s.expiresAt)}</td>
                     <td>
-                      <button type="button" onClick={() => revokeSession(s.id)} disabled={s.current} className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#111] text-muted-foreground hover:border-[#dc2626] hover:text-destructive transition-colors disabled:text-muted-foreground disabled:hover:border-[#111]">
+                      <button type="button" onClick={() => revokeSession(s.id)} disabled={s.current || busy} className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#111] text-muted-foreground hover:border-[#dc2626] hover:text-destructive transition-colors disabled:text-muted-foreground disabled:hover:border-[#111]">
                         {s.current ? "Atual" : "Revogar"}
                       </button>
                     </td>
@@ -587,7 +616,7 @@ export default function UsersPage() {
             <button type="button" onClick={registerPasskey} disabled={busy} className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#111] text-muted-foreground hover:border-[#8bcf16] hover:text-[#8bcf16] disabled:text-muted-foreground">
               {busy ? "Aguarde..." : "Cadastrar passkey"}
             </button>
-            <button type="button" onClick={regenerateRecovery} className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#111] text-muted-foreground hover:border-[#8bcf16] hover:text-[#8bcf16]">
+            <button type="button" onClick={regenerateRecovery} disabled={busy} className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#111] text-muted-foreground hover:border-[#8bcf16] hover:text-[#8bcf16]">
               Regenerar códigos de recuperação
             </button>
           </div>
@@ -607,8 +636,8 @@ export default function UsersPage() {
                     <td className="font-mono text-sm text-muted-foreground">{fmt(p.createdAt)}</td>
                     <td className="font-mono text-sm text-muted-foreground">{fmt(p.lastUsedAt)}</td>
                     <td className="flex gap-2">
-                      <button type="button" onClick={() => renamePasskey(p.id, p.label)} className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#111] text-muted-foreground hover:border-[#8bcf16] hover:text-[#8bcf16]">Renomear</button>
-                      <button type="button" onClick={() => removePasskey(p.id, p.label)} className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#111] text-muted-foreground hover:border-[#dc2626] hover:text-destructive">Remover</button>
+                      <button type="button" onClick={() => renamePasskey(p.id, p.label)} disabled={busy} className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#111] text-muted-foreground hover:border-[#8bcf16] hover:text-[#8bcf16]">Renomear</button>
+                      <button type="button" onClick={() => removePasskey(p.id, p.label)} disabled={busy} className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#111] text-muted-foreground hover:border-[#dc2626] hover:text-destructive">Remover</button>
                     </td>
                   </tr>
                 ))}

@@ -30,6 +30,7 @@
   --secondary: #1b1f20;
   --surface: #242827;
   --primary: #7a9a5a;
+  --primary-rgb: 122 154 90;
   --primary-dark: #8fb06a;
   --primary-strong: #59664a;
   --accent: #b5a16a;
@@ -100,6 +101,7 @@ html:not(.aa-cookie-dismissed) .wa-float {
   --secondary: #edf0e9;
   --surface: #e3e8db;
   --primary: #5f7d43;
+  --primary-rgb: 95 125 67;
   --primary-dark: #6d8a4f;
   --primary-strong: #43592c;
   --accent: #8a6d2f;

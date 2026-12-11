@@ -190,7 +190,7 @@
   font-family: var(--font-display);
   font-weight: 800;
   font-size: 3rem;
-  color: #3d443d;
+  color: var(--muted-foreground);
   text-transform: uppercase;
 }
 .gallery__thumbs {

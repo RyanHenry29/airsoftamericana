@@ -77,6 +77,15 @@ export function resetUrl(config: Config, token: string): string {
   return `${config.STORE_URL.replace(/\/$/, "")}/redefinir-senha?token=${encodeURIComponent(token)}`;
 }
 
+/** Escape mínimo para interpolar nome/URL no HTML do e-mail (nome é dado do cliente). */
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
 /**
  * Envia o e-mail via Resend (API REST). Lança MailSendError em qualquer
  * falha — o chamador nunca fica com "enviado" na mão sem ter enviado.
@@ -109,9 +118,9 @@ export async function sendResetEmail(
         "Se não foi você, ignore este e-mail — sua senha continua a mesma.",
       ].join("\n"),
       html: [
-        `<p>Olá, ${input.name}.</p>`,
+        `<p>Olá, ${escapeHtml(input.name)}.</p>`,
         `<p>Recebemos um pedido para redefinir a senha da sua conta na Airsoft Americana.</p>`,
-        `<p><a href="${input.url}">Clique aqui para criar uma nova senha</a> (válido por ${minutes} minutos).</p>`,
+        `<p><a href="${escapeHtml(input.url)}">Clique aqui para criar uma nova senha</a> (válido por ${minutes} minutos).</p>`,
         `<p>Se não foi você, ignore este e-mail — sua senha continua a mesma.</p>`,
       ].join(""),
     }),
@@ -170,9 +179,16 @@ export async function consumePasswordReset(
       .returning();
     if (burned.length === 0) return { outcome: "invalid" as const }; // outra requisição chegou antes
 
+    // Incrementa token_version: JWTs de cliente emitidos antes do reset
+    // deixam de ser aceitos na hora (o stateless não revoga sem isto).
+    const [cust] = await tx
+      .select({ tokenVersion: schema.customers.tokenVersion })
+      .from(schema.customers)
+      .where(eq(schema.customers.id, row.customerId))
+      .limit(1);
     await tx
       .update(schema.customers)
-      .set({ passwordHash })
+      .set({ passwordHash, tokenVersion: (cust?.tokenVersion ?? 0) + 1 })
       .where(eq(schema.customers.id, row.customerId));
 
     // guarda recente para auditoria (sem dado sensível)

@@ -1110,3 +1110,24 @@ h1, h2, h3 { text-transform: uppercase; letter-spacing: 0.02em; font-weight: 900
   .image-picker__btn { width: 44px; height: 44px; }
 }
 :root[data-theme="light"] .field .hint { color: var(--muted-foreground); }
+
+/* ————— Acabamento profissional —————
+   Seleção na cor da marca, anel de foco suave nos campos (o global já dá
+   outline; o campo ganha halo para leitura rápida do foco), estado
+   desabilitado consistente, números tabulares em tabelas/cards e
+   scrollbar fina combinando com o tema. */
+::selection { background: var(--primary); color: #000; }
+:root[data-theme="light"] ::selection { background: var(--primary-ink); color: #fff; }
+.input:focus, .select:focus, textarea.input:focus {
+  border-color: var(--primary);
+  outline: none;
+  box-shadow: 0 0 0 3px rgb(139 207 22 / 0.18);
+}
+:root[data-theme="light"] .input:focus,
+:root[data-theme="light"] .select:focus,
+:root[data-theme="light"] textarea.input:focus { box-shadow: 0 0 0 3px rgb(63 98 18 / 0.18); }
+button:disabled { opacity: 0.55; cursor: not-allowed; }
+.admin-table td, .admin-card__value, .card-value { font-variant-numeric: tabular-nums; }
+body, .admin-nav, .admin-table-wrap { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+body::-webkit-scrollbar, .admin-nav::-webkit-scrollbar, .admin-table-wrap::-webkit-scrollbar { width: 8px; height: 8px; }
+body::-webkit-scrollbar-thumb, .admin-nav::-webkit-scrollbar-thumb, .admin-table-wrap::-webkit-scrollbar-thumb { background: var(--border-strong); }

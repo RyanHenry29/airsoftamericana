@@ -92,12 +92,20 @@ export function HeroCarousel({ slides, heading }: { slides: HeroSlide[]; heading
     if (!el) return;
     const calc = () => {
       if (!el.clientWidth) return;
-      setStageHeight(heroStageHeight(el.clientWidth, stageRatio, window.innerHeight));
+      const w = el.clientWidth;
+      // 768–900px (tablet retrato): a proporção desktop (até 3,2) espremeria
+      // o palco numa faixa de ~240px logo após o mobile (≥479px). A régua
+      // mobile (≤1,6) mantém a altura contínua nesse intervalo.
+      setStageHeight(
+        w <= 900
+          ? Math.round(w / mobileStageRatio)
+          : heroStageHeight(w, stageRatio, window.innerHeight),
+      );
     };
     calc();
     window.addEventListener("resize", calc);
     return () => window.removeEventListener("resize", calc);
-  }, [stageRatio]);
+  }, [stageRatio, mobileStageRatio]);
 
   // Troca automática contínua, segurável no hover/foco; quem pediu menos
   // movimento ao sistema nunca vê a troca automática.
@@ -114,9 +122,12 @@ export function HeroCarousel({ slides, heading }: { slides: HeroSlide[]; heading
     () =>
       ({
         "--hero-ar-m": String(mobileStageRatio),
+        // Reserva anti-CLS: a proporção do 1º banner (conhecida no servidor
+        // via API) já vale no primeiro paint, antes da medição em JS.
+        "--hero-ar": String(stageRatio),
         ...(stageHeight ? { "--hero-stage-h": `${stageHeight}px` } : {}),
       }) as CSSProperties,
-    [stageHeight, mobileStageRatio],
+    [stageHeight, mobileStageRatio, stageRatio],
   );
 
   // Legendas do hero: o H1 é sempre a descrição da loja (leitor de tela); no

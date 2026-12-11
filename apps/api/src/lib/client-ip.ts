@@ -2,15 +2,22 @@
 /**
  * IP do cliente — confiável o bastante para rate limit, lockout e auditoria.
  *
- * O header `x-forwarded-for` é Controlado pelo cliente: ele pode prefixar
- * valores falsos. A borda (Vercel) ANEXA o IP real no final da cadeia — por
- * isso o último elemento é o que a borda viu. O `x-real-ip` é escrito pela
- * própria borda e não é falsificável pelo cliente.
+ * Headers de proxy (`x-real-ip` / `x-forwarded-for`) só são honrados quando
+ * o deploy está atrás de uma borda conhecida: Vercel (`VERCEL=1`, a borda
+ * sobrescreve esses headers) ou opt-in explícito `TRUST_PROXY_HEADERS=1`.
+ * Sem isso, um cliente falaria qualquer IP e dissolveria todos os baldes
+ * de rate-limit por IP. Candidatos passam por validação de formato (isIP).
  *
- * Ordem: `x-real-ip` -> último item do `x-forwarded-for` -> socket.
- * Se a borda não normalizar o header, o fallback do socket preserva a
- * unicidade do balde (perde granularidade, não a proteção).
+ * Ordem (com proxy confiável): `x-real-ip` -> último item de
+ * `x-forwarded-for` (a borda anexa no fim) -> socket. Sem proxy confiável:
+ * só o socket.
  */
+import { isIP } from "node:net";
+
+function proxyHeadersTrusted(): boolean {
+  return process.env.VERCEL === "1" || process.env.TRUST_PROXY_HEADERS === "1";
+}
+
 export function clientIp(
   headers: Record<string, string | string[] | undefined> | undefined,
   fallback?: string,
@@ -20,14 +27,17 @@ export function clientIp(
     return Array.isArray(value) ? String(value[0] ?? "") : String(value ?? "");
   };
 
-  const real = first("x-real-ip").trim();
-  if (real) return real;
+  if (proxyHeadersTrusted()) {
+    const real = first("x-real-ip").trim();
+    if (real && isIP(real)) return real;
 
-  const forwarded = first("x-forwarded-for")
-    .split(",")
-    .map((part) => part.trim())
-    .filter(Boolean);
-  if (forwarded.length > 0) return forwarded[forwarded.length - 1]!;
+    const forwarded = first("x-forwarded-for")
+      .split(",")
+      .map((part) => part.trim())
+      .filter((part) => isIP(part) === 4 || isIP(part) === 6);
+    if (forwarded.length > 0) return forwarded[forwarded.length - 1]!;
+  }
 
-  return (fallback ?? "desconhecido").trim() || "desconhecido";
+  const fb = (fallback ?? "").trim();
+  return isIP(fb) ? fb : "desconhecido";
 }

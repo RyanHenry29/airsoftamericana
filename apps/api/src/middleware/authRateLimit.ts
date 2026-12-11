@@ -175,6 +175,46 @@ export const trackRateLimitRule: AuthRateLimitRule = {
   message: "Muitas consultas de rastreio em pouco tempo. Espera 10 min antes de tentar de novo.",
 };
 
+/** Newsletter (público): limita inscrição em massa sem travar uso legítimo. */
+export const newsletterRateLimitRule: AuthRateLimitRule = {
+  scope: "store.newsletter",
+  max: 10,
+  windowMs: 10 * 60_000,
+  blockMs: 10 * 60_000,
+  message: "Muitas inscrições em pouco tempo. Aguarde alguns minutos e tente de novo.",
+};
+
+/** Cotação de frete (público): segura scraping/abuso da cotação externa. */
+export const shippingQuoteRateLimitRule: AuthRateLimitRule = {
+  scope: "store.shippingQuote",
+  max: 30,
+  windowMs: 60_000,
+  blockMs: 5 * 60_000,
+  message: "Muitas cotações de frete em pouco tempo. Aguarde alguns minutos e tente de novo.",
+};
+
+/**
+ * Criação de pedido: sem limite, guest com e-mails novos vira spam de
+ * pedidos/reserva de estoque. 20 por 10 min por IP cobre retry legítimo
+ * (a idempotência protege o submit duplo) sem abrir o endpoint.
+ */
+export const checkoutRateLimitRule: AuthRateLimitRule = {
+  scope: "checkout.create",
+  max: 20,
+  windowMs: 10 * 60_000,
+  blockMs: 10 * 60_000,
+  message: "Muitas tentativas de finalizar a compra em pouco tempo. Espera alguns minutos e tente de novo.",
+};
+
+/** Validação/aplicação de cupom: trava varredura de códigos. */
+export const couponRateLimitRule: AuthRateLimitRule = {
+  scope: "store.coupon",
+  max: 30,
+  windowMs: 10 * 60_000,
+  blockMs: 10 * 60_000,
+  message: "Muitas tentativas de cupom em pouco tempo. Espera alguns minutos e tente de novo.",
+};
+
 /**
  * Login do painel. Escopo próprio: as tentativas no admin não competem com
  * o balde do cliente nem com a guarda global de requisições.

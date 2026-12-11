@@ -24,6 +24,10 @@ import {
   loginRateLimitRule,
   registerRateLimitRule,
   trackRateLimitRule,
+  newsletterRateLimitRule,
+  shippingQuoteRateLimitRule,
+  checkoutRateLimitRule,
+  couponRateLimitRule,
 } from "./src/middleware/authRateLimit.js";
 import { schema } from "./src/db/index.js";
 import { buildHome, getCommercialSettings, searchSuggestions } from "./src/services/homepage.js";
@@ -38,7 +42,7 @@ import {
 } from "./src/services/taxonomy.js";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { signJwt, verifyJwt, registerAuth } from "./src/middleware/auth.js";
-import { hashPassword, verifyPasswordDetailed } from "./src/lib/crypto.js";
+import { hashPassword, verifyPasswordDetailed, DUMMY_PASSWORD_HASH } from "./src/lib/crypto.js";
 import { cartItemSchema, checkoutSchema, loginSchema, orderStatusLabel, registerSchema, shipmentEventLabel } from "@airsoft/shared";
 import { validateCoupon } from "./src/services/coupons.js";
 import { handleCheckout } from "./src/services/checkout.js";
@@ -806,6 +810,7 @@ async function route(
 
   // ── Newsletter (POST) ─────────────────────────────────────────────────────
   if (method === "POST" && path === "/api/newsletter") {
+    if (rateLimited(res, req, newsletterRateLimitRule)) return;
     const body = (await readBody(req)) as { email?: string; source?: string };
     const email = (body?.email ?? "").trim().toLowerCase();
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email) || email.length > 254) return json(res, 400, { error: { code: "invalid_input", message: "E-mail inválido" } });
@@ -816,6 +821,7 @@ async function route(
 
   // ── Shipping quote (POST) ─────────────────────────────────────────────────
   if (method === "POST" && path === "/api/shipping/quote") {
+    if (rateLimited(res, req, shippingQuoteRateLimitRule)) return;
     const body = (await readBody(req)) as { zip?: string; items?: { variantId: string; quantity: number }[]; subtotalCents?: number };
     const zip = (body.zip ?? "").replace(/\D/g, "");
     if (zip.length !== 8) return json(res, 400, { error: { code: "invalid_input", message: "CEP inválido" } });
@@ -897,7 +903,7 @@ async function route(
     }
     if (!customer) return json(res, 500, { error: { code: "internal", message: "Não foi possível concluir o acesso." } });
 
-    const token = await signJwt({ sub: customer.id, role: "customer", type: "customer" });
+    const token = await signJwt({ sub: customer.id, role: "customer", type: "customer", tv: customer.tokenVersion ?? 0 });
     const secure = config.NODE_ENV === "production" || config.COOKIE_SAMESITE === "none";
     return json(res, 200, { customer: publicCustomer(customer), created }, {
       "Set-Cookie": cookieString("aa_customer", token, { maxAge: 60 * 60 * 24 * 7, sameSite: config.COOKIE_SAMESITE ?? "Lax", secure }),
@@ -934,9 +940,13 @@ async function route(
     const { email, password } = parsed.data;
     const found = await db.select().from(schema.customers).where(eq(schema.customers.email, email)).limit(1);
     const customer = found[0];
-    const { ok } = customer?.passwordHash ? await verifyPasswordDetailed(password, customer.passwordHash) : { ok: false as const };
+    const verification = await verifyPasswordDetailed(password, customer?.passwordHash ?? DUMMY_PASSWORD_HASH);
+    if (customer?.id && verification.ok && verification.rehash) {
+      await db.update(schema.customers).set({ passwordHash: verification.rehash }).where(eq(schema.customers.id, customer.id));
+    }
+    const ok = verification.ok && !!customer?.passwordHash;
     if (!ok || !customer) return json(res, 401, { error: { code: "unauthorized", message: "E-mail ou senha incorretos" } });
-    const token = await signJwt({ sub: customer.id, role: "customer", type: "customer" });
+    const token = await signJwt({ sub: customer.id, role: "customer", type: "customer", tv: customer.tokenVersion ?? 0 });
     const secure = config.NODE_ENV === "production" || config.COOKIE_SAMESITE === "none";
     return json(res, 200, { customer: publicCustomer(customer) }, {
       "Set-Cookie": cookieString("aa_customer", token, { maxAge: 60 * 60 * 24 * 7, sameSite: config.COOKIE_SAMESITE ?? "Lax", secure }),
@@ -962,7 +972,7 @@ async function route(
     }
     const customer = inserted[0];
     if (!customer) return json(res, 409, { error: { code: "email_taken", message: "E-mail já cadastrado. Faça login." } });
-    const token = await signJwt({ sub: customer.id, role: "customer", type: "customer" });
+    const token = await signJwt({ sub: customer.id, role: "customer", type: "customer", tv: customer.tokenVersion ?? 0 });
     const secure = config.NODE_ENV === "production" || config.COOKIE_SAMESITE === "none";
     return json(res, 201, { customer: publicCustomer(customer) }, {
       "Set-Cookie": cookieString("aa_customer", token, { maxAge: 60 * 60 * 24 * 7, sameSite: config.COOKIE_SAMESITE ?? "Lax", secure }),
@@ -982,6 +992,13 @@ async function route(
     try {
       const payload = await verifyJwt(token);
       if (payload.type !== "customer") return null;
+      // Reset de senha revoga JWTs antigos (token_version maior no banco).
+      const [row] = await db
+        .select({ tokenVersion: schema.customers.tokenVersion })
+        .from(schema.customers)
+        .where(eq(schema.customers.id, payload.sub))
+        .limit(1);
+      if (!row || (payload.tv ?? 0) !== (row.tokenVersion ?? 0)) return null;
       return { id: payload.sub };
     } catch { return null; }
   }
@@ -1113,6 +1130,7 @@ async function route(
       return json(res, 200, { ...view, coupon: null });
     }
     if (method === "POST") {
+      if (rateLimited(res, req, couponRateLimitRule)) return;
       const body = (await readBody(req)) as { code?: string };
       const view = await cartView(cart.id);
       const validation = await validateCoupon(db, { code: body.code ?? "", subtotalCents: view.subtotalCents });
@@ -1124,6 +1142,7 @@ async function route(
 
   // -- Coupons validate (storefront) -----------------------------------------
   if (method === "GET" && path === "/api/coupons/validate") {
+    if (rateLimited(res, req, couponRateLimitRule)) return;
     const code = String(query["code"] ?? "");
     const subtotalCents = Number(query["subtotalCents"] ?? 0) || 0;
     const result = await validateCoupon(db, { code, subtotalCents });
@@ -1132,6 +1151,7 @@ async function route(
 
   // -- Checkout --------------------------------------------------------------
   if (method === "POST" && path === "/api/checkout") {
+    if (rateLimited(res, req, checkoutRateLimitRule)) return;
     const customer = await resolveCustomer();
     if (!customer) return json(res, 401, { error: { code: "unauthorized", message: "Faça login para finalizar a compra" } });
     const parsed = checkoutSchema.safeParse(await readBody(req));

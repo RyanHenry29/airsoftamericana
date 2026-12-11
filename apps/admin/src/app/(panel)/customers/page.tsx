@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { adminJson, messageOf } from "../../../lib/api";
 import { useGateRedirect } from "../../../lib/useGate";
+import { Skeleton } from "../../../components/ui/skeleton";
 
 type Customer = { id: string; name: string; email: string; cpf?: string | null; phone?: string | null; createdAt?: string };
 
@@ -63,9 +64,9 @@ export default function CustomersPage() {
   if (loading) {
     return (
       <main className="px-6 pb-24">
-        <div className="grid grid-cols-1 gap-4">
-          <div className="h-24 bg-[#0a0a0a] border border-[#111]" />
-          <div className="h-24 bg-[#0a0a0a] border border-[#111]" />
+        <div className="grid grid-cols-1 gap-4" role="status" aria-busy="true" aria-label="Carregando clientes">
+          <Skeleton className="h-24 w-full" />
+          <Skeleton className="h-24 w-full" />
         </div>
       </main>
     );
@@ -81,6 +82,9 @@ export default function CustomersPage() {
           Erro ao carregar
         </h1>
         <p className="text-muted-foreground font-mono text-xs mb-10 max-w-md mx-auto">{error}</p>
+        <button type="button" className="btn-primary px-8 py-3" disabled={loading} onClick={() => void load()}>
+          Tentar de novo
+        </button>
       </main>
     );
   }
@@ -112,8 +116,8 @@ export default function CustomersPage() {
           onChange={(e) => setQ(e.target.value)}
           aria-label="Buscar clientes"
         />
-        <button type="submit" className="btn-secondary px-6 py-3">
-          Buscar
+        <button type="submit" className="btn-secondary px-6 py-3" disabled={loading}>
+          {loading ? "Buscando..." : "Buscar"}
         </button>
       </form>
 

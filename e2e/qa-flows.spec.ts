@@ -71,7 +71,10 @@ async function adminLogin(page: Page, email = "admin-mfa@e2e.local", secretEnv =
     let ok = false;
     for (let attempt = 0; attempt < 2 && !ok; attempt++) {
       const intoWindow = new Date().getSeconds() % 30;
-      if (intoWindow > 20) await page.waitForTimeout((30 - intoWindow + 1) * 1000);
+      // Tentativa seguinte (ou janela já no fim): espera virar — reusar o
+      // mesmo código de 30s é rejeitado pelo servidor (replay), inclusive
+      // quando outro teste logou com o mesmo usuário na mesma janela.
+      if (attempt > 0 || intoWindow > 20) await page.waitForTimeout((30 - intoWindow + 1) * 1000);
       const code = totpFromSecretBase32(process.env[secretEnv]!);
       try {
         await page.getByLabel(/código/i).fill(code, { timeout: 45_000 });
@@ -427,5 +430,115 @@ test.describe.serial("QA fluxos reais", () => {
     await page.waitForTimeout(1500);
     await shot(page, "16-settings");
     await expect(page.locator("body")).toContainText(/configura|loja|comercial/i);
+  });
+
+  test("loja+admin: avaliação real (entregue → envia → modera → aparece → duplicada bloqueia)", async ({ page }) => {
+    test.setTimeout(300_000);
+    const revEmail = `rev12-${RUN}@e2e.local`;
+    page.on("response", async (res) => {
+      if (res.url().includes("/api/checkout") && res.request().method() === "POST") {
+        const txt = await res.text().catch(() => "");
+        const m = txt.match(/sbx_[0-9a-f-]{36}/);
+        if (m) checkoutTxId = m[0];
+      }
+    });
+    const reg = await page.request.post(`${API}/api/auth/register`, {
+      data: { name: "Cliente Avaliador", email: revEmail, password: PASS, cpf: "52998224725", birthDate: "1990-01-01" },
+    });
+    expect(reg.ok(), (await reg.text()).slice(0, 200)).toBe(true);
+    await page.goto(`${STORE}/catalogo`);
+    await page.locator(`a[href*="demo-e2e-produto"]`).first().click();
+    await expect(page).toHaveURL(/demo-e2e-produto/);
+    await addDemoToCart(page);
+    await page.goto(`${STORE}/checkout`);
+    await page.waitForLoadState("networkidle").catch(() => undefined);
+    await page.getByLabel(/CEP/).fill("13010-000");
+    await page.waitForTimeout(2200);
+    await page.getByLabel(/Número/).fill("321");
+    for (const [re, val] of [[/Rua/, "Rua QA"], [/Cidade/, "Campinas"], [/UF/, "SP"], [/Bairro/, "Centro"]] as const) {
+      const f = page.getByLabel(re);
+      if ((await f.count()) > 0 && !(await f.inputValue().catch(() => ""))) await f.fill(val);
+    }
+    await page.getByLabel(/Li e aceito os termos/).check();
+    await page.getByRole("button", { name: /finalizar|pagar|confirmar pedido/i }).first().click();
+    await expect(page.getByText(/pedido|sucesso|confirmado/i).first()).toBeVisible({ timeout: 20000 });
+    const revOrderNumber = await captureOrderNumber(page);
+    expect(revOrderNumber).toBeTruthy();
+    await shot(page, "17-rev-confirmacao");
+
+    // Confirma o PIX via webhook sandbox assinado e expede até entregue.
+    await adminLogin(page, "admin-mfa-catalog@e2e.local", "E2E_TOTP_SECRET_CATALOG");
+    const lj = await (await page.request.get(`${API}/api/admin/orders`)).json();
+    const arr = [lj.orders, lj.items, lj].find(Array.isArray) ?? [];
+    const ord = arr.find((o: any) => String(o.number).includes(revOrderNumber.replace(/^#/, "")));
+    expect(ord, "pedido do avaliador na lista admin").toBeTruthy();
+    const detail = await (await page.request.get(`${API}/api/admin/orders/${ord.id}`)).json();
+    const deepTx = (o: any): any => {
+      if (!o || typeof o !== "object") return null;
+      if (typeof o.providerTransactionId === "string" && o.providerTransactionId) return o;
+      for (const v of Object.values(o)) { const r = deepTx(v); if (r) return r; }
+      return null;
+    };
+    const pay = deepTx(detail) ?? detail.payment ?? {};
+    const txId = checkoutTxId || pay.providerTransactionId || pay.transactionId || pay.providerId;
+    expect(txId, "pagamento sandbox do pedido avaliador").toBeTruthy();
+    const rawBody = JSON.stringify({
+      id: `qa-wh-rev-${RUN}`,
+      type: "payment.approved",
+      data: { transactionId: txId, amountCents: pay.amountCents ?? pay.amount, currency: "BRL", externalReference: ord.id, accountId: "loja-e2e" },
+    });
+    const sig = "sha256=" + createHmac("sha256", "sandbox-secret").update(rawBody).digest("hex");
+    const wh = await page.request.post(`${API}/api/webhooks/sandbox`, { data: rawBody, headers: { "content-type": "application/json", "x-signature": sig } });
+    expect(wh.ok(), `webhook sandbox HTTP ${wh.status()}`).toBe(true);
+    expect(await wh.text()).toContain('"processed":true');
+    // Webhook aplicado pode deixar o pedido em aprovação manual na lista.
+    await page.goto(`${ADMIN}/orders`);
+    const row0 = page.locator("tr", { hasText: revOrderNumber.replace(/^#/, "") }).first();
+    await expect(row0).toBeVisible({ timeout: 15000 });
+    const approve0 = row0.getByRole("button", { name: /aprovar pagamento/i });
+    if (await approve0.isVisible().catch(() => false)) await approve0.click();
+    await page.waitForTimeout(1500);
+
+    // Expede pelo detalhe do pedido: separação (checklist) → envio → entregue.
+    await page.goto(`${ADMIN}/orders/${ord.id}`);
+    await page.getByRole("button", { name: /iniciar separação/i }).click();
+    await expect(page.getByText(/em separação/i).first()).toBeVisible({ timeout: 15000 });
+    await page.getByLabel(/Conferir/).first().check();
+    await page.getByRole("button", { name: /finalizar separação/i }).click();
+    await expect(page.getByText(/preparando envio/i).first()).toBeVisible({ timeout: 15000 });
+    await page.getByLabel(/Transportadora/).fill("Correios");
+    await page.getByLabel(/Código de rastreio/).fill("QA-TRACK-REV");
+    await page.getByLabel(/Prazo estimado/).fill("5");
+    await page.getByRole("button", { name: /marcar como enviado/i }).click();
+    await expect(page.getByText(/enviado/i).first()).toBeVisible({ timeout: 15000 });
+    await page.getByRole("button", { name: /marcar entregue/i }).click();
+    await expect(page.getByText(/entregue/i).first()).toBeVisible({ timeout: 15000 });
+
+    // Avalia na loja: nasce pendente (não aparece) até a moderação.
+    await page.goto(`${STORE}/demo-e2e-produto`);
+    await page.getByRole("radio", { name: "Nota 5" }).click();
+    await page.getByLabel(/Título da avaliação/).fill("Ótimo produto");
+    await page.getByLabel(/Sua avaliação/).fill("Chegou rápido, qualidade excelente. Recomendo!");
+    await page.getByRole("button", { name: /enviar avaliação/i }).click();
+    await expect(page.getByText(/Avaliação enviada/)).toBeVisible({ timeout: 15000 });
+    await page.reload();
+    await expect(page.locator('section[aria-label="Avaliações de clientes"]')).not.toContainText("Ótimo produto");
+
+    // Modera no admin e confere publicada na PDP.
+    await page.goto(`${ADMIN}/reviews`);
+    await page.getByRole("button", { name: /^aprovar$/i }).first().click();
+    await expect(page.getByText(/aprovada e publicada/i)).toBeVisible({ timeout: 15000 });
+    await page.goto(`${STORE}/demo-e2e-produto`);
+    const section = page.locator('section[aria-label="Avaliações de clientes"]');
+    await expect(section).toContainText("Ótimo produto", { timeout: 30_000 });
+    await expect(section).toContainText("5,0 de 5");
+    await shot(page, "18-avaliacao-publicada");
+
+    // Duplicada do mesmo cliente é recusada com mensagem clara.
+    await page.goto(`${STORE}/demo-e2e-produto`);
+    await page.getByRole("radio", { name: "Nota 4" }).click();
+    await page.getByLabel(/Sua avaliação/).fill("Tentativa duplicada.");
+    await page.getByRole("button", { name: /enviar avaliação/i }).click();
+    await expect(page.getByText(/já avaliou este produto/i)).toBeVisible({ timeout: 15000 });
   });
 });

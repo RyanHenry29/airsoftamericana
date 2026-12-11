@@ -506,7 +506,7 @@ export default function OrderDetailPage() {
         <h1 className="sr-only">Pedido não encontrado</h1>
         <div className="admin-notice admin-notice--err" role="alert">
           {error || "Pedido não encontrado."}{" "}
-          <button type="button" onClick={() => void load()} className="underline font-bold">
+          <button type="button" disabled={loading} onClick={() => void load()} className="underline font-bold">
             Tentar de novo
           </button>{" "}
           <Link href="/orders" className="underline font-bold">

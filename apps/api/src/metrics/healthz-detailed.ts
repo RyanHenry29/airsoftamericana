@@ -42,10 +42,12 @@ async function checkDatabase(db: Db): Promise<HealthCheckStatus> {
       responseTimeMs: Date.now() - start,
     };
   } catch (error) {
+    // Público: mensagem fixa (erro real só no log do servidor — não vaza host/query).
+    console.error('[healthz] database check failed:', error);
     return {
       status: 'unhealthy',
       responseTimeMs: Date.now() - start,
-      error: error instanceof Error ? error.message : 'Database connection failed',
+      error: 'Database connection failed',
     };
   }
 }
@@ -63,10 +65,11 @@ async function checkApi(): Promise<HealthCheckStatus> {
       responseTimeMs: Date.now() - start,
     };
   } catch (error) {
+    console.error('[healthz] api check failed:', error);
     return {
       status: 'unhealthy',
       responseTimeMs: Date.now() - start,
-      error: error instanceof Error ? error.message : 'API check failed',
+      error: 'API check failed',
     };
   }
 }
@@ -87,10 +90,11 @@ async function checkGateway(db: Db): Promise<HealthCheckStatus> {
       detail: `enabled_gateways:${rows.length}`,
     };
   } catch (error) {
+    console.error('[healthz] gateway check failed:', error);
     return {
       status: 'unhealthy',
       responseTimeMs: Date.now() - start,
-      error: error instanceof Error ? error.message : 'Gateway check failed',
+      error: 'Gateway check failed',
     };
   }
 }
@@ -120,10 +124,11 @@ async function checkPaymentQueue(db: Db): Promise<HealthCheckStatus> {
       detail: `pending:${Number(r.pending)} stuck15m:${Number(r.stuck)} dead24h:${Number(r.dead24h)}`,
     };
   } catch (error) {
+    console.error('[healthz] payment queue check failed:', error);
     return {
       status: 'unhealthy',
       responseTimeMs: Date.now() - start,
-      error: error instanceof Error ? error.message : 'Payment queue check failed',
+      error: 'Payment queue check failed',
     };
   }
 }

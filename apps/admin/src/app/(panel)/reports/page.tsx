@@ -148,6 +148,7 @@ export default function ReportsPage() {
   }, [applied, load]);
 
   function apply() {
+    if (loading) return;
     if (period.from > period.to) {
       setError("A data inicial não pode ser depois da final.");
       return;
@@ -156,6 +157,7 @@ export default function ReportsPage() {
   }
 
   function preset(days: number) {
+    if (loading) return;
     const next = { from: shiftDays(today, -(days - 1)), to: today };
     setPeriod(next);
     setApplied(next);
@@ -185,19 +187,19 @@ export default function ReportsPage() {
       >
         <div className="field">
           <label htmlFor="rep-from">De</label>
-          <input id="rep-from" className="input" type="date" max={today} value={period.from} onChange={(e) => setPeriod({ ...period, from: e.target.value })} />
+          <input id="rep-from" className="input" type="date" max={today} disabled={loading} value={period.from} onChange={(e) => setPeriod({ ...period, from: e.target.value })} />
         </div>
         <div className="field">
           <label htmlFor="rep-to">Até</label>
-          <input id="rep-to" className="input" type="date" max={today} value={period.to} onChange={(e) => setPeriod({ ...period, to: e.target.value })} />
+          <input id="rep-to" className="input" type="date" max={today} disabled={loading} value={period.to} onChange={(e) => setPeriod({ ...period, to: e.target.value })} />
         </div>
-        <button type="submit" className="btn-primary px-6 py-2">
-          Aplicar período
+        <button type="submit" className="btn-primary px-6 py-2" disabled={loading}>
+          {loading ? "Carregando..." : "Aplicar período"}
         </button>
         <button
           type="button"
           className="btn-secondary px-4 py-2"
-          disabled={!data}
+          disabled={!data || loading}
           onClick={() => {
             if (!data) return;
             const rows: Array<Array<string | number | null>> = [
@@ -266,7 +268,7 @@ export default function ReportsPage() {
         </button>
         <div className="flex gap-2">
           {[7, 30, 90].map((days) => (
-            <button key={days} type="button" className="btn-secondary px-4 py-2" onClick={() => preset(days)}>
+            <button key={days} type="button" className="btn-secondary px-4 py-2" disabled={loading} onClick={() => preset(days)}>
               {days} dias
             </button>
           ))}
@@ -276,7 +278,7 @@ export default function ReportsPage() {
       {error ? (
         <p className="admin-notice admin-notice--err" role="alert">
           {error}{" "}
-          <button type="button" className="underline font-bold" onClick={() => void load(applied.from, applied.to)}>
+          <button type="button" className="underline font-bold" disabled={loading} onClick={() => void load(applied.from, applied.to)}>
             Tentar de novo
           </button>
         </p>

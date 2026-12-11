@@ -445,7 +445,7 @@ export default function BannersPage() {
                     <td className="p-3">
                       {isEditing ? (
                         <>
-                          <input className="input" value={form.title ?? b.title} onChange={e => setForm({ ...form, title: e.target.value })} />
+                          <input className="input" aria-label="Título do banner" value={form.title ?? b.title} onChange={e => setForm({ ...form, title: e.target.value })} />
                           <label className="font-mono text-[0.7rem] uppercase tracking-widest text-muted-foreground block mt-3 mb-1" htmlFor={`bn-alt-${b.id}`}>
                             Texto alternativo (obrigatório)
                           </label>

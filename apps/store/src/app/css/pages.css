@@ -766,12 +766,12 @@
 .checkout-stepper__item.is-current .checkout-stepper__num {
   color: #000; background: var(--primary); border-color: var(--primary);
 }
-.checkout-stepper__item.is-current .checkout-stepper__label { color: var(--fg); }
+.checkout-stepper__item.is-current .checkout-stepper__label { color: var(--foreground); }
 .checkout-stepper__item.is-done .checkout-stepper__num {
   color: var(--primary); border-color: color-mix(in srgb, var(--primary) 55%, var(--line));
   background: color-mix(in srgb, var(--primary) 10%, transparent);
 }
-.checkout-stepper__item.is-done .checkout-stepper__label { color: var(--fg); }
+.checkout-stepper__item.is-done .checkout-stepper__label { color: var(--foreground); }
 .checkout-stepper__item.is-done .checkout-stepper__line { background: color-mix(in srgb, var(--primary) 45%, var(--line)); }
 a.checkout-stepper__link:hover .checkout-stepper__label { color: var(--primary); }
 a.checkout-stepper__link:focus-visible { outline: 2px solid var(--primary); outline-offset: 4px; }

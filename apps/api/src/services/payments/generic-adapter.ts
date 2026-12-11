@@ -63,6 +63,8 @@ export class GenericPaymentAdapter implements PaymentAdapter {
           method,
           headers: { ...defaultHeaders, ...headers },
           body: body ? JSON.stringify(this.transformBody(body)) : undefined,
+          // Gateway não pode redirecionar o servidor para outro destino (SSRF via redirect).
+          redirect: 'error',
           signal: AbortSignal.timeout(timeoutMs),
         });
         if (response.status >= 500 && attempt < maxAttempts) {
@@ -200,7 +202,7 @@ export class GenericPaymentAdapter implements PaymentAdapter {
   }
 
   async capture(providerTransactionId: string, amountCents: number): Promise<CaptureResult> {
-    const path = (this.config.capturePath ?? '/payments').replace('{id}', providerTransactionId);
+    const path = (this.config.capturePath ?? '/payments').replace('{id}', () => encodeURIComponent(providerTransactionId));
     
     const response = await this.createRequest(path, 'PUT', {
       amount: amountCents / 100,
@@ -221,7 +223,7 @@ export class GenericPaymentAdapter implements PaymentAdapter {
   }
 
   async refund(providerTransactionId: string, amountCents: number): Promise<RefundResult> {
-    const path = (this.config.refundPath ?? '/payments').replace('{id}', providerTransactionId);
+    const path = (this.config.refundPath ?? '/payments').replace('{id}', () => encodeURIComponent(providerTransactionId));
     
     const response = await this.createRequest(path, 'PUT', {
       amount: amountCents / 100,
@@ -346,7 +348,7 @@ export class GenericPaymentAdapter implements PaymentAdapter {
   }
 
   async queryPayment(providerTransactionId: string): Promise<QueryPaymentResult> {
-    const path = (this.config.queryPath ?? '/payments').replace('{id}', providerTransactionId);
+    const path = (this.config.queryPath ?? '/payments').replace('{id}', () => encodeURIComponent(providerTransactionId));
 
     const response = await this.createRequest(path, 'GET');
 
@@ -372,7 +374,7 @@ export class GenericPaymentAdapter implements PaymentAdapter {
   async queryPaymentByOrder(orderId: string): Promise<QueryPaymentResult | null> {
     if (!this.config.orderIdField) return null;
     
-    const path = (this.config.queryByOrderPath ?? '/payments').replace('{id}', orderId);
+    const path = (this.config.queryByOrderPath ?? '/payments').replace('{id}', () => encodeURIComponent(orderId));
     
     const response = await this.createRequest(path, 'GET');
 

@@ -61,7 +61,7 @@ export function ProductCard({ product, settings, compact = false }: Props) {
             alt={product.images?.[0]?.alt ?? product.name}
             fill
             quality={82}
-            sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+            sizes="(max-width: 460px) 92vw, (max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
             className="pcard-img__el"
           />
         ) : (

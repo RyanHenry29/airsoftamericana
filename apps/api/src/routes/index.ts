@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { asc, and, count, desc, eq, gte, inArray, isNull, lt, ne, sql, sum } from "drizzle-orm";
-import { hashPassword, verifyPasswordDetailed } from "../lib/crypto.js";
+import { hashPassword, verifyPasswordDetailed, DUMMY_PASSWORD_HASH } from "../lib/crypto.js";
 import { randomUUID } from "node:crypto";
 import type { Db } from "../db/index.js";
 import { auditLogs, brands, cartItems, carts, categories, chargebacks, coupons, customerAddresses, customerAvatars, customers, inventory, inventoryMovements, newsletterSubscribers, orders, paymentEvents, payments, productImages, products, productVariants, users } from "../db/schema.js";
@@ -13,7 +13,7 @@ import { outboxNotify, loginNewDeviceBody } from "../services/outbox.js";
 import { sniffImageMime } from "../services/ai-assistant.js";
 import { schema } from "../db/index.js";
 import { appendProductHistory, canSeeCost } from "../services/product-history.js";
-import { authRateLimit, adminLoginRateLimitRule, loginRateLimitRule, registerRateLimitRule, forgotRateLimitRule } from "../middleware/authRateLimit.js";
+import { authRateLimit, adminLoginRateLimitRule, loginRateLimitRule, registerRateLimitRule, forgotRateLimitRule, couponRateLimitRule, newsletterRateLimitRule, shippingQuoteRateLimitRule, checkoutRateLimitRule } from "../middleware/authRateLimit.js";
 import type { Config } from "../config.js";
 import { registerSchema, loginSchema, adminCustomerSchema, checkoutSchema, cartItemSchema, orderStatusSchema, stockMovementSchema, productSchema, orderVolumeLimitsSchema, gatewayConfigSchema, chargebackStatusSchema, updateProfileSchema, savedAddressSchema, emailSchema, passwordSchema } from "@airsoft/shared";
 import {
@@ -80,15 +80,25 @@ function customerToken(req: {
   return undefined;
 }
 
-async function requireCustomer(req: {
-  headers: Record<string, string | undefined>;
-  cookies?: Record<string, string>;
-}): Promise<{ id: string } | null> {
+async function requireCustomer(
+  req: {
+    headers: Record<string, string | undefined>;
+    cookies?: Record<string, string>;
+  },
+  db: Db,
+): Promise<{ id: string } | null> {
   const token = customerToken(req);
   if (!token) return null;
   try {
     const payload = await verifyJwt(token);
     if (payload.type !== "customer") return null;
+    // Reset de senha revoga JWTs antigos (token_version maior no banco).
+    const [row] = await db
+      .select({ tokenVersion: customers.tokenVersion })
+      .from(customers)
+      .where(eq(customers.id, payload.sub))
+      .limit(1);
+    if (!row || (payload.tv ?? 0) !== (row.tokenVersion ?? 0)) return null;
     return { id: payload.sub };
   } catch {
     return null;
@@ -99,7 +109,7 @@ async function getCart(db: Db, req: {
   cookies?: Record<string, string>;
   headers: Record<string, string | undefined>;
 }) {
-  const customer = await requireCustomer(req as never);
+  const customer = await requireCustomer(req as never, db);
   let sessionKey = (req as { cookies?: Record<string, string> }).cookies?.["aa_cart"];
   if (customer) {
     const found = await db.select().from(carts).where(eq(carts.customerId, customer.id)).limit(1);
@@ -325,7 +335,7 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
     reply.send(await cartView(db, cart.id));
   });
 
-  app.post("/api/cart/coupon", async (request, reply) => {
+  app.post("/api/cart/coupon", { preHandler: authRateLimit(couponRateLimitRule) }, async (request, reply) => {
     const { code } = request.body as { code: string };
     const { cart } = await getCart(db, request as never);
     const view = await cartView(db, cart.id);
@@ -346,7 +356,7 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
   });
 
   // ---------------------------------------------------------- Frete + cupom
-  app.post("/api/shipping/quote", async (request, reply) => {
+  app.post("/api/shipping/quote", { preHandler: authRateLimit(shippingQuoteRateLimitRule) }, async (request, reply) => {
     const body = request.body as { zip: string; items?: { variantId: string; quantity: number }[]; subtotalCents?: number };
     const zip = (body.zip ?? "").replace(/\D/g, "");
     if (zip.length !== 8) {
@@ -383,7 +393,7 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
     });
   });
 
-  app.get("/api/coupons/validate", async (request, reply) => {
+  app.get("/api/coupons/validate", { preHandler: authRateLimit(couponRateLimitRule) }, async (request, reply) => {
     const q = request.query as Record<string, string | undefined>;
     const result = await validateCoupon(db, { code: q.code ?? "", subtotalCents: Number(q.subtotalCents ?? 0) || 0 });
     reply.send(result);
@@ -391,7 +401,7 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
 
   // ---------------------------------------------------------- Checkout + pedidos cliente
   // ---------------------------------------------------------- Newsletter
-  app.post("/api/newsletter", async (request, reply) => {
+  app.post("/api/newsletter", { preHandler: authRateLimit(newsletterRateLimitRule) }, async (request, reply) => {
     const body = request.body as { email?: string; source?: string };
     const email = (body.email ?? "").trim().toLowerCase();
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email) || email.length > 254) {
@@ -408,8 +418,8 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
     reply.send({ success: true });
   });
 
-  app.post("/api/checkout", async (request, reply) => {
-    const customer = await requireCustomer(request as never);
+  app.post("/api/checkout", { preHandler: authRateLimit(checkoutRateLimitRule) }, async (request, reply) => {
+    const customer = await requireCustomer(request as never, db);
     const parsed = checkoutSchema.safeParse(request.body);
     if (!parsed.success) {
       reply.status(400);
@@ -460,7 +470,7 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
   });
 
   app.post("/api/store/products/:slug/reviews", async (request, reply) => {
-    const customer = await requireCustomer(request as never);
+    const customer = await requireCustomer(request as never, db);
     if (!customer) {
       reply.status(401);
       reply.send({ error: { code: "unauthorized", message: "Entre para avaliar" } });
@@ -515,7 +525,7 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
   });
 
   app.post("/api/store/products/:slug/questions", async (request, reply) => {
-    const customer = await requireCustomer(request as never);
+    const customer = await requireCustomer(request as never, db);
     if (!customer) {
       reply.status(401);
       reply.send({ error: { code: "unauthorized", message: "Entre para perguntar" } });
@@ -555,7 +565,7 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
   });
 
   app.get("/api/orders", async (request, reply) => {
-    const customer = await requireCustomer(request as never);
+    const customer = await requireCustomer(request as never, db);
     if (!customer) {
       reply.status(401);
       reply.send({ error: { code: "unauthorized", message: "Não autenticado" } });
@@ -566,7 +576,7 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
   });
 
   app.get("/api/orders/:number", async (request, reply) => {
-    const customer = await requireCustomer(request as never);
+    const customer = await requireCustomer(request as never, db);
     if (!customer) {
       reply.status(401);
       reply.send({ error: { code: "unauthorized", message: "Não autenticado" } });
@@ -674,7 +684,7 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
         return;
       }
 
-      const token = await signJwt({ sub: customer.id, role: "customer", type: "customer" });
+      const token = await signJwt({ sub: customer.id, role: "customer", type: "customer", tv: customer.tokenVersion ?? 0 });
       reply.setCookie("aa_customer", token, customerCookie(60 * 60 * 24 * 7));
       await writeAudit(db, request, {
         action: "auth.register",
@@ -747,7 +757,7 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
   );
 
   // ---------------------------------------------------- Esqueci a senha (2/2)
-  app.post("/api/auth/reset-password", async (request, reply) => {
+  app.post("/api/auth/reset-password", { preHandler: authRateLimit(forgotRateLimitRule(config)) }, async (request, reply) => {
     const body = request.body as { token?: unknown; password?: unknown };
     const password = typeof body?.password === "string" ? body.password : "";
     const token = typeof body?.token === "string" ? body.token.trim() : "";
@@ -798,9 +808,12 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
       const { email, password, remember } = parsed.data;
       const found = await db.select().from(customers).where(eq(customers.email, email)).limit(1);
       const customer = found[0];
-      const { ok } = customer?.passwordHash
-        ? await verifyPasswordDetailed(password, customer.passwordHash)
-        : { ok: false };
+      // Dummy quando não existe/sem senha: tempo de resposta não enumera conta.
+      const verification = await verifyPasswordDetailed(password, customer?.passwordHash ?? DUMMY_PASSWORD_HASH);
+      if (customer?.id && verification.ok && verification.rehash) {
+        await db.update(customers).set({ passwordHash: verification.rehash }).where(eq(customers.id, customer.id));
+      }
+      const ok = verification.ok && !!customer?.passwordHash;
       if (!ok || !customer) {
         await writeAudit(db, request, {
           action: "auth.login.failed",
@@ -812,7 +825,7 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
         return;
       }
 
-      const token = await signJwt({ sub: customer.id, role: "customer", type: "customer" });
+      const token = await signJwt({ sub: customer.id, role: "customer", type: "customer", tv: customer.tokenVersion ?? 0 });
       // remember=false → cookie de sessão (sem Max-Age); default mantém 7 dias.
       reply.setCookie(
         "aa_customer",
@@ -858,7 +871,7 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
 
   // ------------------------------------------- Edição dos próprios dados (conta)
   app.put("/api/auth/me", async (request, reply) => {
-    const customer = await requireCustomer(request as never);
+    const customer = await requireCustomer(request as never, db);
     if (!customer) {
       reply.status(401);
       reply.send({ error: { code: "unauthorized", message: "Não autenticado" } });
@@ -896,7 +909,7 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
   const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
   app.get("/api/customer/addresses", async (request, reply) => {
-    const customer = await requireCustomer(request as never);
+    const customer = await requireCustomer(request as never, db);
     if (!customer) {
       reply.status(401);
       reply.send({ error: { code: "unauthorized", message: "Não autenticado" } });
@@ -911,7 +924,7 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
   });
 
   app.post("/api/customer/addresses", async (request, reply) => {
-    const customer = await requireCustomer(request as never);
+    const customer = await requireCustomer(request as never, db);
     if (!customer) {
       reply.status(401);
       reply.send({ error: { code: "unauthorized", message: "Não autenticado" } });
@@ -961,7 +974,7 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
   });
 
   app.put("/api/customer/addresses/:id", async (request, reply) => {
-    const customer = await requireCustomer(request as never);
+    const customer = await requireCustomer(request as never, db);
     if (!customer) {
       reply.status(401);
       reply.send({ error: { code: "unauthorized", message: "Não autenticado" } });
@@ -1020,7 +1033,7 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
   });
 
   app.delete("/api/customer/addresses/:id", async (request, reply) => {
-    const customer = await requireCustomer(request as never);
+    const customer = await requireCustomer(request as never, db);
     if (!customer) {
       reply.status(401);
       reply.send({ error: { code: "unauthorized", message: "Não autenticado" } });
@@ -1068,7 +1081,7 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
   // pela liberação transacional do serviço de pedidos. Pedido de outro
   // cliente e id inexistente respondem o mesmo 404 (anti-enumeração).
   app.post("/api/customer/orders/:id/cancel", async (request, reply) => {
-    const customer = await requireCustomer(request as never);
+    const customer = await requireCustomer(request as never, db);
     if (!customer) {
       reply.status(401);
       reply.send({ error: { code: "unauthorized", message: "Não autenticado" } });
@@ -1139,7 +1152,7 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
   const AVATAR_MAX_BYTES = 1024 * 1024;
 
   app.get("/api/customer/avatar", async (request, reply) => {
-    const customer = await requireCustomer(request as never);
+    const customer = await requireCustomer(request as never, db);
     if (!customer) {
       reply.status(401);
       reply.send({ error: { code: "unauthorized", message: "Não autenticado" } });
@@ -1162,7 +1175,7 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
   });
 
   app.post("/api/customer/avatar", { bodyLimit: 4 * 1024 * 1024 }, async (request, reply) => {
-    const customer = await requireCustomer(request as never);
+    const customer = await requireCustomer(request as never, db);
     if (!customer) {
       reply.status(401);
       reply.send({ error: { code: "unauthorized", message: "Não autenticado" } });
@@ -1211,7 +1224,7 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
   });
 
   app.delete("/api/customer/avatar", async (request, reply) => {
-    const customer = await requireCustomer(request as never);
+    const customer = await requireCustomer(request as never, db);
     if (!customer) {
       reply.status(401);
       reply.send({ error: { code: "unauthorized", message: "Não autenticado" } });
@@ -1354,7 +1367,7 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
         return;
       }
 
-      const token = await signJwt({ sub: customer.id, role: "customer", type: "customer" });
+      const token = await signJwt({ sub: customer.id, role: "customer", type: "customer", tv: customer.tokenVersion ?? 0 });
       reply.setCookie("aa_customer", token, customerCookie(60 * 60 * 24 * 7));
       await writeAudit(db, request, {
         action: created ? "auth.google_register" : "auth.google_login",
@@ -1391,9 +1404,7 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
     }
     const found = await db.select().from(users).where(eq(users.email, email)).limit(1);
     const user = found[0];
-    const verification = user?.passwordHash
-      ? await verifyPasswordDetailed(password, user.passwordHash)
-      : { ok: false as const };
+    const verification = await verifyPasswordDetailed(password, user?.passwordHash ?? DUMMY_PASSWORD_HASH);
     if (!user || !user.active || !verification.ok) {
       await registerFailure(db, keys);
       await writeAudit(db, request, {

@@ -7,6 +7,7 @@ import { adminJson, messageOf } from "../../../lib/api";
 import { useGateRedirect } from "../../../lib/useGate";
 import { Eye, EyeOff, Pencil, Star } from "lucide-react";
 import { Badge } from "../../../components/ui/badge";
+import { Skeleton } from "../../../components/ui/skeleton";
 
 type Variant = {
   id: string;
@@ -133,9 +134,9 @@ function ProductsInner() {
   if (loading) {
     return (
       <main className="px-6 pb-24">
-        <div className="grid grid-cols-1 gap-4">
-          <div className="h-20 bg-[#0a0a0a] border border-[#111]" />
-          <div className="h-20 bg-[#0a0a0a] border border-[#111]" />
+        <div className="grid grid-cols-1 gap-4" role="status" aria-busy="true" aria-label="Carregando produtos">
+          <Skeleton className="h-20 w-full" />
+          <Skeleton className="h-20 w-full" />
         </div>
       </main>
     );
@@ -151,6 +152,9 @@ function ProductsInner() {
           Erro ao carregar
         </h1>
         <p className="text-muted-foreground font-mono text-xs mb-10 max-w-md mx-auto">{error}</p>
+        <button type="button" className="btn-primary px-8 py-3" disabled={loading} onClick={() => void load()}>
+          Tentar de novo
+        </button>
       </main>
     );
   }

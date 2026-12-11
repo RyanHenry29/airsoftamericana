@@ -7,10 +7,41 @@
 
 import { z } from 'zod';
 
+/**
+ * Anti-SSRF para a baseUrl do gateway genérico: o servidor busca essa URL
+ * em nome da loja. Só https público — nada de localhost, IP privado/
+ * reservado/link-local (incl. metadata 169.254.169.254) nem userinfo.
+ * Quem define a baseUrl é admin (settings:update); isto é defesa em
+ * profundidade contra conta privilegiada comprometida e erro de config.
+ */
+function isPrivateHostname(hostname: string): boolean {
+  const h = hostname.toLowerCase();
+  if (h === 'localhost' || h.endsWith('.localhost') || h.endsWith('.local') || h.endsWith('.internal') || h.endsWith('.intranet')) return true;
+  const v4 = h.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (v4) {
+    const a = Number(v4[1]); const b = Number(v4[2]);
+    return a === 0 || a === 10 || a === 127 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 169 && b === 254) || a >= 224;
+  }
+  if (h.includes(':')) {
+    const clean = h.replace(/^\[|\]$/g, '');
+    return clean === '::1' || clean.startsWith('fe8') || clean.startsWith('fe9') || clean.startsWith('fea') || clean.startsWith('feb') || clean.startsWith('fc') || clean.startsWith('fd');
+  }
+  return false;
+}
+
+function isSafeGatewayBaseUrl(value: string): boolean {
+  try {
+    const u = new URL(value);
+    return u.protocol === 'https:' && !u.username && !u.password && !isPrivateHostname(u.hostname);
+  } catch {
+    return false;
+  }
+}
+
 export const GenericGatewayConfigSchema = z.object({
   // Básico
   provider: z.string().min(1, 'Nome do provider é obrigatório'),
-  baseUrl: z.string().url('URL base deve ser um URL válido'),
+  baseUrl: z.string().url('URL base deve ser um URL válido').refine(isSafeGatewayBaseUrl, 'URL base precisa ser https pública (sem host local/privado)'),
   apiKey: z.string().min(1, 'API Key é obrigatório'),
   accountId: z.string().optional(),
   
@@ -60,7 +91,7 @@ export const GenericGatewayConfigSchema = z.object({
  */
 export const GatewayTestSchema = z.object({
   provider: z.string().min(1),
-  baseUrl: z.string().url(),
+  baseUrl: z.string().url().refine(isSafeGatewayBaseUrl, 'URL base precisa ser https pública (sem host local/privado)'),
   apiKey: z.string().min(1),
   testEndpoint: z.string().optional(),
 });

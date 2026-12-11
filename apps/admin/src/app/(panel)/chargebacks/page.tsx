@@ -58,6 +58,8 @@ function ChargebacksInner() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const [exportingId, setExportingId] = useState<string | null>(null);
+  const [openingId, setOpeningId] = useState<string | null>(null);
   const [detail, setDetail] = useState<Detail | null>(null);
   const [evForm, setEvForm] = useState({ kind: "documento", label: "", fileUrl: "" });
   useGateRedirect(failure);
@@ -84,6 +86,8 @@ function ChargebacksInner() {
   useEffect(() => { load(); }, [load]);
 
   async function openDetail(id: string) {
+    if (openingId) return;
+    setOpeningId(id);
     setError(""); setNotice("");
     try {
       const d = await adminJson<Detail>(`/api/admin/chargebacks/${id}`);
@@ -91,6 +95,8 @@ function ChargebacksInner() {
     } catch (e) {
       setFailure(e);
       setError(messageOf(e, "Falha ao carregar detalhe do chargeback."));
+    } finally {
+      setOpeningId(null);
     }
   }
 
@@ -128,6 +134,8 @@ function ChargebacksInner() {
   }
 
   async function exportPdf(id: string) {
+    if (exportingId) return;
+    setExportingId(id);
     setError(""); setNotice("");
     try {
       const res = await fetch(`${API_URL}/api/admin/chargebacks/${id}/export`, { credentials: "include" });
@@ -145,6 +153,8 @@ function ChargebacksInner() {
       setNotice("PDF de evidências exportado.");
     } catch (e) {
       setError(messageOf(e, "Falha ao exportar PDF."));
+    } finally {
+      setExportingId(null);
     }
   }
 
@@ -180,10 +190,15 @@ function ChargebacksInner() {
         </p>
       ) : null}
       {error ? (
-        <p className="admin-notice admin-notice--err" role="alert">{error}</p>
+        <p className="admin-notice admin-notice--err" role="alert">
+          {error}{" "}
+          <button type="button" className="underline font-bold" disabled={loading} onClick={() => void load()}>
+            Tentar de novo
+          </button>
+        </p>
       ) : null}
       {notice ? (
-        <p className="admin-notice admin-notice--ok">{notice}</p>
+        <p className="admin-notice admin-notice--ok" role="status">{notice}</p>
       ) : null}
 
       {items.length === 0 ? (
@@ -224,8 +239,8 @@ function ChargebacksInner() {
                   <td className="p-3 font-mono text-[0.75rem] text-muted-foreground">{c.respondBy ? new Date(c.respondBy).toLocaleDateString("pt-BR") : "—"}</td>
                   <td className="p-3">
                     <div className="flex flex-wrap gap-2">
-                      <button type="button" className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#333] text-white" onClick={() => openDetail(c.id)}>Detalhar</button>
-                      <button type="button" className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#8bcf16]/50 text-[#8bcf16]" onClick={() => exportPdf(c.id)}>PDF</button>
+                      <button type="button" className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#333] text-white" onClick={() => openDetail(c.id)} disabled={openingId !== null}>{openingId === c.id ? "Abrindo..." : "Detalhar"}</button>
+                      <button type="button" className="font-mono text-[0.75rem] uppercase font-bold py-1 px-3 border border-[#8bcf16]/50 text-[#8bcf16]" onClick={() => exportPdf(c.id)} disabled={exportingId !== null}>{exportingId === c.id ? "Gerando..." : "PDF"}</button>
                     </div>
                   </td>
                 </tr>
@@ -308,7 +323,7 @@ function ChargebacksInner() {
               </div>
               <div className="md:col-span-4">
                 <button type="submit" className="btn-primary px-5 py-2" disabled={busy}>{busy ? "Salvando…" : "Adicionar evidência"}</button>
-                <button type="button" className="font-mono text-xs underline text-[#8bcf16] ml-4" onClick={() => exportPdf(detail.chargeback.id)}>Exportar PDF</button>
+                <button type="button" className="font-mono text-xs underline text-[#8bcf16] ml-4" onClick={() => exportPdf(detail.chargeback.id)} disabled={exportingId !== null}>{exportingId === detail.chargeback.id ? "Gerando PDF..." : "Exportar PDF"}</button>
               </div>
             </form>
           </div>

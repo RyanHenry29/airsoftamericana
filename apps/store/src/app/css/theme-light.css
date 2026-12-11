@@ -216,3 +216,7 @@
 :root[data-theme="light"] .conta-order__status[data-status="entregue"],
 :root[data-theme="light"] .omodal__added,
 :root[data-theme="light"] .pcard-notify__msg { color: #15803d; }
+:root[data-theme="light"] .buy__sel-pix { color: var(--primary-strong); }
+:root[data-theme="light"] .buy__stock.is-out,
+:root[data-theme="light"] .qv__stock.is-out,
+:root[data-theme="light"] .qv__opt.is-out span:last-child { color: #b91c1c; }

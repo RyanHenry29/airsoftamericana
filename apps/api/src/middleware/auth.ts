@@ -6,7 +6,9 @@ import { config } from "../config.js";
 import { validateSession } from "../services/sessions.js";
 import { normalizeRole } from "../lib/rbac.js";
 import { cloudflareAccessGuard } from "../lib/cloudflareAccess.js";
+import { eq } from "drizzle-orm";
 import type { Db } from "../db/index.js";
+import { schema } from "../db/index.js";
 
 const secret = new TextEncoder().encode(config.JWT_SECRET);
 
@@ -14,11 +16,18 @@ export interface JwtPayload {
   sub: string;
   role: string;
   type: "access" | "customer";
+  /** Versão do token de cliente (customers.token_version); ausente = 0 (tokens antigos). */
+  tv?: number;
 }
 
 function toJwtPayload(payload: unknown): JwtPayload {
-  const p = payload as { sub?: string; role?: string; type?: string };
-  return { sub: p.sub || "", role: p.role || "operator", type: (p.type as any) || "access" };
+  const p = payload as { sub?: string; role?: string; type?: string; tv?: unknown };
+  return {
+    sub: p.sub || "",
+    role: p.role || "operator",
+    type: (p.type as any) || "access",
+    tv: typeof p.tv === "number" && Number.isInteger(p.tv) ? p.tv : 0,
+  };
 }
 
 /** JWT mantido apenas para clientes (aa_customer). Admin usa sessão em banco. */
@@ -109,7 +118,21 @@ export async function customerAuthMiddleware(request: FastifyRequest): Promise<v
   if (!token) return;
   try {
     const payload = await verifyJwt(token);
-    if (payload.type === "customer") (request as any).customer = { id: payload.sub };
+    if (payload.type !== "customer") return;
+    const db = dbOf(request);
+    if (!db) {
+      (request as any).customer = { id: payload.sub };
+      return;
+    }
+    // Token revogado no reset de senha (token_version maior) vira guest aqui.
+    const [row] = await db
+      .select({ tokenVersion: schema.customers.tokenVersion })
+      .from(schema.customers)
+      .where(eq(schema.customers.id, payload.sub))
+      .limit(1);
+    if (row && (payload.tv ?? 0) === (row.tokenVersion ?? 0)) {
+      (request as any).customer = { id: payload.sub };
+    }
   } catch {
     // token inválido = guest
   }

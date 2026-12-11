@@ -56,6 +56,15 @@ export async function verifyPasswordDetailed(plain: string, hash: string): Promi
   }
 }
 
+/**
+ * Hash argon2id de uma senha aleatória descartada — usado nos logins quando
+ * a conta não existe ou não tem senha (Google), para o tempo de resposta
+ * não revelar existência da conta. A guarda `customer?.passwordHash` nos
+ * chamadores garante que este ramo nunca autentica.
+ */
+export const DUMMY_PASSWORD_HASH =
+  "$argon2id$v=19$m=65536,t=3,p=4$lKHFFYKqJ9aJDgq2F+4Bmw$x61wSG0G2J2Mx4MKH45hbaLksU3ieyVvBcyI47sg/6Y";
+
 /** Compat: boolean simples (sem rehash). Preferir verifyPasswordDetailed no login. */
 export async function verifyPassword(plain: string, hash: string): Promise<boolean> {
   return (await verifyPasswordDetailed(plain, hash)).ok;

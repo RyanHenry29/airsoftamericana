@@ -49,7 +49,7 @@
      home para baixo — entra em contain sobre o fundo desfoque.
      O aspect-ratio cobre só o primeiro quadro, antes da medição. */
   height: var(--hero-stage-h, auto);
-  aspect-ratio: 8 / 3;
+  aspect-ratio: var(--hero-ar, 8 / 3);
   min-height: 220px;
   max-height: min(72svh, 720px);
   overflow: hidden;
@@ -116,10 +116,12 @@
   .hero-carousel__img { object-fit: contain; }
   .hero-carousel__media[data-fit="cover"] .hero-carousel__img {
     object-fit: cover;
-    object-position: 68% 50% !important;
+    /* Sem !important: o object-position inline (ponto focal do admin)
+       vence quando definido; sem focal, vale este enquadramento. */
+    object-position: 68% 50%;
   }
   /* Com arte de celular própria, o enquadramento é o da arte: centro. */
-  .hero-carousel__media[data-mobile-art] .hero-carousel__img { object-position: 50% 50% !important; }
+  .hero-carousel__media[data-mobile-art] .hero-carousel__img { object-position: 50% 50%; }
   .hero-carousel__head {
     position: absolute;
     left: 0;

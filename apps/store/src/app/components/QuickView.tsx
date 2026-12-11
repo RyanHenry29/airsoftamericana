@@ -52,7 +52,13 @@ export function QuickView({ product, settings, onClose }: Props) {
       const last = items[items.length - 1];
       if (!first || !last) return;
       const active = document.activeElement;
-      if (e.shiftKey && (active === first || active === panel)) {
+      const inside = items.includes(active as HTMLElement);
+      if (!inside && active !== panel) {
+        // Foco vazou para fora do dialog (clique em área não focável etc.):
+        // traz de volta em vez de deixar o Tab navegar o fundo.
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+      } else if (e.shiftKey && (active === first || active === panel)) {
         e.preventDefault();
         last.focus();
       } else if (!e.shiftKey && active === last) {
@@ -97,6 +103,7 @@ export function QuickView({ product, settings, onClose }: Props) {
         role="dialog"
         aria-modal="true"
         aria-label={`Espiar ${product.name}`}
+        tabIndex={-1}
       >
         <header className="qv__head">
           <span className="qv__kicker">ESPIAR</span>

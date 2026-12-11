@@ -238,6 +238,43 @@ h1, h2, h3, h4, p, a, li, span {
 .checkout-stickybar,
 .buy-stickybar { display: none; }
 
+/* 901–1024px: o checkout já colapsa para 1 coluna (layout.css), mas a
+   stickybar só nascia em ≤900px — o resumo/submit ficava enterrado após o
+   formulário inteiro. A barra do checkout acompanha a coluna até 1024px. */
+@media (max-width: 1024px) and (min-width: 901px) {
+  .checkout-stickybar {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    justify-content: space-between;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 60;
+    background: var(--card);
+    border-top: 1px solid var(--border);
+    padding: 0.65rem 1rem calc(0.65rem + env(safe-area-inset-bottom, 0px));
+  }
+  .checkout-stickybar__label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--muted-foreground);
+  }
+  .checkout-stickybar__label strong {
+    font-family: var(--font-display);
+    font-size: 1.25rem;
+    letter-spacing: 0;
+    color: var(--foreground);
+  }
+  .checkout-stickybar__btn { flex: 1; max-width: 240px; min-height: 48px; justify-content: center; }
+}
+
 @media (max-width: 900px) {
   /* Header em duas linhas limpas: marca + ações/burger na primeira (busca
      desce inteira); sem linha órfã do hambúrguer. */

@@ -199,6 +199,9 @@ export const customers = pgTable(
     name: varchar("name", { length: 120 }).notNull(),
     email: varchar("email", { length: 254 }).notNull(),
     passwordHash: text("password_hash"),
+    // Versão do token JWT de cliente: reset de senha incrementa e invalida
+    // todos os JWTs emitidos antes (stateless não revoga sem isto).
+    tokenVersion: integer("token_version").notNull().default(0),
     cpf: varchar("cpf", { length: 11 }),
     phone: varchar("phone", { length: 20 }),
     bornAt: timestamp("born_at", { withTimezone: true }),
