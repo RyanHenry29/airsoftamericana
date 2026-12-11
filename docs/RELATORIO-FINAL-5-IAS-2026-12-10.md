@@ -168,6 +168,18 @@ Verificações feitas nesta frente: `npm run verify` verde na rodada do `0008607
 
 Pendências que **não** são desta frente: DNS `admin.`/`api.` (NXDOMAIN, valores na Hostgator), credenciais de gateway/Resend, saldo real dos produtos e mídia legada — detalhados na §6. Deploy/push desta frente: **não executado** nesta sessão; publicar exige `--force` na Vercel (ver §2) e, para o domínio próprio, o DNS do lojista.
 
+### Anexo SMITH (2) — PGlite local abortando (2026-12-10)
+
+O `dev:api` local (PGlite/WASM) passou a abortar **toda** query com
+`Aborted(). Build with -sASSERTIONS for more info.` — atinge settings, home,
+categorias, produto, carrinho e login, ou seja, é falha do motor local
+(processo reiniciado no meio), **não** das rotas. Sintoma: o processo sobe,
+o `/healthz` responde, mas qualquer SELECT morre. Cura conhecida: encerrar
+**só** o listener da API (`:4000`) e subir de novo uma única vez (o lock em
+`apps/api/data/.pglite.lock` bloqueia a segunda instância). **Não derrubei
+processo nenhum** para não derrubar o trabalho das outras IAs. Em produção
+(Postgres/Supabase) este sintoma não se aplica.
+
 ---
 
 ## 9. Estado do repositório no encerramento
