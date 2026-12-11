@@ -1129,3 +1129,11 @@ h1, h2, h3 { text-transform: uppercase; letter-spacing: 0.02em; font-weight: 900
   .image-picker__btn { width: 44px; height: 44px; }
 }
 :root[data-theme="light"] .field .hint { color: var(--muted-foreground); }
+
+/* Sidebar sem barra de rolagem visível: a navegação rola com a roda/trackpad
+   (e some no mobile), mas aquela faixa branca nativa não combina com o tema. */
+.admin-nav {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.admin-nav::-webkit-scrollbar { display: none; }
