@@ -1,0 +1,87 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# Espelha o gate canônico do repo (`npm run verify` na raiz): typecheck dos 4
+# projetos + testes shared/api + suíte raiz + locks de teste. Os testes da API
+# rodam sobre PGlite embutido (NODE_ENV=test) — nenhum Postgres externo.
+# Deploy NÃO é job aqui: não há Dockerfile no repo (deploy é via Vercel);
+# um job docker anterior falharia sempre e foi removido.
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      JWT_SECRET: ci-test-secret-nao-usar-fora-do-ci
+      GATEWAY_SECRETS_KEY: ci-test-gateway-secrets-key-nao-usar-fora-do-ci
+      CSRF_ENFORCE: "true"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Security audit (informational)
+        run: npm audit --audit-level=high
+        continue-on-error: true
+
+      - name: Verify (typecheck + shared/api tests + root suite + test locks)
+        run: npm run verify
+
+      - name: Admin tests
+        run: npm test --workspace=@airsoft/admin
+
+  e2e:
+    # E2E Playwright completo (API PGlite isolada + Admin + Loja em dev).
+    # Verificado localmente em 2026-12-10: 25/25 (api/admin/store specs);
+    # warm-up de rotas evita cold-compile do Next no primeiro teste.
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      JWT_SECRET: ci-test-secret-nao-usar-fora-do-ci
+      GATEWAY_SECRETS_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      OTEL_ENABLED: "false"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+
+      - name: Seed E2E (PGlite isolado, banco do zero)
+        env:
+          NODE_ENV: development
+          PGLITE_DIR: ${{ github.workspace }}/data-e2e
+        run: |
+          npx tsx apps/api/src/cli/e2e-seed.ts > seed.log 2>&1
+          node -e "const fs=require('fs');const raw=fs.readFileSync('seed.log','utf8');const j=JSON.parse(raw.slice(raw.indexOf('{'),raw.lastIndexOf('}')+1));fs.appendFileSync(process.env.GITHUB_ENV,Object.entries(j).map(([k,v])=>k+'='+v).join('\n')+'\nE2E_READY=1\nE2E_API_URL=http://localhost:4000\nE2E_ADMIN_URL=http://localhost:3001\nE2E_STORE_URL=http://localhost:3000\n')"
+
+      - name: Subir API + Admin + Loja e aguardar prontidão
+        env:
+          NODE_ENV: test
+          PGLITE_DIR: ${{ github.workspace }}/data-e2e
+          NEXT_PUBLIC_API_URL: http://localhost:4000
+        run: |
+          npx tsx apps/api/src/cli.ts > api.log 2>&1 &
+          npm run dev --workspace=@airsoft/admin > admin.log 2>&1 &
+          npm run dev --workspace=@airsoft/store > store.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://localhost:4000/healthz && break; sleep 3; done
+          for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:3001/login && break; sleep 3; done
+          for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:3000/ && break; sleep 3; done
+          curl -sf http://localhost:4000/healthz && curl -sf -o /dev/null http://localhost:3001/login && curl -sf -o /dev/null http://localhost:3000/catalogo
+
+      - name: Playwright (E2E completo)
+        run: npx playwright test --config playwright.config.ts --reporter=list
