@@ -65,8 +65,8 @@ Admin local do seed: `admin@airsoftamericana.com.br` / `Admin123!` (só dev). O 
 
 Produção **nunca** usa `db:seed` (catálogo/dados `[DEMO]` e senha fixa de dev). Produção usa o bootstrap de produção (`apps/api/src/cli/bootstrap-prod.ts`, via `npm run db:bootstrap -w @airsoft/api`), que migra o Postgres, semeia só dados reais de operação e gera a senha do admin uma única vez (impressa no console). Env obrigatórias em produção: `DATABASE_URL`, `DATABASE_URL_RUNTIME` (pooler Supabase em transaction mode, porta 6543), `JWT_SECRET`, `GATEWAY_SECRETS_KEY` (32 bytes em base64) e `STORE_URL`/`ADMIN_URL` HTTPS públicas — ver `.env.example`; sem qualquer uma, a API recusa subir.
 
-Windows (atalhos): `iniciar.bat` sobe API + loja + admin e abre o navegador;
-`scripts\windows\fechar.bat` encerra as três portas.
+Para subir os três serviços em dev: `npm run dev:api`, `npm run dev:store` e
+`npm run dev:admin` (três terminais); `scripts\windows\fechar.bat` encerra as três portas.
 
 ## Testes
 
