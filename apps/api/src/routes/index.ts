@@ -27,7 +27,7 @@ import {
 } from "../services/password-reset.js";
 import { handleCheckout } from "../services/checkout.js";
 import { transitionOrder, transitionOrderInTx, getOrderDetailForCustomer } from "../services/orders.js";
-import { createReview, listApprovedReviews, getReviewAggregate } from "../services/reviews.js";
+import { createReview, listApprovedReviews, getReviewAggregate, getReviewEligibility } from "../services/reviews.js";
 import { createQuestion, listApprovedQuestions } from "../services/questions.js";
 import { validateCoupon } from "../services/coupons.js";
 import { resolveShippingOptions } from "../services/shipping/quote.js";
@@ -466,7 +466,19 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
       return;
     }
     const [reviews, aggregate] = await Promise.all([listApprovedReviews(db, prod.id), getReviewAggregate(db, prod.id)]);
-    reply.send({ reviews, average: aggregate.average, count: aggregate.count });
+    // Para o formulário da PDP (chamada do navegador, com sessão): avisa
+    // antes do envio se ESTE cliente pode avaliar ESTE produto. Anônimo
+    // não recebe o campo (resposta pública segue idêntica).
+    const viewerCustomer = await requireCustomer(request as never, db);
+    const viewer = viewerCustomer
+      ? await getReviewEligibility(db, { customerId: viewerCustomer.id, productId: prod.id })
+      : null;
+    reply.send({
+      reviews,
+      average: aggregate.average,
+      count: aggregate.count,
+      ...(viewer ? { viewer: { eligible: viewer.eligible, alreadyReviewed: viewer.alreadyReviewed } } : {}),
+    });
   });
 
   app.post("/api/store/products/:slug/reviews", async (request, reply) => {

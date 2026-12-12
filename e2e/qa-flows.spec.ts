@@ -536,11 +536,8 @@ test.describe.serial("QA fluxos reais", () => {
     await expect(section).toContainText("5,0 de 5");
     await shot(page, "18-avaliacao-publicada");
 
-    // Duplicada do mesmo cliente é recusada com mensagem clara.
+    // Já avaliou: a própria PDP avisa de antemão (elegibilidade por produto).
     await page.goto(`${STORE}/demo-e2e-produto`);
-    await page.getByRole("radio", { name: "Nota 4" }).click();
-    await page.getByLabel(/Sua avaliação/).fill("Tentativa duplicada.");
-    await page.getByRole("button", { name: /enviar avaliação/i }).click();
-    await expect(page.getByText(/já avaliou este produto/i)).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText(/você já avaliou este produto/i)).toBeVisible({ timeout: 15000 });
   });
 });

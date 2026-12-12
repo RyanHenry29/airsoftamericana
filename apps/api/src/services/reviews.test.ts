@@ -6,7 +6,7 @@ import crypto from "node:crypto";
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "../db/index.js";
 import { migrate } from "../db/migrate.js";
-import { createReview, listApprovedReviews, getReviewAggregate } from "./reviews.js";
+import { createReview, listApprovedReviews, getReviewAggregate, getReviewEligibility } from "./reviews.js";
 
 let db: any;
 const RUN = `${Date.now()}`;
@@ -102,6 +102,55 @@ describe("avaliações de compradores (PDP-04)", () => {
     await expect(
       createReview(db, { productId: prod.id, customerId: buyer.id, rating: 5, body: "Segunda avaliação" }),
     ).rejects.toMatchObject({ code: "already_reviewed" });
+  });
+
+  it("elegibilidade é por produto: comprou só X → Y recusado; comprou Y também → os dois liberam", async () => {
+    const { prod: prodX, buyer } = await seedBuyer();
+    const [cat] = await db.select().from(schema.categories).limit(1);
+    const [prodY] = await db
+      .insert(schema.products)
+      .values({ name: "Produto Y", slug: `prod-y-${RUN}-${crypto.randomUUID().slice(0, 6)}`, categoryId: cat.id, published: true, condicao: "novo" })
+      .returning();
+    const [variantY] = await db
+      .insert(schema.productVariants)
+      .values({ productId: prodY.id, sku: `REVY-${RUN}-${crypto.randomUUID().slice(0, 6)}`, name: "Unico", priceCents: 12000, active: true })
+      .returning();
+
+    // Comprou só X: X liberado, Y recusado.
+    expect(await getReviewEligibility(db, { customerId: buyer.id, productId: prodX.id })).toMatchObject({ eligible: true, alreadyReviewed: false });
+    expect(await getReviewEligibility(db, { customerId: buyer.id, productId: prodY.id })).toMatchObject({ eligible: false, alreadyReviewed: false });
+    await expect(
+      createReview(db, { productId: prodY.id, customerId: buyer.id, rating: 5, body: "Não comprei este" }),
+    ).rejects.toThrow(/compr/);
+    const revX = await createReview(db, { productId: prodX.id, customerId: buyer.id, rating: 5, body: "X entregue, ótimo." });
+    expect(revX.status).toBe("pendente");
+    expect(await getReviewEligibility(db, { customerId: buyer.id, productId: prodX.id })).toMatchObject({ alreadyReviewed: true });
+
+    // Comprou Y também (pedido entregue separado): Y libera; X segue uma só.
+    const [order2] = await db
+      .insert(schema.orders)
+      .values({
+        number: `AA-${RUN.slice(-6)}-${String(Math.floor(100000 + Math.random() * 900000))}`,
+        customerId: buyer.id,
+        status: "entregue",
+        subtotalCents: 12000,
+        totalCents: 12000,
+        addressJson: {},
+      })
+      .returning();
+    await db.insert(schema.orderItems).values({
+      id: crypto.randomUUID(),
+      orderId: order2.id,
+      variantId: variantY.id,
+      sku: variantY.sku,
+      name: "Produto Y",
+      quantity: 1,
+      unitPriceCents: 12000,
+      totalCents: 12000,
+    });
+    expect(await getReviewEligibility(db, { customerId: buyer.id, productId: prodY.id })).toMatchObject({ eligible: true, alreadyReviewed: false });
+    const revY = await createReview(db, { productId: prodY.id, customerId: buyer.id, rating: 4, body: "Y também entregue." });
+    expect(revY.status).toBe("pendente");
   });
 
   it("após aprovação, entra na lista (só primeiro nome) e no agregado", async () => {

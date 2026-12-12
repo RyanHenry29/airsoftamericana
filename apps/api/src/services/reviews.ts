@@ -57,18 +57,15 @@ export async function getReviewAggregate(db: Db, productId: string): Promise<{ c
   return { count, average: count > 0 ? Math.round(Number(row?.average ?? 0) * 10) / 10 : 0 };
 }
 
-export async function createReview(
+/**
+ * Elegibilidade por produto: só quem tem pedido ENTREGUE contendo ESTE
+ * produto pode avaliar ESTE produto. Comprou X → só X; comprou X e Y
+ * (no mesmo pedido ou em pedidos diferentes) → os dois liberam.
+ */
+export async function getReviewEligibility(
   db: Db,
-  input: { productId: string; customerId: string; rating: number; title?: string; body: string },
-) {
-  if (!Number.isInteger(input.rating) || input.rating < 1 || input.rating > 5) {
-    throw badRequest("review_rating", "A nota precisa ser de 1 a 5.");
-  }
-  const body = input.body.trim();
-  if (body.length < 3) throw badRequest("review_body", "Escreva um pouco sobre o produto.");
-  const title = input.title?.trim() ? input.title.trim().slice(0, 120) : null;
-
-  // Só comprador com pedido entregue contendo o produto avalia (PDP-04).
+  input: { customerId: string; productId: string },
+): Promise<{ eligible: boolean; orderId: string | null; alreadyReviewed: boolean }> {
   const [purchase] = await db
     .select({ orderId: schema.orders.id })
     .from(schema.orders)
@@ -82,9 +79,39 @@ export async function createReview(
       ),
     )
     .limit(1);
-  if (!purchase) {
+  const [mine] = await db
+    .select({ id: schema.productReviews.id })
+    .from(schema.productReviews)
+    .where(
+      and(
+        eq(schema.productReviews.customerId, input.customerId),
+        eq(schema.productReviews.productId, input.productId),
+      ),
+    )
+    .limit(1);
+  return {
+    eligible: Boolean(purchase),
+    orderId: purchase?.orderId ?? null,
+    alreadyReviewed: Boolean(mine),
+  };
+}
+
+export async function createReview(
+  db: Db,
+  input: { productId: string; customerId: string; rating: number; title?: string; body: string },
+) {
+  if (!Number.isInteger(input.rating) || input.rating < 1 || input.rating > 5) {
+    throw badRequest("review_rating", "A nota precisa ser de 1 a 5.");
+  }
+  const body = input.body.trim();
+  if (body.length < 3) throw badRequest("review_body", "Escreva um pouco sobre o produto.");
+  const title = input.title?.trim() ? input.title.trim().slice(0, 120) : null;
+
+  const eligibility = await getReviewEligibility(db, input);
+  if (!eligibility.eligible || !eligibility.orderId) {
     throw forbidden("Só quem comprou e recebeu este item pode avaliar.");
   }
+  const purchase = { orderId: eligibility.orderId };
 
   const [created] = await db
     .insert(schema.productReviews)

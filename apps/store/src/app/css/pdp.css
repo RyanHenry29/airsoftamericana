@@ -322,6 +322,7 @@
 .pdp__review-body { margin: 0; color: #f4f5f2; line-height: 1.6; font-size: 0.95rem; }
 .pdp__review-form { display: flex; flex-direction: column; gap: 0.6rem; max-width: 560px; }
 .pdp__review-form-title { margin: 0; font-family: var(--font-mono); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.14em; color: var(--dim); }
+.pdp__review-hint { margin: 0; font-size: 0.85rem; color: var(--muted-foreground); }
 .pdp__stars { display: flex; gap: 0.25rem; }
 /* Alvo de toque de 44px sem aumentar a estrela desenhada: o padding amplia o
    alvo e a margem negativa devolve o espaço original no layout. */

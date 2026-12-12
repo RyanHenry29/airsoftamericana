@@ -3,7 +3,7 @@
 // nasce pendente e só aparece na página após moderação no admin.
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { API_URL } from "../lib/store";
 
 export function ReviewForm({ slug }: { slug: string }) {
@@ -12,6 +12,40 @@ export function ReviewForm({ slug }: { slug: string }) {
   const [body, setBody] = useState("");
   const [state, setState] = useState<"idle" | "sending" | "done" | "error">("idle");
   const [message, setMessage] = useState("");
+  // Elegibilidade por produto (resposta do GET com sessão): só quem tem
+  // pedido ENTREGUE contendo ESTE produto pode avaliar este produto.
+  const [gate, setGate] = useState<{ eligible: boolean; alreadyReviewed: boolean } | null>(null);
+  const [gateChecked, setGateChecked] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    fetch(`${API_URL}/api/store/products/${encodeURIComponent(slug)}/reviews`, { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (!alive) return;
+        setGate(j?.viewer ?? null);
+        setGateChecked(true);
+      })
+      .catch(() => {
+        // Falha de rede: fail-open para o comportamento antigo (o servidor
+        // continua sendo quem decide no envio).
+        if (!alive) return;
+        setGate({ eligible: true, alreadyReviewed: false });
+        setGateChecked(true);
+      });
+    return () => { alive = false; };
+  }, [slug]);
+
+  const locked = !gateChecked || !gate?.eligible || gate.alreadyReviewed;
+  const gateHint = !gateChecked
+    ? "Verificando sua compra…"
+    : gate?.alreadyReviewed
+      ? "Você já avaliou este produto — obrigado pela contribuição!"
+      : !gate
+        ? "Só quem comprou e recebeu este produto pode avaliar. Entre na sua conta para continuar."
+        : !gate.eligible
+          ? "Você ainda não comprou e recebeu este produto. Assim que a entrega confirmar, a avaliação é liberada aqui."
+          : null;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -58,6 +92,9 @@ export function ReviewForm({ slug }: { slug: string }) {
   return (
     <form className="pdp__review-form" onSubmit={submit} noValidate>
       <p className="pdp__review-form-title">Avaliar este produto</p>
+      {gateHint ? (
+        <p className="pdp__review-hint" role="status">{gateHint}</p>
+      ) : null}
       <div className="pdp__stars" role="radiogroup" aria-label="Sua nota de 1 a 5">
         {[1, 2, 3, 4, 5].map((n) => (
           <button
@@ -67,6 +104,7 @@ export function ReviewForm({ slug }: { slug: string }) {
             aria-checked={rating === n}
             aria-label={`Nota ${n}`}
             className={`pdp__star${rating >= n ? " is-on" : ""}`}
+            disabled={locked}
             onClick={() => setRating(n)}
           >
             <span aria-hidden="true">★</span>
@@ -81,6 +119,7 @@ export function ReviewForm({ slug }: { slug: string }) {
         placeholder="Título (opcional)"
         value={title}
         onChange={(e) => setTitle(e.target.value)}
+        disabled={locked}
         maxLength={120}
       />
       <label className="sr-only" htmlFor="review-body">Sua avaliação</label>
@@ -90,10 +129,11 @@ export function ReviewForm({ slug }: { slug: string }) {
         placeholder="Como foi o produto?"
         value={body}
         onChange={(e) => setBody(e.target.value)}
+        disabled={locked}
         rows={3}
         required
       />
-      <button type="submit" className="btn-primary" disabled={state === "sending"}>
+      <button type="submit" className="btn-primary" disabled={state === "sending" || locked}>
         {state === "sending" ? "Enviando…" : "Enviar avaliação"}
       </button>
       {state === "done" && (
