@@ -7,9 +7,13 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Menu, Search, ShoppingCart, User, X } from "lucide-react";
+import dynamic from "next/dynamic";
 import { API_URL, fetchWithTimeout, formatBRL, type StoreCategoryNode, type StoreSuggestion } from "../lib/store";
-import { DeptStrip } from "./DeptStrip";
 import { ThemeToggle } from "./ThemeToggle";
+
+// As categorias só existem após o fetch no cliente (SSR renderiza vazio):
+// a faixa carrega fora do JS inicial sem mudar o HTML nem o visual.
+const DeptStrip = dynamic(() => import("./DeptStrip").then((m) => m.DeptStrip), { ssr: false });
 
 export function Header() {
   const router = useRouter();

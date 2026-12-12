@@ -8,9 +8,13 @@ import { useCallback, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { Eye, ShoppingCart } from "lucide-react";
+import dynamic from "next/dynamic";
 import type { CommercialSettings, StoreProduct } from "../lib/store";
 import { formatBRL, installmentsFor, pixPrice } from "../lib/store";
-import { QuickView } from "./QuickView";
+
+// ESPIAR é sob demanda (só monta após o clique): o modal e lib/buy saem do
+// JS inicial da home/catálogo e carregam na primeira abertura.
+const QuickView = dynamic(() => import("./QuickView").then((m) => m.QuickView), { ssr: false });
 
 type Props = {
   product: StoreProduct;
