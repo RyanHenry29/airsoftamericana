@@ -14,6 +14,12 @@ import { schema } from "../db/index.js";
 import { migrate } from "../db/migrate.js";
 import { hashPassword } from "../lib/crypto.js";
 import { createSession, ADMIN_SESSION_COOKIE } from "../services/sessions.js";
+import { csrfTokenFor } from "../lib/csrf.js";
+
+/** Mutações /api/admin exigem o token CSRF (guarda em routes()/bootstrap); o painel real envia sempre. */
+function csrfHeaders(token: string) {
+  return { "x-csrf-token": csrfTokenFor(token) };
+}
 
 let db: any;
 let app: any;
@@ -70,6 +76,7 @@ describe("CRUD administrativo", () => {
       method: "POST",
       url: "/api/admin/homepage-sections",
       cookies: { [ADMIN_SESSION_COOKIE]: admin.token },
+      headers: csrfHeaders(admin.token),
       payload: { title: "sem tipo" },
     });
     expect(res.statusCode).toBe(400);
@@ -84,6 +91,7 @@ describe("CRUD administrativo", () => {
       method: "POST",
       url: "/api/admin/homepage-sections",
       cookies: cookie,
+      headers: csrfHeaders(admin.token),
       payload: { kind: KIND, title: "Vitrine A", position: 7, config: { source: "teste" } },
     });
     expect(a.statusCode).toBe(201);
@@ -98,6 +106,7 @@ describe("CRUD administrativo", () => {
       method: "POST",
       url: "/api/admin/homepage-sections",
       cookies: cookie,
+      headers: csrfHeaders(admin.token),
       payload: { kind: KIND, title: "Vitrine B", position: 2, active: false },
     });
     expect(b.statusCode).toBe(201);
@@ -133,6 +142,7 @@ describe("CRUD administrativo", () => {
       method: "PATCH",
       url: `/api/admin/homepage-sections/${secondId}`,
       cookies: cookie,
+      headers: csrfHeaders(admin.token),
       payload: { title: "Vitrine B editada", active: true },
     });
     expect(ok.statusCode).toBe(200);
@@ -145,6 +155,7 @@ describe("CRUD administrativo", () => {
       method: "PATCH",
       url: "/api/admin/homepage-sections/00000000-0000-4000-8000-000000000000",
       cookies: cookie,
+      headers: csrfHeaders(admin.token),
       payload: { title: "nada" },
     });
     expect(missing.statusCode).toBe(404);
@@ -159,6 +170,7 @@ describe("CRUD administrativo", () => {
       method: "POST",
       url: "/api/admin/homepage-sections/reorder",
       cookies: cookie,
+      headers: csrfHeaders(admin.token),
       payload: { ids: [firstId, secondId] },
     });
     expect(res.statusCode).toBe(200);
@@ -189,6 +201,7 @@ describe("CRUD administrativo", () => {
       method: "POST",
       url: "/api/admin/homepage-sections",
       cookies: cookie,
+      headers: csrfHeaders(leitor.token),
       payload: { kind: KIND, title: "bloqueada" },
     });
     expect(write.statusCode).toBe(403);
@@ -202,6 +215,7 @@ describe("CRUD administrativo", () => {
       method: "DELETE",
       url: `/api/admin/homepage-sections/${firstId}`,
       cookies: cookie,
+      headers: csrfHeaders(admin.token),
     });
     expect(del.statusCode).toBe(200);
     expect(del.json().ok).toBe(true);

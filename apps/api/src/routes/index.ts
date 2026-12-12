@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import type { Db } from "../db/index.js";
 import { auditLogs, brands, cartItems, carts, categories, chargebacks, coupons, customerAddresses, customerAvatars, customers, inventory, inventoryMovements, newsletterSubscribers, orders, paymentEvents, payments, productImages, products, productVariants, users } from "../db/schema.js";
 import { authMiddleware, signJwt, verifyJwt, isCustomerTokenRevoked, isIssuedBeforePasswordChange } from "../middleware/auth.js";
-import { customerOriginGuard } from "../lib/csrf.js";
+import { csrfGuard, customerOriginGuard } from "../lib/csrf.js";
 import { adminGuard, normalizeRole } from "../lib/rbac.js";
 import { createSession, adminSessionCookieOptions, ADMIN_SESSION_COOKIE, hashToken } from "../services/sessions.js";
 import { acceptInvite } from "../services/invites.js";
@@ -45,6 +45,16 @@ import { registerAdminRoutes } from "./admin.js";
 import { registerAdminAiRoutes } from "./admin-ai.js";
 import { registerMelhorEnvioAdminRoutes } from "./melhor-envio-admin.js";
 import { registerUploadRoutes } from "./upload.js";
+
+// Limite leve para leituras públicas (anti-scraping/DoS). Mesmo bucket das
+// demais leituras públicas da loja. Não altera contratos.
+const publicReadRateLimitRule = {
+  scope: "store.publicRead",
+  max: 180,
+  windowMs: 60_000,
+  blockMs: 60_000,
+  message: "Muitas requisições em pouco tempo. Aguarde um minuto e tente de novo.",
+} as const;
 
 export interface ApiRoutesOptions {
   config: Config;
@@ -259,6 +269,10 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
   // rotas diretamente. A guarda é pura/idempotente — rodar duas vezes não
   // muda o resultado.
   app.addHook("preHandler", (req) => customerOriginGuard(req as never, config));
+  // CSRF do painel (mutações /api/admin): o bootstrap global já registra a
+  // mesma guarda; registrar aqui fecha entrypoints que montem routes()
+  // direto sem depender do bootstrap. Checagem pura — duplicar é inócuo.
+  app.addHook("preHandler", csrfGuard);
   // Simple GET route
   // Diagnóstico de fumaça só fora de produção (endpoint público sem auth).
   if (config.NODE_ENV !== "production") {
@@ -524,7 +538,7 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
   });
 
   // ---------------------------------------------------------- AvaliaÃƒÂ§ÃƒÂµes (PDP-04)
-  app.get("/api/store/products/:slug/reviews", async (request, reply) => {
+  app.get("/api/store/products/:slug/reviews", { preHandler: authRateLimit(publicReadRateLimitRule) }, async (request, reply) => {
     const { slug } = request.params as { slug: string };
     const [prod] = await db.select({ id: schema.products.id }).from(schema.products).where(eq(schema.products.slug, slug)).limit(1);
     if (!prod) {
@@ -580,7 +594,7 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
   });
 
   // ---------------------------------------------------------- Perguntas (PDP-08)
-  app.get("/api/store/products/:slug/questions", async (request, reply) => {
+  app.get("/api/store/products/:slug/questions", { preHandler: authRateLimit(publicReadRateLimitRule) }, async (request, reply) => {
     const { slug } = request.params as { slug: string };
     const [prod] = await db.select({ id: schema.products.id }).from(schema.products).where(eq(schema.products.slug, slug)).limit(1);
     if (!prod) {

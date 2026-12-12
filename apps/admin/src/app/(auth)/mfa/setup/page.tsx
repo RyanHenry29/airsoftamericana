@@ -265,7 +265,7 @@ export default function MfaSetupPage() {
               className="bg-white p-2"
             />
           ) : (
-            <div className="h-[280px] w-[280px] bg-[#0a0a0a] border border-[#111]" />
+            <div className="h-[280px] w-[280px] max-w-full bg-[#0a0a0a] border border-[#111]" />
           )}
           {secret ? (
             <div className="mt-6">

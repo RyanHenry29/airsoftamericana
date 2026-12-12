@@ -30,7 +30,7 @@ export function CheckoutStepper({ current }: { current: StepId }) {
           return (
             <li key={step.id} className={`checkout-stepper__item is-${state}`} aria-current={state === "current" ? "step" : undefined}>
               {step.href && state === "done" ? (
-                <Link href={step.href} className="checkout-stepper__link max-sm:min-h-[44px] max-sm:items-start! max-sm:gap-2! max-sm:pr-1!">{inner}</Link>
+                <Link href={step.href} className="checkout-stepper__link max-sm:min-h-[44px]">{inner}</Link>
               ) : (
                 <span className="checkout-stepper__link">{inner}</span>
               )}

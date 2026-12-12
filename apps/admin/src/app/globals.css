@@ -60,8 +60,15 @@ body {
 }
 
 /* Nunca rolar de lado: conteúdo largo vive dentro do próprio scroll
-   (tabelas) — a página em si não passa da largura da janela. */
-html, body { overflow-x: hidden; }
+   (tabelas) — a página em si não passa da largura da janela.
+   `clip` (e não `hidden`) recorta sem transformar o body em container de
+   rolagem: com `hidden`, o overflow-y do body vira `auto` e o
+   `position: sticky` da sidebar/busca deixa de funcionar — era o que
+   fazia a página "descer mais do que tem". */
+html, body { overflow-x: clip; }
+@supports not (overflow: clip) {
+  html, body { overflow-x: hidden; }
+}
 .admin-shell > * { min-width: 0; }
 
 /* ── Colunas implícitas podem encolher ───────────────────────────────
@@ -224,6 +231,33 @@ textarea.input { min-width: 0; }
 .table-responsive { overflow-x: auto; max-width: 100%; }
 .admin-table-wrap { max-width: 100%; min-width: 0; }
 table { width: 100%; border-collapse: collapse; }
+/* A tabela acessível do gráfico (sr-only) é escondida por utilitário do
+   Tailwind, que vive em @layer — a regra `table { width: 100% }` acima
+   vencia e deixava a tabela com 940px de largura, empurrando a página
+   para o lado e criando scroll vertical extra. Aqui ela volta a ser
+   1px (só para leitores de tela), sem influenciar o layout. */
+table.sr-only { width: 1px; height: 1px; }
+/* Wrapper da tabela acessível: o utilitário sr-only usa position:absolute
+   e a tabela (30 linhas) continuava ocupando ~1.600px de altura, fazendo
+   a página rolar quase mil pixels além do conteúdo. O wrapper isola a
+   tabela: ela fica acessível ao leitor de tela e não mexe no layout. */
+.dash-sr-table {
+  display: block;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  position: relative;
+}
+.dash-sr-table > table.sr-only {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  clip-path: none;
+  clip: auto;
+  overflow: hidden;
+}
 th, td { padding: 0.75rem; text-align: left; border-bottom: 1px solid var(--border); }
 thead th { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.14em; color: var(--muted-foreground); font-weight: 900; }
 
@@ -245,7 +279,7 @@ h1, h2, h3 { text-transform: uppercase; letter-spacing: 0.02em; font-weight: 900
    ═════════════════════════════════════════════════════════════════════ */
 
 /* Shell refinamento */
-.admin-shell { display: grid; grid-template-columns: 260px 1fr; min-height: 100vh; min-height: 100svh; }
+.admin-shell { display: grid; grid-template-columns: 260px minmax(0, 1fr); min-height: 100vh; min-height: 100svh; }
 .admin-side {
   background: var(--base); color: #fff; padding: 1.5rem 1.25rem;
   position: sticky; top: 0; height: 100vh; height: 100svh; display: flex; flex-direction: column; gap: 0.5rem;
@@ -256,12 +290,19 @@ h1, h2, h3 { text-transform: uppercase; letter-spacing: 0.02em; font-weight: 900
 /* Grid/flex item com min-width:auto estica até a largura mínima da tabela e
    a página inteira ganha scroll horizontal no celular. Zerar o mínimo e
    limitar o wrapper mantém a rolagem só dentro da tabela. */
+.admin-main > * { min-width: 0; }
 .admin-main > main { min-width: 0; max-width: 100%; }
+/* A coluna principal é uma coluna flex: o rodapé gruda na base quando o
+   conteúdo é curto (sem faixa preta abaixo) e desce junto quando é longo. */
+.admin-main { display: flex; flex-direction: column; }
+/* Respiro do rodapé mora aqui — o pb-24 de cada página virava calda
+   vazia depois do último conteúdo. */
+.admin-main > main.pb-24 { padding-bottom: 0; }
 
 /* Navegação lateral: agrupada por tarefa, letra normal e fonte maior —
    quem opera a loja lê o menu sem esforço. A navegação rola sozinha quando
    não cabe na altura da tela (a posição se mantém entre páginas). */
-.admin-nav { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; padding-right: 0.25rem; }
+.admin-nav { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; padding-right: 0; overscroll-behavior: contain; }
 .admin-side-foot { flex-shrink: 0; }
 .admin-nav__group { display: flex; flex-direction: column; gap: 0.15rem; margin-bottom: 0.6rem; }
 .admin-nav__group-label {
@@ -465,6 +506,11 @@ h1, h2, h3 { text-transform: uppercase; letter-spacing: 0.02em; font-weight: 900
   .admin-table--cards tbody td:last-child { display: block; text-align: left; }
   .admin-table--cards tbody td:last-child::before { display: block; margin-bottom: 0.5rem; }
   .admin-table--cards tbody tr td:last-child { border-bottom: 0; }
+  /* Texto solto dentro do td (SKU, motivo, nome) também precisa poder
+     quebrar: a regra antiga só alcançava filhos de elemento, e o texto
+     direto herdava overflow-wrap normal — esticando o cartão (no modo
+     cartões o wrapper é overflow:visible, não há scroll interno). */
+  .admin-table--cards td,
   .admin-table--cards td>*{min-width:0;overflow-wrap:anywhere}
 }
 
@@ -1103,9 +1149,10 @@ h1, h2, h3 { text-transform: uppercase; letter-spacing: 0.02em; font-weight: 900
    em lista rolável abaixo. Sem isso, o rodapé da sidebar e o botão Ajuda
    empurram o conteúdo e tabelas largas viram rolagem da página inteira. */
 @media (max-width: 820px) {
+  .admin-shell { grid-template-columns: minmax(0, 1fr); }
   .admin-side { position: relative; height: auto; }
   .admin-side-foot { display: none; }
-  .admin-nav { overflow: visible; }
+  .admin-nav { overflow: visible; overflow-x: hidden; }
   /* Folga final do mobile (vale depois dos padding:1rem anteriores): barra
      de 6 itens + FAB de ajuda sem cobrir o fim do conteúdo. */
   .admin-main { padding: 1rem; padding-bottom: calc(9.5rem + env(safe-area-inset-bottom)); }
@@ -1130,19 +1177,32 @@ h1, h2, h3 { text-transform: uppercase; letter-spacing: 0.02em; font-weight: 900
 }
 :root[data-theme="light"] .field .hint { color: var(--muted-foreground); }
 
-/* Barras de rolagem invisíveis em todo o painel: a rolagem continua
+/* Telas muito estreitas (320–360px): as larguras mínimas fixas das
+   páginas (min-w-[260px] em banners, min-w-[220px] em produto) não
+   cabem e estouravam a largura da página. */
+@media (max-width: 360px) {
+  .admin-main .min-w-\[260px\] { min-width: 0; }
+  .admin-main .min-w-\[220px\] { min-width: 0; }
+}
+
+/* Barras de rolagem invisíveis em TODO o painel: a rolagem continua
    (roda, trackpad, toque), mas nenhuma faixa nativa aparece — nem a da
-   página, nem a da sidebar, nem a de tabelas/painéis roláveis. */
-html, body, .admin-shell, .admin-shell * {
-  scrollbar-width: none;
+   página, nem a da sidebar, nem a de tabelas/painéis roláveis.
+   `body *` cobre também as telas fora do shell (login, MFA, convite),
+   que não vivem dentro de .admin-shell. O !important vence regras de
+   classe mais específicas (ex.: .admin-nav { scrollbar-width: thin }). */
+html, body, body *, .admin-shell, .admin-shell * {
+  scrollbar-width: none !important;
   -ms-overflow-style: none;
 }
 html::-webkit-scrollbar,
 body::-webkit-scrollbar,
+body *::-webkit-scrollbar,
+.admin-shell::-webkit-scrollbar,
 .admin-shell *::-webkit-scrollbar {
-  display: none;
-  width: 0;
-  height: 0;
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
 }
 
 /* Busca global do painel (AdminSearch): fixa no topo da coluna principal. */
@@ -1180,7 +1240,7 @@ body::-webkit-scrollbar,
 .admin-search__meta { color: var(--muted-foreground); font-size: 0.78rem; white-space: nowrap; }
 .admin-search__empty { margin: 0; padding: 0.8rem; color: var(--muted-foreground); font-size: 0.9rem; }
 .admin-main-foot {
-  margin-top: 2rem; padding-top: 1rem;
+  margin-top: auto; padding-top: 1rem;
   border-top: 1px solid var(--border);
   color: var(--muted-foreground); font-size: 0.78rem; text-align: center;
 }

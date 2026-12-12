@@ -474,20 +474,26 @@ export default function DashboardPage() {
               </p>
             ) : null}
             {/* Equivalente textual do gráfico: leitor de tela e teclado têm
-                acesso aos mesmos valores, sem depender de cor ou altura. */}
-            <table className="sr-only">
-              <caption>Vendas por dia nos últimos 30 dias</caption>
-              <thead><tr><th scope="col">Data</th><th scope="col">Vendas</th><th scope="col">Pedidos pagos</th></tr></thead>
-              <tbody>
-                {sales.series.map((day) => (
-                  <tr key={day.date}>
-                    <th scope="row">{day.label}</th>
-                    <td>{brl(day.cents)}</td>
+                acesso aos mesmos valores, sem depender de cor ou altura.
+                O wrapper esconde a tabela sem que ela estoure a página: o
+                utilitário sr-only usa position:absolute e, sozinha, a
+                tabela de 30 linhas empurrava a rolagem vertical do painel
+                (a página "descia" quase mil pixels além do conteúdo). */}
+            <div className="dash-sr-table">
+              <table className="sr-only">
+                <caption>Vendas por dia nos últimos 30 dias</caption>
+                <thead><tr><th scope="col">Data</th><th scope="col">Vendas</th><th scope="col">Pedidos pagos</th></tr></thead>
+                <tbody>
+                  {sales.series.map((day) => (
+                    <tr key={day.date}>
+                      <th scope="row">{day.label}</th>
+                      <td>{brl(day.cents)}</td>
                     <td>{day.orders}</td>
                   </tr>
                 ))}
-              </tbody>
-            </table>
+                </tbody>
+              </table>
+            </div>
           </figure>
 
         <div className="dash-lists">

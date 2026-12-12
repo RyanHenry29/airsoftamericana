@@ -65,6 +65,9 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // Dev: permite HMR/recursos de dev a partir de 127.0.0.1 (Lighthouse/CI
+  // locais) — sem isso o upgrade WebSocket é rejeitado e polui o console.
+  allowedDevOrigins: ["127.0.0.1", "localhost"],
   images: {
     // Next 16 exige allowlist: quality fora da lista é coagido para o valor
     // mais próximo e vira 400 em requisição direta a /_next/image.
