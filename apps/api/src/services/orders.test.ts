@@ -1,7 +1,7 @@
 // language: TS, file: apps/api/src/services/orders.test.ts, target: vitest
 // getOrderDetailForCustomer: pedido do dono + itens com slug e variantes
 // ativas do produto (base do ESPIAR/COMPRAR), escopo de cliente e 404.
-import { describe, it, expect, beforeAll, beforeEach } from "vitest";
+import { describe, it, expect, beforeAll, beforeEach, afterAll } from "vitest";
 import { eq, gte } from "drizzle-orm";
 import { getDb } from "../db/index.js";
 import { migrate } from "../db/migrate.js";
@@ -201,6 +201,15 @@ describe("checkOrderVolume (limites configuráveis de pedidos)", () => {
       .update(schema.orders)
       .set({ createdAt: ontemAoMeioDia })
       .where(gte(schema.orders.createdAt, inicioDeHoje));
+    await db.delete(schema.orderVolumeLimits);
+  });
+
+  // O PGlite de teste é compartilhado entre arquivos (execução sequencial):
+  // sem isto, a config do último caso (revisao_manual) vaza para
+  // checkout/fraude das outras suítes. Os agregados são globais (receita do
+  // dia), por isso o beforeEach move TODOS os pedidos de hoje — escopar por
+  // cliente quebraria as contagens absolutas destes casos.
+  afterAll(async () => {
     await db.delete(schema.orderVolumeLimits);
   });
 
