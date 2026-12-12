@@ -12,26 +12,25 @@ import { AdminLoginForm } from "./AdminLoginForm";
 export function LoginScreen() {
   return (
     <main className="grid min-h-screen grid-cols-1 bg-background text-foreground lg:grid-cols-[1.05fr_1fr]">
-      {/* Área institucional — no celular vem DEPOIS do formulário: o operador
-          precisa ver o campo de acesso sem rolar. Em desktop mantém a coluna
-          de identidade à esquerda. */}
-      <section className="relative order-2 flex flex-col justify-between border-b border-border p-6 sm:p-10 lg:order-1 lg:border-b-0 lg:border-r lg:p-14">
+      {/* Área institucional primeiro em todas as larguras: identidade da
+          marca antes do formulário (no desktop, coluna esquerda). */}
+      <section className="relative flex flex-col justify-between border-b border-border p-6 sm:p-10 lg:border-b-0 lg:border-r lg:p-14">
         <div>
           <Image
             src="/logo.png"
             alt="Airsoft Americana"
             width={64}
             height={64}
-            className="h-16 w-16 object-contain"
+            className="h-12 w-12 object-contain lg:h-16 lg:w-16"
           />
-          <p className="mt-6 font-mono text-xs uppercase tracking-[0.28em] text-primary lg:mt-8">
+          <p className="mt-4 font-mono text-xs uppercase tracking-[0.28em] text-primary lg:mt-8">
             Painel Administrativo
           </p>
           <h1 className="mt-3 text-4xl font-black uppercase leading-none tracking-tight sm:text-5xl lg:text-6xl">
             Airsoft <span className="text-primary">Americana</span>
           </h1>
-          <span className="mt-5 block h-px w-24 bg-primary" aria-hidden="true" />
-          <p className="mt-5 max-w-md text-base leading-relaxed text-muted-foreground">
+          <span className="mt-4 block h-px w-24 bg-primary lg:mt-5" aria-hidden="true" />
+          <p className="mt-4 max-w-md text-base leading-relaxed text-muted-foreground lg:mt-5">
             Gestão de catálogo, estoque, pedidos, pagamentos e antifraude.
             Identidade tática, operação profissional.
           </p>
@@ -67,7 +66,7 @@ export function LoginScreen() {
           </ul>
         </div>
 
-        <div className="mt-10">
+        <div className="mt-6 lg:mt-10">
           <p className="font-mono text-[0.7rem] uppercase tracking-[0.2em] text-muted-foreground">
             www.airsoftamericana.com.br
           </p>
@@ -77,8 +76,9 @@ export function LoginScreen() {
         </div>
       </section>
 
-      {/* Área de autenticação — vem primeiro no celular, sem rolagem até o campo */}
-      <section className="order-1 flex items-center justify-center p-6 sm:p-10 lg:order-2">
+      {/* Área de autenticação — abaixo da identidade no celular/tablet e
+          coluna direita no desktop (ordem natural do DOM). */}
+      <section className="flex items-center justify-center p-6 sm:p-10">
         <div className="w-full max-w-sm">
           <h2 className="text-2xl font-black uppercase tracking-tight text-foreground">
             Acesso ao Painel

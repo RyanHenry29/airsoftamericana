@@ -179,6 +179,7 @@ export default async function HomePage() {
       alt: b.imageAlt?.trim() || b.title?.trim() || "Banner em destaque",
       subtitle: b.subtitle || undefined,
       ctaLabel: b.ctaLabel || undefined,
+      textInImage: b.textInImage !== false,
       fit: b.fit === "cover" ? "cover" : "contain",
       focalX: b.focalX ?? 50,
       focalY: b.focalY ?? 50,

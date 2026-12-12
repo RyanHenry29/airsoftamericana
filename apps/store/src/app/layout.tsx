@@ -177,21 +177,9 @@ export default async function RootLayout({
     : null;
   const waNumber = (settings?.social?.whatsapp || settings?.whatsapp || "").replace(/\D/g, "");
   // Topbar do Header: o layout já busca settings (cacheado, sem custo extra);
-  // o texto pronto vai num script inline para o Header NÃO refazer o mesmo
-  // fetch no cliente a cada montagem. Mesma montagem de partes do efeito que
-  // vivia no Header — o default sem settings continua idêntico.
-  const topbarParts: string[] = ["Entrega para todo o Brasil"];
-  if ((settings?.free_shipping_from_cents ?? 0) > 0) {
-    topbarParts.push(`Frete grátis acima de ${formatBRL(settings!.free_shipping_from_cents!)}`);
-  }
-  if ((settings?.pix_discount_percent ?? 0) > 0) {
-    topbarParts.push(`${settings!.pix_discount_percent}% OFF no PIX`);
-  }
-  if ((settings?.installments ?? 1) > 1) {
-    topbarParts.push(`até ${settings!.installments}x${settings!.installment_interest_free ? " sem juros" : ""}`);
-  }
+  // a loja física sai pronta num script inline para o Header NÃO refazer o
+  // mesmo fetch no cliente. A faixa de benefícios foi removida por pedido.
   const topbarData = {
-    benefits: topbarParts.join(" · "),
     place: settings?.address?.city
       ? `Loja física · ${settings.address.city}${settings.address.state ? `/${settings.address.state}` : ""}`
       : null,

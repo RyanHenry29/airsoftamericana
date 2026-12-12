@@ -80,10 +80,6 @@
 }
 .header-topbar__group { display: inline-flex; align-items: center; gap: 0.9rem; min-width: 0; }
 .header-topbar__group--info { gap: 1rem; margin-left: auto; }
-.header-topbar__item { display: inline-flex; align-items: center; gap: 0.4rem; white-space: nowrap; }
-.header-topbar__item--accent { color: var(--primary); font-weight: 600; }
-.header-topbar__item--muted { color: #9aa09a; }
-.header-topbar__item--muted::after { content: "Â·"; margin-left: 0.6rem; color: var(--dim); opacity: 0.6; }
 .header-topbar__spacer { flex: 1 1 auto; }
 .header-topbar__link {
   color: var(--muted-foreground);
@@ -98,23 +94,7 @@
 @media (max-width: 900px) {
   .header-topbar__inner { gap: 0.75rem; }
   .header-topbar__group { gap: 0.75rem; }
-  .header-topbar__item--muted::after { display: none; }
-  /* 641-900px: beneficios quebra em vez de ser cortado pelo overflow da faixa;
-     o grupo de links desce para a linha seguinte (flex-wrap do inner). */
-  .header-topbar__item { white-space: normal; }
-} @media (max-width: 640px) { .header-topbar__group--info { display: none; } .header-topbar__inner { padding-left: 0.85rem; padding-right: 0.85rem; } .header-topbar__item { white-space: normal; } }
-
-.dot-live {
-  width: 6px;
-  height: 6px;
-  flex: none;
-  background: var(--primary);
-  animation: dotPulse 2.4s ease-in-out infinite;
-}
-@keyframes dotPulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.35; }
-}
+} @media (max-width: 640px) { .header-topbar { display: none; } }
 
 /* â€”â€”â€”â€”â€” CabeÃ§alho: barra principal â€”â€”â€”â€”â€” */
 .header-main {

@@ -799,13 +799,13 @@
   border: 1px solid var(--line);
   font-family: var(--font-mono, ui-monospace, monospace);
   font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em;
-  color: var(--muted); background: var(--surface);
+  color: var(--muted-foreground); background: var(--surface);
   transition: color .2s ease, border-color .2s ease, background-color .2s ease;
 }
 .checkout-stepper__label {
   font-family: var(--font-mono, ui-monospace, monospace);
   font-size: 0.72rem; font-weight: 700; text-transform: uppercase;
-  letter-spacing: 0.14em; color: var(--muted);
+  letter-spacing: 0.14em; color: var(--muted-foreground);
   white-space: nowrap;
 }
 .checkout-stepper__line {
@@ -837,7 +837,7 @@ a.checkout-stepper__link:focus-visible { outline: 2px solid var(--primary); outl
     width: 100%; padding-right: 0; text-align: center;
   }
   .checkout-stepper__label {
-    font-size: 0.64rem; letter-spacing: 0.08em; white-space: normal;
+    font-size: 0.7rem; letter-spacing: 0.08em; white-space: normal;
     line-height: 1.3; overflow-wrap: break-word; hyphens: none;
   }
   .checkout-stepper__line { display: none; }

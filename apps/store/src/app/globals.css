@@ -415,12 +415,9 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   font-family: var(--font-mono); font-size: 0.75rem; letter-spacing: 0.06em; text-transform: uppercase;
   color: var(--muted-foreground);
 }
-.header-topbar__item { display: inline-flex; align-items: center; gap: 0.4rem; white-space: nowrap; }
-.header-topbar__item--accent { color: var(--accent); font-weight: 600; }
 .header-topbar__spacer { flex: 1 1 auto; }
 .header-topbar__link { color: var(--muted-foreground); text-decoration: none; transition: color 0.15s; }
 .header-topbar__link:hover { color: var(--foreground); }
-.dot-live { width: 6px; height: 6px; border-radius: 50%; background: var(--primary); display: inline-block; }
 
 .header-main {
   max-width: var(--container); margin-inline: auto; padding: 0.85rem clamp(1rem, 3vw, 1.5rem);

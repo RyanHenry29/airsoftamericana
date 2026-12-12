@@ -1,20 +1,21 @@
 // language: TSX, file: apps/store/src/app/components/HeroCarousel.tsx, target: Next.js App Router
 // Carrossel do hero em tela cheia. O palco é UM SÓ para todos os slides:
-// segue a proporção do primeiro banner (travada na faixa sã) e nunca passa
-// de min(72svh, 720px) — a altura não pula na troca e a loja não some da
-// primeira tela. Cada slide escolhe como preencher o palco: inteira
+// segue a proporção do primeiro banner, sem altura fixa em px — a altura
+// não pula na troca. Cada slide escolhe como preencher o palco: inteira
 // (contain sobre o fundo desfoque da própria arte) ou preencher (cover
 // cortando pelo ponto focal cadastrado).
-// No celular o hero é composto: arte em cover 4:5 com título e CTA sobre a
-// base. Com arte 4:5 cadastrada, a arte ocupa o palco inteira e o texto
-// extra sai de cena.
+// No celular: com arte 4:5 cadastrada, ela ocupa o palco inteira; sem ela, a
+// arte de desktop aparece completa (contain sobre o desfoque), nunca cortada.
+// Banner com texto na arte (textInImage) não recebe título nem botão por
+// cima — o banner inteiro é o link. Sem texto na arte, título e CTA vão
+// sobre a imagem no desktop e abaixo dela no celular.
 "use client";
 
 import Link from "next/link";
 import { getImageProps } from "next/image";
 import { Pause, Play } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { clampMobileStageRatio, clampStageRatio, heroStageHeight } from "../lib/hero-stage";
+import { clampMobileStageRatio, clampStageRatio } from "../lib/hero-stage";
 
 export type HeroSlide = {
   id: string;
@@ -24,6 +25,8 @@ export type HeroSlide = {
   alt: string;
   subtitle?: string;
   ctaLabel?: string;
+  /** true (ou ausente) = a arte já traz texto/botão: nenhum texto sobreposto. */
+  textInImage?: boolean;
   /** contain = arte inteira sobre fundo desfoque; cover = preencher cortando pelo foco. */
   fit?: string;
   focalX?: number;
@@ -35,8 +38,9 @@ export type HeroSlide = {
 
 const AUTOPLAY_MS = 6000;
 
-// Proporção e teto do palco moram em lib/hero-stage (testáveis sem DOM):
-// faixa sã 1.6–3.2 a partir do primeiro banner, altura ≤ min(72svh, 720px).
+// Proporção do palco mora em lib/hero-stage (testável sem DOM): faixa sã
+// 1.6–3.2 a partir do primeiro banner no desktop; no celular, a proporção
+// da imagem realmente usada.
 
 export function HeroCarousel({ slides, heading }: { slides: HeroSlide[]; heading?: string }) {
   const [index, setIndex] = useState(0);
@@ -52,8 +56,6 @@ export function HeroCarousel({ slides, heading }: { slides: HeroSlide[]; heading
   // Reinicia a contagem do autoplay a cada navegação manual (swipe no toque).
   const [cycle, setCycle] = useState(0);
   const [ratios, setRatios] = useState<Record<string, number>>({});
-  const [stageHeight, setStageHeight] = useState<number | null>(null);
-  const sectionRef = useRef<HTMLElement | null>(null);
   const touchX = useRef<number | null>(null);
   const count = slides.length;
   const hold = hoverHold || focusHold || paused;
@@ -109,18 +111,6 @@ export function HeroCarousel({ slides, heading }: { slides: HeroSlide[]; heading
     !!firstSlide?.mobileImage,
   );
 
-  useEffect(() => {
-    const el = sectionRef.current;
-    if (!el) return;
-    const calc = () => {
-      if (!el.clientWidth) return;
-      setStageHeight(heroStageHeight(el.clientWidth, stageRatio, window.innerHeight));
-    };
-    calc();
-    window.addEventListener("resize", calc);
-    return () => window.removeEventListener("resize", calc);
-  }, [stageRatio]);
-
   // Troca automática contínua, segurável no hover/foco/botão pausar; quem
   // pediu menos movimento ao sistema nunca vê a troca automática.
   useEffect(() => {
@@ -134,10 +124,10 @@ export function HeroCarousel({ slides, heading }: { slides: HeroSlide[]; heading
   const sectionStyle = useMemo(
     () =>
       ({
+        "--hero-ar": String(stageRatio),
         "--hero-ar-m": String(mobileStageRatio),
-        ...(stageHeight ? { "--hero-stage-h": `${stageHeight}px` } : {}),
       }) as CSSProperties,
-    [stageHeight, mobileStageRatio],
+    [stageRatio, mobileStageRatio],
   );
 
   // Legendas do hero: o H1 é sempre a descrição da loja (leitor de tela); no
@@ -145,18 +135,20 @@ export function HeroCarousel({ slides, heading }: { slides: HeroSlide[]; heading
   const fullHeading = heading || slides[0]?.alt.trim() || "Destaques da loja";
   const activeSlide = slides[index];
   const activeAlt = activeSlide?.alt.trim() || "Banner em destaque";
-  // Texto visível sobre a arte SÓ de campos próprios do banner preenchidos
-  // no painel (subtítulo e texto do botão). O nome interno do banner nunca
-  // aparece na loja — vive só no alt/aria.
-  const overlayText = activeSlide?.subtitle?.trim() || "";
-  const overlayCta = activeSlide?.ctaLabel?.trim() || "";
+  // Texto visível SÓ quando a arte NÃO traz texto embutido (textInImage
+  // false explícito) e de campos próprios do banner preenchidos no painel
+  // (subtítulo e texto do botão). Ausente conta como true: banner antigo
+  // nunca ganha texto duplicado sobre a arte. O nome interno do banner
+  // nunca aparece na loja — vive só no alt/aria.
+  const artHasText = activeSlide?.textInImage !== false;
+  const overlayText = artHasText ? "" : activeSlide?.subtitle?.trim() || "";
+  const overlayCta = artHasText ? "" : activeSlide?.ctaLabel?.trim() || "";
 
   if (count === 0) return null;
 
   return (
     <section
-      ref={sectionRef}
-      className={`hero-carousel${slides[index]?.mobileImage ? " hero-carousel--art-only" : ""}${count > 1 ? " hero-carousel--with-controls" : ""}`}
+      className={`hero-carousel${artHasText ? " hero-carousel--art-only" : ""}${count > 1 ? " hero-carousel--with-controls" : ""}`}
       style={sectionStyle}
       aria-roledescription="carrossel"
       aria-label="Banner em destaque"
@@ -178,21 +170,10 @@ export function HeroCarousel({ slides, heading }: { slides: HeroSlide[]; heading
         if (Math.abs(dx) > 40) go(index + (dx < 0 ? 1 : -1));
       }}
     >
-      {/* H1 filho direto da section: o head some no mobile com arte própria
-          (display:none) e arrastaria o título para fora da árvore de acessibilidade. */}
+      {/* H1 filho direto da section: fora do palco, para a troca de arte ou
+          o caption do celular nunca arrastarem o título para fora da árvore
+          de acessibilidade. */}
       <h1 className="hero-carousel__title">{fullHeading}</h1>
-      <div className={`hero-carousel__head${overlayText || overlayCta ? "" : " hero-carousel__head--bare"}`}>
-        {overlayText ? <p className="hero-carousel__campaign">{overlayText}</p> : null}
-        {overlayCta ? (
-          <Link
-            href={activeSlide?.href || "/catalogo"}
-            className="btn-primary hero-carousel__cta"
-            tabIndex={0}
-          >
-            {overlayCta}
-          </Link>
-        ) : null}
-      </div>
       <div className="hero-carousel__viewport" data-fit={activeSlide?.fit === "cover" ? "cover" : "exact"}>
         <div className="hero-carousel__track" style={{ transform: `translateX(-${index * 100}%)` }}>
           {slides.map((slide, i) => {
@@ -289,12 +270,44 @@ export function HeroCarousel({ slides, heading }: { slides: HeroSlide[]; heading
             );
           })}
         </div>
+        {/* Setas só no desktop (CSS esconde no celular, que usa swipe). */}
+        {count > 1 ? (
+          <>
+            <button
+              type="button"
+              className="hero-carousel__arrow hero-carousel__arrow--prev"
+              onClick={() => go(index - 1)}
+              aria-label="Banner anterior"
+            >
+              ‹
+            </button>
+            <button
+              type="button"
+              className="hero-carousel__arrow hero-carousel__arrow--next"
+              onClick={() => go(index + 1)}
+              aria-label="Próximo banner"
+            >
+              ›
+            </button>
+          </>
+        ) : null}
       </div>
 
-      {/* Controles em faixa própria abaixo do palco (nunca sobre a arte): no
-          celular o CTA e o texto da campanha ocupam a base do palco e, no
-          desktop, quem traz o texto é a própria arte — sobrepor cobriria um
-          dos dois. Com um slide só, nada disso existe. */}
+      {/* Caption só quando a arte NÃO tem texto embutido: sobre a imagem no
+          desktop e abaixo dela no celular (ver home.css). */}
+      {overlayText || overlayCta ? (
+        <div className="hero-carousel__head">
+          {overlayText ? <p className="hero-carousel__campaign">{overlayText}</p> : null}
+          {overlayCta ? (
+            <Link href={activeSlide?.href || "/catalogo"} className="btn-primary hero-carousel__cta">
+              {overlayCta}
+            </Link>
+          ) : null}
+        </div>
+      ) : null}
+
+      {/* Controles em faixa própria abaixo do palco. Com um slide só, nada
+          disso existe. */}
       {count > 1 ? (
         <div className="hero-carousel__controls">
           <div className="hero-carousel__indicators">

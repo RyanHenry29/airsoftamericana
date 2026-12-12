@@ -905,6 +905,8 @@ export const banners = pgTable(
     /** Tamanho real da arte de desktop enviada (upload), para o palco nascer sem medir a imagem. */
     imageWidth: integer("image_width"),
     imageHeight: integer("image_height"),
+    /** true = a arte já traz texto/botão embutidos: a loja não sobrepõe título nem CTA. */
+    textInImage: boolean("text_in_image").notNull().default(true),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().default(sql`now()`),
   },
   (t) => [

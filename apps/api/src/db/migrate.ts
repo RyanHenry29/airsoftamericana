@@ -1505,6 +1505,14 @@ export const MIGRATION_STEPS: MigrationStep[] = [
       `ALTER TABLE "product_reviews" ADD COLUMN IF NOT EXISTS "photo_mime" varchar(64);`,
     ],
   },
+  {
+    name: "047_banner_text_in_image",
+    description:
+      "Banners: text_in_image marca se a arte já tem texto e botão embutidos (true = padrão, a loja não sobrepõe título/CTA sobre a arte; false = mostra título e botão, sobre a imagem no desktop e abaixo dela no celular). Aditivo: banners existentes nascem com true.",
+    statements: [
+      `ALTER TABLE "banners" ADD COLUMN IF NOT EXISTS "text_in_image" boolean NOT NULL DEFAULT true;`,
+    ],
+  },
 ];
 
 /**

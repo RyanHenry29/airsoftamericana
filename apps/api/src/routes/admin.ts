@@ -80,6 +80,8 @@ type BannerInput = {
   focalY?: number;
   imageWidth?: number | null;
   imageHeight?: number | null;
+  /** true = a arte já tem texto e botão embutidos (padrão); a loja não sobrepõe título/CTA. */
+  textInImage?: boolean;
 };
 
 /** Link de banner: só caminho interno (sem // protocol-relative) ou URL https — nada de javascript:/data:. */
@@ -408,9 +410,9 @@ export function registerAdminRoutes(app: FastifyInstance, db: Db): void {
         eyebrow: b.eyebrow ? decodeHtmlEntities(b.eyebrow) : b.eyebrow,
         ctaLabel: b.ctaLabel ? decodeHtmlEntities(b.ctaLabel) : b.ctaLabel,
       })),
-      // Modo/foco/tamanho só gravam com as colunas da 038 no banco; o painel
-      // usa isto para avisar em vez de fingir que salvou.
-      displayReady: compat.fit && compat.imageSize,
+      // Modo/foco/tamanho (038) e texto-na-arte (047) só gravam com as colunas
+      // no banco; o painel usa isto para avisar em vez de fingir que salvou.
+      displayReady: compat.fit && compat.imageSize && compat.textInImage,
     });
   });
 
@@ -458,6 +460,7 @@ export function registerAdminRoutes(app: FastifyInstance, db: Db): void {
       ...(compat.imageAlt ? ["image_alt"] : []),
       ...(compat.fit ? ["fit", "focal_x", "focal_y"] : []),
       ...(compat.imageSize ? ["image_width", "image_height"] : []),
+      ...(compat.textInImage ? ["text_in_image"] : []),
       "link", "kind", "starts_at", "ends_at", "active", "position",
     ];
     const insertParams: unknown[] = [
@@ -473,6 +476,7 @@ export function registerAdminRoutes(app: FastifyInstance, db: Db): void {
       ...(compat.imageAlt ? [body.imageAlt?.trim() ? body.imageAlt.trim() : null] : []),
       ...(compat.fit ? [display.fit, display.focalX, display.focalY] : []),
       ...(compat.imageSize ? [display.imageWidth, display.imageHeight] : []),
+      ...(compat.textInImage ? [body.textInImage !== false] : []),
       body.link ?? null,
       kind,
       body.startsAt ? new Date(body.startsAt) : null,
@@ -489,7 +493,7 @@ export function registerAdminRoutes(app: FastifyInstance, db: Db): void {
     // Vitrine sem esperar o TTL do ISR: a loja purga o cache já neste save.
     await notifyStoreRevalidate(["/"]);
     reply.status(201);
-    reply.send({ banner: row, displayReady: compat.fit && compat.imageSize });
+    reply.send({ banner: row, displayReady: compat.fit && compat.imageSize && compat.textInImage });
   });
 
   app.patch("/api/admin/banners/:id", { preHandler: [A, adminGuard("banners","update")] }, async (request, reply) => {
@@ -546,6 +550,7 @@ export function registerAdminRoutes(app: FastifyInstance, db: Db): void {
         ...(compat.fit && body.focalY !== undefined ? { focalY: display.focalY } : {}),
         ...(compat.imageSize && body.imageWidth !== undefined ? { imageWidth: display.imageWidth } : {}),
         ...(compat.imageSize && body.imageHeight !== undefined ? { imageHeight: display.imageHeight } : {}),
+        ...(compat.textInImage && body.textInImage !== undefined ? { textInImage: body.textInImage === true } : {}),
       })
       .where(eq(schema.banners.id, id));
     const row = (await db.select(bannerSelectCols(compat)).from(schema.banners).where(eq(schema.banners.id, id)).limit(1))[0];
@@ -556,7 +561,7 @@ export function registerAdminRoutes(app: FastifyInstance, db: Db): void {
     }
     await audit(request, "banner.updated", "banners", id);
     await notifyStoreRevalidate(["/"]);
-    reply.send({ banner: row, displayReady: compat.fit && compat.imageSize });
+    reply.send({ banner: row, displayReady: compat.fit && compat.imageSize && compat.textInImage });
   });
 
   app.delete("/api/admin/banners/:id", { preHandler: [A, adminGuard("banners","delete")] }, async (request, reply) => {

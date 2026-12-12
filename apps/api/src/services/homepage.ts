@@ -63,6 +63,9 @@ export async function buildHome(db: Db) {
           ? { fit: raw.fit === "cover" ? "cover" : "contain", focalX: focalOf(raw.focalX), focalY: focalOf(raw.focalY) }
           : {}),
         ...(compat.imageSize ? { imageWidth: dimOf(raw.imageWidth), imageHeight: dimOf(raw.imageHeight) } : {}),
+        // Texto na arte (047): pré-migração nasce true — a loja nunca sobrepõe
+        // título/CTA numa arte que já os traz embutidos.
+        textInImage: compat.textInImage ? raw.textInImage !== false : true,
       };
     });
 
@@ -170,6 +173,14 @@ export async function buildHome(db: Db) {
         .groupBy(schema.products.brandId)
     : [];
   const countByBrand = new Map(brandCounts.map((c) => [c.brandId, Number(c.count)]));
+
+  // O rótulo da vitrine é "produtos publicados": total público do catálogo
+  // (publicados e prontos para venda), sem o filtro de estoque/condição da
+  // vitrine de destaques — featured.total zerava a copy quando tudo estava
+  // esgotado, mesmo com catálogo publicado.
+  const catalog = await listProducts(db, { page: 1, limit: 1, sort: "featured_first", skipFacets: true });
+  const publishedProducts = catalog.total;
+
   const brandViews = brands.map((brand) => ({
     id: brand.id,
     name: decodeHtmlEntities(brand.name),
@@ -199,7 +210,7 @@ export async function buildHome(db: Db) {
     soldOut,
     settings,
     totals: {
-      products: featured.total,
+      products: publishedProducts,
     },
   };
 }

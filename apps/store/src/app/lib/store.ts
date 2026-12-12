@@ -133,6 +133,8 @@ export type StoreBanner = {
   focalY?: number | null;
   imageWidth?: number | null;
   imageHeight?: number | null;
+  /** true (ou ausente) = a arte já tem texto/botão embutidos: nada sobreposto. */
+  textInImage?: boolean;
 };
 
 export type CommercialSettings = {

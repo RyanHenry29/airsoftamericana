@@ -175,9 +175,10 @@
 }
 .gallery__stage:hover .gallery__zoomhint { opacity: 0; }
 /* Sem mouse não existe "passe o mouse": o toque alterna o zoom, então o aviso
-   troca de texto conforme o ponteiro. */
+   troca de texto conforme o ponteiro — e, em telas de toque estreitas
+   (mobile/tablet), mesmo que o emulador reporte hover. */
 .gallery__zoomhint--touch { display: none; }
-@media (hover: none) {
+@media (hover: none), (max-width: 900px) {
   .gallery__zoomhint--mouse { display: none; }
   .gallery__zoomhint--touch { display: block; }
 }

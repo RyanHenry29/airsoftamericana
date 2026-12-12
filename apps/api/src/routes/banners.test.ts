@@ -137,6 +137,58 @@ describe("banners — imagem do hero é obrigatória e persiste", () => {
     await app.close();
   });
 
+  it("textInImage nasce true por padrão, aceita false no criar e alterna no PATCH", async () => {
+    const app = await buildAppAdmin();
+    const sa = await makeAuthed("superadmin");
+    const up = await app.inject({
+      method: "POST", url: "/api/admin/banners/upload",
+      cookies: { aa_session: sa.token }, headers: { "x-csrf-token": sa.csrf },
+      payload: { image: PNG_1X1 },
+    });
+    // Omitido no criar: padrão true (a loja não sobrepõe texto na arte).
+    const created = await app.inject({
+      method: "POST", url: "/api/admin/banners",
+      cookies: { aa_session: sa.token }, headers: { "x-csrf-token": sa.csrf },
+      payload: {
+        title: `Hero texto ${RUN}`, kind: "hero", imageUploadId: up.json().uploadId,
+        imageAlt: "Banner de teste de texto na arte", active: true, position: 94,
+      },
+    });
+    expect(created.statusCode, created.body).toBe(201);
+    expect(created.json().banner.textInImage).toBe(true);
+
+    const id = created.json().banner.id;
+    const off = await app.inject({
+      method: "PATCH", url: `/api/admin/banners/${id}`,
+      cookies: { aa_session: sa.token }, headers: { "x-csrf-token": sa.csrf },
+      payload: { textInImage: false },
+    });
+    expect(off.statusCode, off.body).toBe(200);
+    expect(off.json().banner.textInImage).toBe(false);
+    const [rowOff] = await db.select().from(schema.banners).where(eq(schema.banners.id, id));
+    expect(rowOff.textInImage).toBe(false);
+
+    // PATCH sem o campo preserva o valor atual.
+    const keep = await app.inject({
+      method: "PATCH", url: `/api/admin/banners/${id}`,
+      cookies: { aa_session: sa.token }, headers: { "x-csrf-token": sa.csrf },
+      payload: { title: `Hero texto ${RUN} editado` },
+    });
+    expect(keep.statusCode, keep.body).toBe(200);
+    const [rowKeep] = await db.select().from(schema.banners).where(eq(schema.banners.id, id));
+    expect(rowKeep.textInImage).toBe(false);
+
+    const on = await app.inject({
+      method: "PATCH", url: `/api/admin/banners/${id}`,
+      cookies: { aa_session: sa.token }, headers: { "x-csrf-token": sa.csrf },
+      payload: { textInImage: true },
+    });
+    expect(on.statusCode, on.body).toBe(200);
+    const [rowOn] = await db.select().from(schema.banners).where(eq(schema.banners.id, id));
+    expect(rowOn.textInImage).toBe(true);
+    await app.close();
+  });
+
   it("PATCH que remove a imagem de um hero ativo é recusado e não altera a linha", async () => {
     const app = await buildAppAdmin();
     const sa = await makeAuthed("superadmin");

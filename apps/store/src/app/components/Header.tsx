@@ -28,7 +28,6 @@ export function Header() {
   const [count, setCount] = useState(0);
   const [customer, setCustomer] = useState<{ name: string; email: string } | null>(null);
   const [place, setPlace] = useState<string | null>(null);
-  const [benefits, setBenefits] = useState("Entrega para todo o Brasil");
   const [categories, setCategories] = useState<StoreCategoryNode[]>([]);
   const boxRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -153,15 +152,13 @@ export function Header() {
     };
   }, []);
 
-  // Loja física + faixa de benefícios da topbar: o layout (servidor) já busca
-  // settings e publica o texto pronto em window.__aaTopbar — sem refazer o
-  // GET no cliente a cada montagem. Sem o global (ex.: API fora no SSR), cai
-  // nos mesmos defaults de antes: benefício genérico e sem loja física.
+  // Loja física da topbar: o layout (servidor) já busca settings e publica o
+  // texto pronto em window.__aaTopbar — sem refazer o GET no cliente a cada
+  // montagem. Sem o global (ex.: API fora no SSR), segue sem loja física.
   useEffect(() => {
     const d = (
-      window as unknown as { __aaTopbar?: { benefits?: string; place?: string | null } }
+      window as unknown as { __aaTopbar?: { place?: string | null } }
     ).__aaTopbar;
-    if (d?.benefits) setBenefits(d.benefits);
     if (d?.place) setPlace(d.place);
   }, []);
 
@@ -282,12 +279,10 @@ export function Header() {
           onClick={() => setSearchOpen(false)}
         />
       )}
-      {/* Topbar: promessa à esquerda, atalhos à direita (mesma leitura da referência). */}
+      {/* Topbar: só os atalhos à direita (a faixa de benefícios foi removida
+          por pedido — no mobile o grupo info some e a barra inteira também). */}
       <div className="header-topbar" aria-hidden={!topbarVisible} inert={!topbarVisible ? true : undefined}>
         <div className="header-topbar__inner">
-          <span className="header-topbar__item">
-            <span className="dot-live" aria-hidden /> {benefits}
-          </span>
           <span className="header-topbar__spacer" />
           <span className="header-topbar__group header-topbar__group--info">
             <Link href="/rastreamento" className="header-topbar__link">

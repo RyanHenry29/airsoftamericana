@@ -100,7 +100,7 @@ function parseCookies(req: IncomingMessage): Record<string, string> {
   return out;
 }
 
-function isDelegatedPath(path: string, method: string): boolean {
+export function isDelegatedPath(path: string, method: string): boolean {
   return (
     path.startsWith("/api/admin") ||
     path === "/api/auth/admin-login" ||
@@ -114,13 +114,19 @@ function isDelegatedPath(path: string, method: string): boolean {
     // vivem nas rotas Fastify (routes/index + storefront) — o handler cru não
     // os implementa; sem delegar respondiam 404 em produção.
     /^\/api\/store\/products\/[^/]+\/(reviews|questions)$/.test(path) ||
+    /^\/api\/store\/reviews\/[^/]+\/photo$/.test(path) ||
     path.startsWith("/api/store/customers/") ||
     // Perfil e endereços do cliente: implementação única nas rotas Fastify
     // (PUT /api/auth/me; GET/POST/PUT/DELETE abaixo). O GET /api/auth/me
     // continua no handler crudo — é chamado em toda página e não precisa
     // do peso do Fastify.
-    path.startsWith("/api/customer/addresses") ||
+    path.startsWith("/api/customer/") ||
     (method === "PUT" && path === "/api/auth/me") ||
+    (method === "POST" && path === "/api/auth/change-password") ||
+    // Checkout visitante + detalhe do pedido com pagamento: Fastify aceita
+    // `guest` e devolve `payment`; o handler cru respondia 401/sem pagamento.
+    (method === "POST" && path === "/api/checkout") ||
+    (method === "GET" && /^\/api\/orders\/[^/]+$/.test(path)) ||
     // Esqueci a senha: rate-limit e serviço de e-mail vivem no Fastify.
     (method === "POST" && (path === "/api/auth/forgot-password" || path === "/api/auth/reset-password")) ||
     // Diagnóstico detalhado: rota registrada no Fastify (registerHealthDetailed);
