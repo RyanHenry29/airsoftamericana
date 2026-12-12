@@ -147,7 +147,7 @@
   .hero-carousel__campaign {
     margin: 0;
     font-family: var(--font-display);
-    font-size: clamp(1.85rem, 9vw, 2.45rem);
+    font-size: clamp(1.85rem, 1.42rem + 2.15vw, 2.45rem);
     font-weight: 800;
     line-height: 0.9;
     text-transform: uppercase;
@@ -156,7 +156,7 @@
   }
   .hero-carousel__sub {
     margin: 0;
-    font-size: 0.8rem;
+    font-size: var(--fs-sm);
     line-height: 1.35;
     color: #cdd2ca;
   }

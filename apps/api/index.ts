@@ -289,6 +289,13 @@ async function getFastifyApp() {
       // detalhe fica no log do servidor.
       app.setErrorHandler(apiErrorHandler as never);
 
+      // Rota desconhecida/método errado: mesmo contrato do fallback cru
+      // (route()) — não o shape default do Fastify
+      // {"message":"Route ... not found",...}. Status 404 (não 405).
+      app.setNotFoundHandler((_request, reply) => {
+        reply.status(404).send({ error: { code: "not_found", message: "Rota não encontrada" } });
+      });
+
       // CSRF em TODO o painel: a guarda só atua em mutações de `/api/admin`
       // (ela mesma decide o escopo). Antes, apenas 4 das 68 mutações
       // conferiam o token — qualquer site com o cookie parecia autorizado.

@@ -245,6 +245,7 @@ export async function storeGet<T>(path: string, fallback: T): Promise<T> {
   const url = /^https?:\/\//i.test(path) ? path : `${API_URL}${path}`;
   const started = Date.now();
   let lastLog = "";
+  let isClientError = false;
   // SSR depende da API: um 500 transitório (cold start, pool esgotado no pico
   // de requisições) não pode virar rodapé sem endereço nem menu sem
   // departamentos — 1 retry rápido, e só enquanto restar orçamento de função
@@ -266,14 +267,18 @@ export async function storeGet<T>(path: string, fallback: T): Promise<T> {
         return (await res.json()) as T;
       }
       lastLog = `[store] ${res.status} ${res.statusText} em ${url}`;
+      isClientError = res.status >= 400 && res.status < 500;
       // 4xx de pedido (404 etc.) não melhora repetindo.
       if (res.status < 500 && res.status !== 429) break;
     } catch (err) {
       lastLog = `[store] falha ao buscar ${url}: ${err instanceof Error ? err.message : String(err)}`;
+      isClientError = false;
     }
     if (Date.now() - started > 4000) break; // sem orçamento para a segunda tentativa
   }
-  console.error(lastLog);
+  // 4xx esperado (ex.: 404 de perfil/post) tem fallback gracioso: warn, não error.
+  if (isClientError) console.warn(lastLog);
+  else console.error(lastLog);
   return fallback;
 }
 

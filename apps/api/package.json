@@ -12,6 +12,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/db/migrate.ts",
     "db:seed": "tsx src/db/seed.ts",
+    "db:sync": "tsx src/db/sync-cli.ts",
     "db:bootstrap": "tsx src/cli/bootstrap-prod.ts",
     "db:ledger-realign": "tsx src/cli/ledger-realign.ts",
     "db:normalize-text": "tsx src/cli/normalize-catalog-text.ts",

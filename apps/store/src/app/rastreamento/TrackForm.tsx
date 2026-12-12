@@ -9,6 +9,9 @@ import { OrderProgress } from "../conta/OrderProgress";
 
 const API_URL = "";
 
+// Mesmo formato de nextOrderNumber em apps/api/src/services/orders.ts: AA-<6 dígitos>-<6 dígitos>.
+const ORDER_NUMBER_PATTERN = /^AA-\d{6}-\d{6}$/;
+
 type TrackEvent = {
   status: string;
   label: string;
@@ -81,13 +84,18 @@ export function TrackForm() {
 
   async function track(e: React.FormEvent) {
     e.preventDefault();
-    setBusy(true);
     setError("");
     setResult(null);
     setCopied(false);
+    const normalizedNumber = number.trim().toUpperCase();
+    if (!ORDER_NUMBER_PATTERN.test(normalizedNumber)) {
+      setError("Número do pedido inválido. Use o formato AA-000000-000000 (ex.: AA-261212-000001).");
+      return;
+    }
+    setBusy(true);
     try {
       const res = await fetch(
-        `${API_URL}/api/store/orders/track?number=${encodeURIComponent(number)}&email=${encodeURIComponent(email)}`,
+        `${API_URL}/api/store/orders/track?number=${encodeURIComponent(normalizedNumber)}&email=${encodeURIComponent(email)}`,
         { credentials: "include" },
       );
       const json = (await res.json()) as TrackResult & { error?: { message?: string } };
@@ -149,7 +157,7 @@ export function TrackForm() {
             name="orderNumber"
             value={number}
             onChange={(e) => setNumber(e.target.value)}
-            placeholder="AA-2026-0001"
+            placeholder="AA-261212-000001"
             autoComplete="off"
             autoCapitalize="characters"
             spellCheck={false}

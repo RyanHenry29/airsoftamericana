@@ -301,8 +301,8 @@ export default async function CatalogPage({
         <aside className="catalog__side">
           <CatalogFiltersToggle activeCount={activeCount}>
           <div className="filters__head">
-            <SlidersHorizontal size={16} />
-            <span>Filtros</span>
+            <SlidersHorizontal size={16} aria-hidden="true" />
+            <span className="filters__head-title">Filtros</span>
             {hasFilter && (
               <Link href="/catalogo" className="filters__clear">
                 limpar

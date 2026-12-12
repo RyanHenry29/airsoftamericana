@@ -85,7 +85,11 @@ export function Gallery({ images, name }: { images: StoreImage[]; name: string }
           setZoom((z) => !z);
         }}
         onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") {
+          if (e.key === "Escape" && zoom) {
+            e.preventDefault();
+            setZoom(false);
+            e.currentTarget.focus();
+          } else if (e.key === "Enter" || e.key === " ") {
             e.preventDefault();
             setZoom((z) => !z);
           }

@@ -99,6 +99,9 @@
   .header-topbar__inner { gap: 0.75rem; }
   .header-topbar__group { gap: 0.75rem; }
   .header-topbar__item--muted::after { display: none; }
+  /* 641-900px: beneficios quebra em vez de ser cortado pelo overflow da faixa;
+     o grupo de links desce para a linha seguinte (flex-wrap do inner). */
+  .header-topbar__item { white-space: normal; }
 } @media (max-width: 640px) { .header-topbar__group--info { display: none; } .header-topbar__inner { padding-left: 0.85rem; padding-right: 0.85rem; } .header-topbar__item { white-space: normal; } }
 
 .dot-live {
@@ -899,6 +902,17 @@ address.footer__line { font-style: normal; }
 .cookie-consent__cat strong { display: block; font-weight: 600; }
 .cookie-consent__cat small { display: block; margin-top: 0.15rem; font-size: 0.75rem; line-height: 1.45; color: var(--muted-foreground); max-width: 42ch; }
 @media (max-width: 640px) { .cookie-consent { padding: 0.5rem 0.75rem calc(0.5rem + env(safe-area-inset-bottom, 0px)); } .cookie-consent__desc { font-size: 0.75rem; } .cookie-consent__actions { width: 100%; } .cookie-consent__btn { flex: 1; text-align: center; padding: 0.55rem 0.5rem; } }
+/* Com o aviso de cookies aberto (fixo no rodapé), as telas de acesso somam a
+   altura medida do aviso (--cookie-h, mesmo padrão do hero e do rodapé) ao
+   respiro inferior para o botão primário rolar para cima do aviso em vez de
+   ficar sob ele na primeira visita. Bases repetidas: py-12 (3rem) do main do
+   AuthScreen e o clamp vertical do .auth-panel (auth.css). */
+html:not(.aa-cookie-dismissed) .auth-grid-bg {
+  padding-bottom: calc(3rem + var(--cookie-h, 96px));
+}
+html:not(.aa-cookie-dismissed) .auth-panel {
+  padding-bottom: calc(clamp(2rem, 4vw, 3.5rem) + var(--cookie-h, 96px));
+}
 
 /* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
    HERO PROFISSIONAL â€” padrÃ£o comercial: texto pesado, confianÃ§a, CTA
@@ -913,7 +927,7 @@ address.footer__line { font-style: normal; }
 .hero__grid {
   max-width: var(--shell);
   margin-inline: auto;
-  padding: clamp(3rem, 8vw, 6rem) clamp(1rem, 4vw, 2.5rem);
+  padding: clamp(2.5rem, 6vw, 6rem) clamp(1rem, 4vw, 2.5rem);
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: clamp(2rem, 6vw, 4rem);
@@ -929,6 +943,12 @@ address.footer__line { font-style: normal; }
 .hero--solo .hero__copy { max-width: 62rem; margin-inline: auto; text-align: center; }
 .hero--solo .hero__sub { margin-inline: auto; }
 .hero--solo .hero__actions { justify-content: center; }
+/* Com o aviso de cookies aberto (fixo no rodapé), o respiro inferior do
+   grid soma a altura medida do aviso (--cookie-h, mesmo padrão do sticky
+   da PDP) para o CTA do hero só de texto não ficar sob o aviso no celular. */
+html:not(.aa-cookie-dismissed) .hero--solo .hero__grid {
+  padding-bottom: calc(clamp(2.5rem, 6vw, 6rem) + var(--cookie-h, 96px));
+}
 .hero__eyebrow {
   display: inline-block;
   font-family: var(--font-mono);
@@ -944,7 +964,7 @@ address.footer__line { font-style: normal; }
   text-transform: uppercase;
   font-weight: 800;
   line-height: 0.92;
-  font-size: clamp(3rem, 10vw, 7rem);
+  font-size: clamp(2.625rem, 1.375rem + 6.25vw, 7rem);
   letter-spacing: -0.01em;
   color: var(--foreground);
   margin: 0 0 1.25rem 0;

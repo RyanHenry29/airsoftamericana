@@ -2,6 +2,8 @@
 node_modules/
 dist/
 .next/
+apps/store/next-env.d.ts
+apps/admin/next-env.d.ts
 coverage/
 *.tsbuildinfo
 

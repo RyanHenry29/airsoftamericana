@@ -201,7 +201,8 @@ async function cartView(db: Db, cartId: string) {
       imageAlt: imgRows[0]?.alt ?? product?.name ?? null,
     });
   }
-  return { items: view, subtotalCents, ageRestricted };
+  const cartRows = await db.select({ couponCode: carts.couponCode }).from(carts).where(eq(carts.id, cartId)).limit(1);
+  return { items: view, subtotalCents, ageRestricted, coupon: cartRows[0]?.couponCode ?? null };
 }
 
 // Minimal routes Ã¢â‚¬â€ avoids Fastify method type issues by using reply.send() generically
@@ -312,22 +313,21 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
     const { cart, sessionKey } = await getCart(db, request as never);
     if (sessionKey) setCartCookie(reply as never, sessionKey);
     const view = await cartView(db, cart.id);
-    const cartRow = await db.select().from(carts).where(eq(carts.id, cart.id)).limit(1);
-    reply.send({ ...view, coupon: cartRow[0]?.couponCode ?? null });
+    reply.send(view);
   });
 
   app.post("/api/cart/items", { preHandler: authRateLimit(cartMutationRateLimitRule) }, async (request, reply) => {
     const parsed = cartItemSchema.safeParse(request.body);
     if (!parsed.success) {
       reply.status(400);
-      reply.send({ error: { code: "invalid_input", message: "Dados invÃƒÂ¡lidos", details: parsed.error.flatten() } });
+      reply.send({ error: { code: "invalid_input", message: "Dados inválidos", details: parsed.error.flatten() } });
       return;
     }
     const { cart, sessionKey } = await getCart(db, request as never);
     const variants = await db.select().from(productVariants).where(eq(productVariants.id, parsed.data.variantId)).limit(1);
     if (!variants[0]) {
       reply.status(404);
-      reply.send({ error: { code: "not_found", message: "Variante nÃƒÂ£o encontrada" } });
+      reply.send({ error: { code: "not_found", message: "Variante não encontrada" } });
       return;
     }
     const invRows = await db.select().from(inventory).where(eq(inventory.variantId, parsed.data.variantId)).limit(1);
@@ -357,7 +357,7 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
     const quantity = Number(body.quantity);
     if (!Number.isInteger(quantity) || quantity < 0 || quantity > 999) {
       reply.status(400);
-      reply.send({ error: { code: "invalid_input", message: "Quantidade invÃƒÂ¡lida" } });
+      reply.send({ error: { code: "invalid_input", message: "Quantidade inválida" } });
       return;
     }
     const { cart, sessionKey } = await getCart(db, request as never);
@@ -483,7 +483,7 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
     const email = (body.email ?? "").trim().toLowerCase();
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email) || email.length > 254) {
       reply.status(400);
-      reply.send({ error: { code: "invalid_input", message: "E-mail invÃƒÂ¡lido" } });
+      reply.send({ error: { code: "invalid_input", message: "E-mail inválido" } });
       return;
     }
     const source = (body.source ?? "homepage").slice(0, 40);

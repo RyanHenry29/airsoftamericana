@@ -272,6 +272,7 @@
    no desktop o botão some e os grupos ficam sempre visíveis. */
 .catalog-filters__groups { display: contents; }
 .filters__toggle { display: none; }
+.filters__close { display: none; }
 @media (max-width: 900px) {
   .catalog__side { position: static; display: block; }
   .filters__toggle {
@@ -304,6 +305,37 @@
   }
   .filters__toggle-chev { margin-left: auto; transition: transform 0.2s ease; }
   .filters__toggle-chev.is-open { transform: rotate(180deg); }
+  /* Botão fechar dedicado do painel aberto (alvo de toque de 44px). */
+  .filters__close {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    min-height: 44px;
+    margin-left: auto;
+    padding: 0;
+    color: var(--foreground);
+    background: transparent;
+    border: 1px solid var(--line);
+    cursor: pointer;
+  }
+  .filters__close:hover { color: var(--primary); border-color: var(--primary); }
+  /* Com o toggle visível, o head interno não repete "Filtros" grande:
+     título só para leitores de tela (mesmas propriedades de .sr-only). */
+  .catalog-filters__groups .filters__head > svg { display: none; }
+  .catalog-filters__groups .filters__head-title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border-width: 0;
+  }
   .catalog-filters__groups { display: none; }
   .catalog-filters__groups.is-open {
     display: grid;

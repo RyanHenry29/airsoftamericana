@@ -347,18 +347,18 @@ export function CheckoutForm() {
     if (!missing.some(([k]) => k === "zip") && data.zip.replace(/\D/g, "").length !== 8) {
       missing.unshift(["zip", "CEP com 8 dígitos"]);
     }
-    if (missing.length) {
-      setError(`Preencha: ${missing.map(([, label]) => label).join(", ")}.`);
-      document.getElementById(missing[0]![0])?.focus();
+    // Alerta único na ordem contato -> endereço -> termos, com foco no primeiro campo.
+    const missingFields: [string, string][] = [
+      ...(needLogin && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(guestEmail.trim()) ? [["guest-email", "E-mail"] as [string, string]] : []),
+      ...missing,
+      ...(data.terms ? [] : [["terms", "Termos de compra"] as [string, string]]),
+    ];
+    if (missingFields.length) {
+      setError(`Preencha: ${missingFields.map(([, label]) => label).join(", ")}.`);
+      document.getElementById(missingFields[0]![0])?.focus();
       return;
     }
-    if (!data.terms) { setError("Aceite os termos de compra para continuar."); document.getElementById("terms")?.focus(); return; }
     if (cartAgeRestricted && !data.ageConfirmed) { setError("Confirme que você tem 18 anos ou mais para comprar itens com restrição etária."); document.getElementById("age-confirm")?.focus(); return; }
-    if (needLogin && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(guestEmail.trim())) {
-      setError("Informe um e-mail válido para finalizar como visitante.");
-      document.getElementById("guest-email")?.focus();
-      return;
-    }
     if (cartAgeRestricted) {
       const born = new Date(`${birthDate}T12:00:00`);
       const now = new Date();

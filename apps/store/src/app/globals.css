@@ -200,16 +200,7 @@ body {
   color: var(--primary);
   margin-bottom: 1rem;
 }
-.hero__title {
-  font-family: var(--font-display);
-  text-transform: uppercase;
-  font-weight: 800;
-  line-height: 0.92;
-  font-size: clamp(3rem, 10vw, 7rem);
-  letter-spacing: -0.01em;
-  color: var(--foreground);
-  margin: 0 0 1.25rem 0;
-}
+/* .hero__title vive só em css/layout.css (fonte única, fluida 320→1440). */
 .hero__title b { color: var(--primary); }
 .hero__sub {
   font-family: var(--font-body);

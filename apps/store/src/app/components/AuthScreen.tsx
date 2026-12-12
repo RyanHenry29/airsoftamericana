@@ -32,7 +32,7 @@ import {
   User,
 } from "lucide-react";
 import { API_URL } from "../lib/store";
-import { AUTH_MESSAGES, maskCpf, maskPhone } from "../lib/authValidation";
+import { AUTH_MESSAGES, maskCpf, maskPhone, validateAuthField } from "../lib/authValidation";
 import { safeNext, useAuthActions, type AuthResult } from "./useAuthActions";
 
 /* ───────── tipos ───────── */
@@ -244,11 +244,10 @@ function RegisterForm({ onRegister }: { onRegister: NonNullable<Props["onRegiste
   const v = useTouched(); const s = useSubmit();
   const set = (k: keyof typeof f, fmtM?: (x: string) => string) => (x: string) => setF((o) => ({ ...o, [k]: fmtM ? fmtM(x) : x }));
   const has = useMemo(() => ({ len: f.password.length >= 8, mix: /[a-z]/i.test(f.password) && /\d/.test(f.password) }), [f.password]);
-  const cpfDigits = f.cpf.replace(/\D/g, "");
   const err = {
     name: f.name.trim().split(/\s+/).length < 2 ? "Digite nome e sobrenome." : undefined,
     email: emailOk(f.email) ? undefined : "Digite um e-mail válido.",
-    cpf: cpfDigits.length > 0 && cpfDigits.length !== 11 ? AUTH_MESSAGES.cpfInvalid : undefined,
+    cpf: validateAuthField("cpf", f.cpf) || undefined,
     password: has.len && has.mix ? undefined : "A senha precisa cumprir os requisitos abaixo.",
     confirm: f.confirm === f.password && f.confirm ? undefined : "As senhas não são iguais.",
     terms: terms ? undefined : "Aceite os termos para criar a conta.",

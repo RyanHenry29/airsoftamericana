@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import { and, asc, count, desc, eq, gte, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, isNotNull, isNull, like, lt, or, sql } from "drizzle-orm";
 import { appendProductHistory, canSeeCost } from "../services/product-history.js";
 import { createHash, randomUUID } from "node:crypto";
 import type { Db } from "../db/index.js";
@@ -1757,6 +1757,144 @@ await db.delete(schema.categories).where(eq(schema.categories.id, id));
           }
         : null,
       allowedTransitions: allowed,
+    });
+  });
+
+  // ---------------------------------------------------------------- Clientes (LGPD)
+  // Exportação do titular (download JSON): dados cadastrais sem passwordHash,
+  // endereços, pedidos+itens, avaliações, perguntas, notificações dos pedidos
+  // e metadados do avatar/fotos (bytes nunca entram no JSON).
+  // LGPD: exclusão/anonimização NÃO implementada — aguarda decisão de retenção fiscal do dono.
+  app.get("/api/admin/customers/:id/export", { preHandler: [A, adminGuard("customers","read")] }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const [customer] = await db
+      .select({
+        id: schema.customers.id,
+        name: schema.customers.name,
+        email: schema.customers.email,
+        cpf: schema.customers.cpf,
+        phone: schema.customers.phone,
+        bornAt: schema.customers.bornAt,
+        ageVerifiedAt: schema.customers.ageVerifiedAt,
+        passwordChangedAt: schema.customers.passwordChangedAt,
+        notes: schema.customers.notes,
+        createdAt: schema.customers.createdAt,
+      })
+      .from(schema.customers)
+      .where(eq(schema.customers.id, id))
+      .limit(1);
+    if (!customer) {
+      reply.status(404);
+      reply.send({ error: { code: "not_found", message: "Cliente não encontrado" } });
+      return;
+    }
+    const [addresses, orderRows, reviews, questions, avatarRows] = await Promise.all([
+      db.select().from(schema.customerAddresses).where(eq(schema.customerAddresses.customerId, id)),
+      db
+        .select({
+          id: schema.orders.id,
+          number: schema.orders.number,
+          status: schema.orders.status,
+          subtotalCents: schema.orders.subtotalCents,
+          discountCents: schema.orders.discountCents,
+          shippingCents: schema.orders.shippingCents,
+          totalCents: schema.orders.totalCents,
+          couponCode: schema.orders.couponCode,
+          paymentMethod: schema.orders.paymentMethod,
+          addressJson: schema.orders.addressJson,
+          customerNotes: schema.orders.customerNotes,
+          invoiceKey: schema.orders.invoiceKey,
+          invoiceUrl: schema.orders.invoiceUrl,
+          termsVersion: schema.orders.termsVersion,
+          termsAcceptedAt: schema.orders.termsAcceptedAt,
+          createdAt: schema.orders.createdAt,
+          updatedAt: schema.orders.updatedAt,
+        })
+        .from(schema.orders)
+        .where(eq(schema.orders.customerId, id))
+        .orderBy(desc(schema.orders.createdAt)),
+      db
+        .select({
+          id: schema.productReviews.id,
+          productId: schema.productReviews.productId,
+          orderId: schema.productReviews.orderId,
+          rating: schema.productReviews.rating,
+          title: schema.productReviews.title,
+          body: schema.productReviews.body,
+          recommended: schema.productReviews.recommended,
+          photoMime: schema.productReviews.photoMime,
+          status: schema.productReviews.status,
+          createdAt: schema.productReviews.createdAt,
+          moderatedAt: schema.productReviews.moderatedAt,
+        })
+        .from(schema.productReviews)
+        .where(eq(schema.productReviews.customerId, id))
+        .orderBy(desc(schema.productReviews.createdAt)),
+      db
+        .select({
+          id: schema.productQuestions.id,
+          productId: schema.productQuestions.productId,
+          question: schema.productQuestions.question,
+          answer: schema.productQuestions.answer,
+          answeredAt: schema.productQuestions.answeredAt,
+          status: schema.productQuestions.status,
+          createdAt: schema.productQuestions.createdAt,
+          moderatedAt: schema.productQuestions.moderatedAt,
+        })
+        .from(schema.productQuestions)
+        .where(eq(schema.productQuestions.customerId, id))
+        .orderBy(desc(schema.productQuestions.createdAt)),
+      db
+        .select({ mime: schema.customerAvatars.mime, sizeBytes: schema.customerAvatars.sizeBytes, createdAt: schema.customerAvatars.createdAt })
+        .from(schema.customerAvatars)
+        .where(eq(schema.customerAvatars.customerId, id))
+        .limit(1),
+    ]);
+    const items = orderRows.length
+      ? await db.select().from(schema.orderItems).where(inArray(schema.orderItems.orderId, orderRows.map((o) => o.id)))
+      : [];
+    const itemsByOrder = new Map<string, Array<(typeof items)[number]>>();
+    for (const item of items) {
+      const list = itemsByOrder.get(item.orderId) ?? [];
+      list.push(item);
+      itemsByOrder.set(item.orderId, list);
+    }
+    // notifications não tem FK de cliente: o vínculo é o nº do pedido no body
+    // (mesmo padrão do dedup em services/customer-notifications.ts).
+    const likeLiteral = (value: string): string => value.replace(/\\/g, "\\\\").replace(/%/g, "\\%").replace(/_/g, "\\_");
+    const notifications = orderRows.length
+      ? await db
+          .select({
+            id: schema.notifications.id,
+            kind: schema.notifications.kind,
+            title: schema.notifications.title,
+            body: schema.notifications.body,
+            severity: schema.notifications.severity,
+            readAt: schema.notifications.readAt,
+            createdAt: schema.notifications.createdAt,
+          })
+          .from(schema.notifications)
+          .where(or(...orderRows.map((o) => like(schema.notifications.body, `%${likeLiteral(o.number)}%`))))
+          .orderBy(desc(schema.notifications.createdAt))
+      : [];
+    await audit(request, "customer.exported", "customers", id);
+    reply.header("Content-Type", "application/json");
+    reply.header("Content-Disposition", `attachment; filename="customer-${id}-export.json"`);
+    reply.header("Cache-Control", "no-store");
+    reply.send({
+      exportedAt: new Date().toISOString(),
+      customer,
+      addresses,
+      orders: orderRows.map((order) => ({ ...order, items: itemsByOrder.get(order.id) ?? [] })),
+      reviews,
+      questions,
+      notifications,
+      avatar: avatarRows[0] ?? null,
+      notes: [
+        "passwordHash nunca é exportado.",
+        "Bytes do avatar e das fotos de avaliação são omitidos (apenas mime/tamanho).",
+        "Exclusão/anonimização ainda não implementada (decisão de retenção pendente).",
+      ],
     });
   });
 

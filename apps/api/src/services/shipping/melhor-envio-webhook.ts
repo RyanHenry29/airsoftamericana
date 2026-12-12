@@ -15,8 +15,15 @@
  *   transacional do painel (transitionOrderInTx), com aviso ao cliente.
  */
 import { and, eq, sql } from "drizzle-orm";
+import { config } from "../../config.js";
 import type { Db } from "../../db/index.js";
 import { schema } from "../../db/index.js";
+import {
+  isCustomerDeliveryOverdue,
+  isCustomerDeliveryProblemStatus,
+  notifyCustomerDeliveryDelayed,
+  notifyCustomerDeliveryProblem,
+} from "../customer-notifications.js";
 import { transitionOrderInTx } from "../orders.js";
 import {
   MELHOR_ENVIO_PROVIDER,
@@ -71,7 +78,9 @@ export async function applyTrackingUpdate(
       externalStatus: raw || shipment.externalStatus,
       trackingCode: update.trackingCode ?? shipment.trackingCode,
       trackingUrl: update.trackingUrl ?? shipment.trackingUrl,
-      shippedAt: isPosted ? (update.postedAt ?? now) : shipment.shippedAt,
+      // Preserva a 1ª postagem: regravar "agora" a cada sync ainda-em-trânsito
+      // zerava shippedAt e tornava o prazo (dashboard/atraso RAS-03) inalcançável.
+      shippedAt: shipment.shippedAt ?? (isPosted ? (update.postedAt ?? now) : null),
       deliveredAt: isDelivered ? (update.deliveredAt ?? now) : shipment.deliveredAt,
       lastSyncedAt: now,
     })
@@ -83,6 +92,65 @@ export async function applyTrackingUpdate(
       status: mapped.status,
       description: mapped.description,
     });
+  }
+
+  // RAS-03: exceção/problema da transportadora e atraso alertam o cliente no
+  // MESMO tx desta aplicação (webhook ou sync — núcleo compartilhado). Só
+  // pedido ainda "enviado"; o pedido NÃO muda de status por causa disto.
+  // - Problema: só na MUDANÇA de status (changed) — reentrega do mesmo evento
+  //   não repete; o dedup interno (kind+pedido+evento) cobre o resto.
+  // - Atraso: avaliado em toda passada (webhook ou sync), inclusive sem
+  //   mudança de status — é o sync de 15 min que enxerga o prazo estourar;
+  //   sem job novo. A 1ª passada avisa, as seguintes são no-op (dedup).
+  // Exceção avisada nesta passada suprime o aviso de atraso (um e-mail basta).
+  if (!isDelivered) {
+    const trackingCode = update.trackingCode ?? shipment.trackingCode;
+    let problemAlerted = false;
+    let orderRow: { id: string; number: string; customerId: string; status: string; totalCents: number } | undefined;
+    const loadEnviadoOrder = async () => {
+      if (!orderRow) {
+        const [row] = await tx
+          .select({
+            id: schema.orders.id,
+            number: schema.orders.number,
+            customerId: schema.orders.customerId,
+            status: schema.orders.status,
+            totalCents: schema.orders.totalCents,
+          })
+          .from(schema.orders)
+          .where(eq(schema.orders.id, shipment.orderId))
+          .limit(1);
+        orderRow = row;
+      }
+      return orderRow?.status === "enviado" ? orderRow : undefined;
+    };
+
+    if (changed && isCustomerDeliveryProblemStatus(mapped.status)) {
+      const order = await loadEnviadoOrder();
+      if (order) {
+        problemAlerted =
+          (await notifyCustomerDeliveryProblem(tx as unknown as Db, config, {
+            order,
+            toStatus: order.status,
+            shipment: { carrier: shipment.carrier, trackingCode },
+            shipmentEvent: { status: mapped.status, description: mapped.description },
+          })) === true;
+      }
+    }
+
+    if (!problemAlerted) {
+      const effectiveShippedAt = shipment.shippedAt ?? (isPosted ? (update.postedAt ?? now) : null);
+      if (isCustomerDeliveryOverdue({ shippedAt: effectiveShippedAt, estimatedDays: shipment.estimatedDays, deliveredAt: shipment.deliveredAt }, now)) {
+        const order = await loadEnviadoOrder();
+        if (order) {
+          await notifyCustomerDeliveryDelayed(tx as unknown as Db, config, {
+            order,
+            toStatus: order.status,
+            shipment: { carrier: shipment.carrier, trackingCode },
+          });
+        }
+      }
+    }
   }
 
   if (isDelivered) {

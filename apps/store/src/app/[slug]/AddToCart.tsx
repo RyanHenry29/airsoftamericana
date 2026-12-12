@@ -8,7 +8,7 @@
 
 import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { Minus, Plus, ShoppingCart, Zap } from "lucide-react";
+import { Check, Minus, Plus, ShoppingCart, Zap } from "lucide-react";
 import { API_URL, formatBRL, pixPrice, type CommercialSettings, type StoreProduct } from "../lib/store";
 import { effectiveVariantPrice, maxAddQuantity, nextCartQuantity, variantChips } from "../lib/buy";
 import { trackEvent } from "../lib/analytics";
@@ -83,6 +83,15 @@ export function AddToCart({ product, settings }: Props) {
   const [busy, setBusy] = useState<"" | "add" | "buy">("");
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
+  const doneTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // O timer do estado "Adicionado" não pode disparar após desmontar a PDP.
+  useEffect(
+    () => () => {
+      if (doneTimerRef.current) clearTimeout(doneTimerRef.current);
+    },
+    [],
+  );
   const [notifyEmail, setNotifyEmail] = useState("");
   const [notifyState, setNotifyState] = useState<"idle" | "sending" | "done" | "error">("idle");
 
@@ -162,6 +171,8 @@ export function AddToCart({ product, settings }: Props) {
 
   async function submit(goToCart: boolean) {
     if (!selected || busy) return;
+    // Durante o feedback "Adicionado", repetir o clique não duplica o POST.
+    if (!goToCart && done) return;
     if (!goToCart && maxAdd <= 0) return;
     if (goToCart && !canBuyNow) return;
 
@@ -211,7 +222,11 @@ export function AddToCart({ product, settings }: Props) {
       }
       setCartQty((m) => ({ ...m, [selected.id]: target }));
       setDone(true);
-      setTimeout(() => setDone(false), 1600);
+      if (doneTimerRef.current) clearTimeout(doneTimerRef.current);
+      doneTimerRef.current = setTimeout(() => {
+        setDone(false);
+        doneTimerRef.current = null;
+      }, 2500);
       router.refresh();
     } catch {
       setError("Erro de conexão com a API.");
@@ -340,8 +355,12 @@ export function AddToCart({ product, settings }: Props) {
           disabled={Boolean(busy) || maxAdd <= 0}
           style={{ minHeight: 44 }}
         >
-          <ShoppingCart size={15} strokeWidth={2} aria-hidden="true" />
-          {busy === "add" ? "Adicionando…" : done ? "Adicionado" : "Adicionar ao carrinho"}
+          {done ? (
+            <Check size={15} strokeWidth={2.5} aria-hidden="true" />
+          ) : (
+            <ShoppingCart size={15} strokeWidth={2} aria-hidden="true" />
+          )}
+          {busy === "add" ? "Adicionando…" : done ? "Adicionado ✓" : "Adicionar ao carrinho"}
         </button>
         <button
           type="button"

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { checkoutSchema, emailSchema, loginSchema, passwordSchema, registerSchema, reviewSchema, updateProfileSchema, savedAddressSchema } from "./schemas.js";
+import { adminCustomerSchema, checkoutSchema, emailSchema, loginSchema, passwordSchema, registerSchema, reviewSchema, updateProfileSchema, savedAddressSchema } from "./schemas.js";
 import { formatBrazilianPhone, orderStatusLabel, maskCpf, maskPhone, decodeHtmlEntities, getProductReadiness } from "./domain.js";
 
 describe("rótulos e telefone compartilhados", () => {
@@ -150,6 +150,40 @@ describe("schemas de acesso", () => {
     }
   });
 
+  it("recusa CPF com 11 dígitos mas verificadores inválidos ou repetidos", () => {
+    for (const cpf of ["11111111111", "52998224724", "12345678901"]) {
+      const parsed = registerSchema.safeParse({
+        name: "Cliente Demo",
+        email: "cliente@demo.com",
+        password: "Cliente123!",
+        cpf,
+      });
+      expect(parsed.success).toBe(false);
+      if (!parsed.success) {
+        expect(firstMessage(parsed.error.issues)).toBe("CPF inválido — confira os dígitos");
+      }
+    }
+    // Válido conhecido (verificadores conferem) passa; omitido/vazio idem.
+    const ok = registerSchema.safeParse({
+      name: "Cliente Demo",
+      email: "cliente@demo.com",
+      password: "Cliente123!",
+      cpf: "52998224725",
+    });
+    expect(ok.success).toBe(true);
+  });
+
+  it("adminCustomerSchema aplica a mesma régua de CPF (tamanho, depois verificadores)", () => {
+    const base = { name: "Cliente Demo", email: "cliente@demo.com" };
+    expect(adminCustomerSchema.safeParse({ ...base, cpf: "52998224725" }).success).toBe(true);
+    const badDigits = adminCustomerSchema.safeParse({ ...base, cpf: "11111111111" });
+    expect(badDigits.success).toBe(false);
+    if (!badDigits.success) expect(firstMessage(badDigits.error.issues)).toBe("CPF inválido — confira os dígitos");
+    const badSize = adminCustomerSchema.safeParse({ ...base, cpf: "123" });
+    expect(badSize.success).toBe(false);
+    if (!badSize.success) expect(firstMessage(badSize.error.issues)).toBe("CPF deve conter 11 dígitos");
+  });
+
   it("no login basta a senha existir — a política vale na criação", () => {
     expect(loginSchema.safeParse({ email: "cliente@demo.com", password: "a" }).success).toBe(true);
     expect(loginSchema.safeParse({ email: "cliente@demo.com", password: "" }).success).toBe(false);
@@ -181,6 +215,24 @@ describe("checkoutSchema (installments)", () => {
     const omitted = checkoutSchema.safeParse(base);
     expect(omitted.success).toBe(true);
     if (omitted.success) expect(omitted.data.installments).toBeUndefined();
+  });
+
+  it("guest (compra como visitante) exige CPF com verificadores válidos quando informado", () => {
+    const guestBase = { name: "Joana Pereira", email: "joana@demo.com" };
+    expect(checkoutSchema.safeParse({ ...base, guest: { ...guestBase, cpf: "52998224725" } }).success).toBe(true);
+    expect(checkoutSchema.safeParse({ ...base, guest: guestBase }).success).toBe(true);
+    const badDigits = checkoutSchema.safeParse({ ...base, guest: { ...guestBase, cpf: "11111111111" } });
+    expect(badDigits.success).toBe(false);
+    if (!badDigits.success) {
+      const issue = badDigits.error.issues.find((i) => i.path[0] === "guest" && i.path[1] === "cpf");
+      expect(issue?.message).toBe("CPF inválido — confira os dígitos");
+    }
+    const badSize = checkoutSchema.safeParse({ ...base, guest: { ...guestBase, cpf: "123" } });
+    expect(badSize.success).toBe(false);
+    if (!badSize.success) {
+      const issue = badSize.error.issues.find((i) => i.path[0] === "guest" && i.path[1] === "cpf");
+      expect(issue?.message).toBe("CPF deve conter 11 dígitos");
+    }
   });
 
   it("recusa installments 0, 25 ou fracionário com mensagem em português", () => {
@@ -229,6 +281,10 @@ describe("schemas da conta (perfil + endereço salvo)", () => {
     const badCpf = updateProfileSchema.safeParse({ name: "Joana Pereira", cpf: "123" });
     expect(badCpf.success).toBe(false);
     if (!badCpf.success) expect(firstMessage(badCpf.error.issues)).toBe("CPF deve conter 11 dígitos");
+    const badDigits = updateProfileSchema.safeParse({ name: "Joana Pereira", cpf: "11111111111" });
+    expect(badDigits.success).toBe(false);
+    if (!badDigits.success) expect(firstMessage(badDigits.error.issues)).toBe("CPF inválido — confira os dígitos");
+    expect(updateProfileSchema.safeParse({ name: "Joana Pereira", cpf: "52998224725" }).success).toBe(true);
     const longPhone = updateProfileSchema.safeParse({ name: "Joana Pereira", phone: "9".repeat(21) });
     expect(longPhone.success).toBe(false);
   });

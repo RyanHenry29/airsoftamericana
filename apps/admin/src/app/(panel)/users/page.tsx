@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { adminJson, messageOf } from "../../../lib/api";
+import { useRouter } from "next/navigation";
+import { Eye, EyeOff } from "lucide-react";
+import { ApiError, adminJson, clearCsrfToken, messageOf } from "../../../lib/api";
 import { useGateRedirect } from "../../../lib/useGate";
 
 const ROLES = [
@@ -82,6 +84,96 @@ function maskIp(ip: string | null | undefined) {
   return "•••";
 }
 
+type PasswordForm = {
+  currentPassword: string;
+  newPassword: string;
+  confirmPassword: string;
+};
+
+type PasswordFieldErrors = Partial<Record<keyof PasswordForm, string>>;
+
+/** Espelha a passwordSchema da API (8–128, letra + número) e as regras do handler. */
+function validatePasswordForm(form: PasswordForm): PasswordFieldErrors {
+  const errors: PasswordFieldErrors = {};
+  if (!form.currentPassword) errors.currentPassword = "Informe a senha atual.";
+  if (
+    form.newPassword.length < 8 ||
+    form.newPassword.length > 128 ||
+    !/[A-Za-z]/.test(form.newPassword) ||
+    !/\d/.test(form.newPassword)
+  ) {
+    errors.newPassword = "Use pelo menos 8 caracteres, com 1 letra e 1 número.";
+  } else if (form.newPassword === form.currentPassword) {
+    errors.newPassword = "A nova senha deve ser diferente da atual.";
+  }
+  if (!form.confirmPassword) errors.confirmPassword = "Confirme a nova senha.";
+  else if (form.confirmPassword !== form.newPassword) {
+    errors.confirmPassword = "A confirmação não confere com a nova senha.";
+  }
+  return errors;
+}
+
+function PasswordField({
+  id,
+  label,
+  toggleLabel,
+  autoComplete,
+  value,
+  error,
+  hint,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  toggleLabel: string;
+  autoComplete: "current-password" | "new-password";
+  value: string;
+  error?: string;
+  hint?: string;
+  onChange: (value: string) => void;
+}) {
+  const [reveal, setReveal] = useState(false);
+  const describedBy =
+    [hint ? `${id}-hint` : null, error ? `${id}-error` : null].filter(Boolean).join(" ") || undefined;
+  const toggleText = reveal ? `Ocultar ${toggleLabel}` : `Mostrar ${toggleLabel}`;
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      <div className="relative">
+        <input
+          id={id}
+          name={id}
+          type={reveal ? "text" : "password"}
+          className="input w-full pr-12"
+          autoComplete={autoComplete}
+          spellCheck={false}
+          required
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedBy}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+        />
+        <button
+          type="button"
+          onClick={() => setReveal((v) => !v)}
+          aria-pressed={reveal}
+          aria-label={toggleText}
+          title={toggleText}
+          className="absolute inset-y-0 right-0 flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center text-muted-foreground transition-colors hover:text-[#8bcf16] focus-visible:text-[#8bcf16]"
+        >
+          {reveal ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+        </button>
+      </div>
+      {hint ? (
+        <p id={`${id}-hint`} className="hint">{hint}</p>
+      ) : null}
+      {error ? (
+        <p id={`${id}-error`} role="alert" className="mt-1.5 text-xs font-semibold text-destructive">{error}</p>
+      ) : null}
+    </div>
+  );
+}
+
 export default function UsersPage() {
   const [data, setData] = useState<UsersPayload | null>(null);
   const [sessions, setSessions] = useState<SessionRow[]>([]);
@@ -95,7 +187,15 @@ export default function UsersPage() {
   const [notice, setNotice] = useState("");
   const [invite, setInvite] = useState<InvitePayload["invite"] | null>(null);
   const [inviteForm, setInviteForm] = useState({ email: "", role: "atendimento" });
+  const [pwForm, setPwForm] = useState<PasswordForm>({
+    currentPassword: "",
+    newPassword: "",
+    confirmPassword: "",
+  });
+  const [pwFieldErrors, setPwFieldErrors] = useState<PasswordFieldErrors>({});
+  const [pwBusy, setPwBusy] = useState(false);
   const [busy, setBusy] = useState(false);
+  const router = useRouter();
   useGateRedirect(failure);
 
   const loadInvites = useCallback(async () => {
@@ -357,6 +457,63 @@ export default function UsersPage() {
     }
   }
 
+  function updatePwField(key: keyof PasswordForm, value: string) {
+    setPwForm((prev) => ({ ...prev, [key]: value }));
+    setPwFieldErrors((prev) => (prev[key] ? { ...prev, [key]: undefined } : prev));
+  }
+
+  async function changeMyPassword(e: React.FormEvent) {
+    e.preventDefault();
+    if (pwBusy) return;
+    setError("");
+    setNotice("");
+    const fieldErrors = validatePasswordForm(pwForm);
+    setPwFieldErrors(fieldErrors);
+    const firstInvalid = (Object.keys(fieldErrors) as (keyof PasswordForm)[])[0];
+    if (firstInvalid) {
+      document.getElementById(`my-${firstInvalid}`)?.focus();
+      return;
+    }
+    if (
+      !window.confirm(
+        "Alterar sua senha? Todas as sessões serão encerradas e você precisará confirmar o segundo fator (MFA) novamente.",
+      )
+    ) {
+      return;
+    }
+    setPwBusy(true);
+    try {
+      await adminJson("/api/admin/me/password", {
+        method: "POST",
+        body: JSON.stringify(pwForm),
+      });
+      setPwForm({ currentPassword: "", newPassword: "", confirmPassword: "" });
+      setPwFieldErrors({});
+      setNotice("Senha alterada. Confirme o segundo fator para continuar.");
+      // A troca rotaciona a sessão (a nova nasce sem MFA verificado): o token
+      // CSRF em cache é o da sessão anterior — mesmo padrão do login.
+      clearCsrfToken();
+      router.replace("/mfa/verify");
+    } catch (err) {
+      // Inline por campo; o 401 aqui é "senha atual incorreta", não sessão
+      // expirada — por isso não passa pelo messageOf (que traduz 401 assim).
+      if (err instanceof ApiError && err.status === 401 && err.message === "Senha atual incorreta") {
+        setPwFieldErrors({ currentPassword: "Senha atual incorreta." });
+        document.getElementById("my-currentPassword")?.focus();
+      } else if (err instanceof ApiError && err.status === 400 && err.message.includes("diferente da atual")) {
+        setPwFieldErrors({ newPassword: "A nova senha deve ser diferente da atual." });
+        document.getElementById("my-newPassword")?.focus();
+      } else if (err instanceof ApiError && err.status === 400 && err.message.includes("confirmação")) {
+        setPwFieldErrors({ confirmPassword: "A confirmação não confere com a nova senha." });
+        document.getElementById("my-confirmPassword")?.focus();
+      } else {
+        setError(messageOf(err, "Falha ao alterar a senha."));
+      }
+    } finally {
+      setPwBusy(false);
+    }
+  }
+
   const isSuper = data?.actor?.role === "superadmin";
   const actorId = data?.actor?.id;
 
@@ -407,6 +564,51 @@ export default function UsersPage() {
           </div>
         </section>
       ) : null}
+
+      <section className="mb-12">
+        <div className="admin-section-head">
+          <div>
+            <span className="admin-section-head__kicker">Minha conta</span>
+            <h2 className="admin-section-head__title">Alterar minha senha</h2>
+            <p className="admin-section-head__subtitle">Todas as sessões serão encerradas e será preciso confirmar o segundo fator de novo</p>
+          </div>
+        </div>
+        <form onSubmit={changeMyPassword} className="admin-form grid grid-cols-1 gap-4 max-w-2xl" aria-label="Alterar minha senha">
+          <PasswordField
+            id="my-currentPassword"
+            label="Senha atual"
+            toggleLabel="a senha atual"
+            autoComplete="current-password"
+            value={pwForm.currentPassword}
+            error={pwFieldErrors.currentPassword}
+            onChange={(v) => updatePwField("currentPassword", v)}
+          />
+          <PasswordField
+            id="my-newPassword"
+            label="Nova senha"
+            toggleLabel="a nova senha"
+            autoComplete="new-password"
+            hint="Mínimo de 8 caracteres, com pelo menos 1 letra e 1 número."
+            value={pwForm.newPassword}
+            error={pwFieldErrors.newPassword}
+            onChange={(v) => updatePwField("newPassword", v)}
+          />
+          <PasswordField
+            id="my-confirmPassword"
+            label="Confirmar nova senha"
+            toggleLabel="a confirmação da nova senha"
+            autoComplete="new-password"
+            value={pwForm.confirmPassword}
+            error={pwFieldErrors.confirmPassword}
+            onChange={(v) => updatePwField("confirmPassword", v)}
+          />
+          <div>
+            <button type="submit" className="btn-primary py-3" disabled={pwBusy}>
+              {pwBusy ? "Alterando…" : "Alterar senha"}
+            </button>
+          </div>
+        </form>
+      </section>
 
       <section className="mb-12">
         <div className="admin-section-head">

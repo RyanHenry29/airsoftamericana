@@ -22,6 +22,24 @@ export const passwordSchema = z
   .regex(/[A-Za-z]/, "A senha precisa ter pelo menos 1 letra")
   .regex(/\d/, "A senha precisa ter pelo menos 1 número");
 
+/** Dígitos verificadores do CPF (11 dígitos); sequências repetidas são recusadas à parte. */
+function isValidCpfDigits(digits: string): boolean {
+  if (digits.length !== 11 || /^(\d)\1{10}$/.test(digits)) return false;
+  const checkDigit = (length: number) => {
+    let sum = 0;
+    for (let i = 0; i < length; i++) sum += Number(digits[i]) * (length + 1 - i);
+    const rest = sum % 11;
+    return rest < 2 ? 0 : 11 - rest;
+  };
+  return checkDigit(9) === Number(digits[9]) && checkDigit(10) === Number(digits[10]);
+}
+
+/** CPF do cliente: tamanho primeiro (11 dígitos), verificadores depois. */
+const cpfSchema = z
+  .string()
+  .regex(/^\d{11}$/, "CPF deve conter 11 dígitos")
+  .refine(isValidCpfDigits, "CPF inválido — confira os dígitos");
+
 /** No login basta a senha existir — a política de senha vale na criação. */
 export const loginSchema = z.object({
   email: emailSchema,
@@ -40,22 +58,14 @@ export const registerSchema = z.object({
     .refine((v) => v.split(" ").filter(Boolean).length >= 2, "Digite nome e sobrenome"),
   email: emailSchema,
   password: passwordSchema,
-  cpf: z
-    .string()
-    .regex(/^\d{11}$/, "CPF deve conter 11 dígitos")
-    .optional()
-    .or(z.literal("")),
+  cpf: cpfSchema.optional().or(z.literal("")),
   phone: z.string().trim().max(20, "Telefone longo demais").optional(),
 });
 
 /** Edição dos próprios dados na conta (PUT /api/auth/me). */
 export const updateProfileSchema = z.object({
   name: z.string().trim().min(2, "Coloque seu nome completo").max(120, "Nome longo demais"),
-  cpf: z
-    .string()
-    .regex(/^\d{11}$/, "CPF deve conter 11 dígitos")
-    .optional()
-    .or(z.literal("")),
+  cpf: cpfSchema.optional().or(z.literal("")),
   phone: z.string().trim().max(20, "Telefone longo demais").optional().or(z.literal("")),
 });
 
@@ -126,7 +136,7 @@ export const checkoutSchema = z.object({
     .object({
       name: z.string().trim().min(2).max(120),
       email: emailSchema,
-      cpf: z.string().regex(/^\d{11}$/).optional(),
+      cpf: cpfSchema.optional(),
       phone: z.string().trim().max(20).optional(),
     })
     .optional(),
@@ -259,11 +269,7 @@ export const adminCustomerSchema = z.object({
   name: z.string().trim().min(2).max(120),
   email: emailSchema,
   password: passwordSchema.optional(),
-  cpf: z
-    .string()
-    .regex(/^\d{11}$/, "CPF deve conter 11 dígitos")
-    .optional()
-    .or(z.literal("")),
+  cpf: cpfSchema.optional().or(z.literal("")),
   phone: z.string().trim().max(20).optional(),
   notes: z.string().trim().max(1000).optional().or(z.literal("")),
 });

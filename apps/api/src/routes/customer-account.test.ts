@@ -88,17 +88,17 @@ describe("PUT /api/auth/me — edição dos próprios dados", () => {
       method: "PUT",
       url: "/api/auth/me",
       headers: auth(ownerToken),
-      payload: { name: "Joana Pereira Souza", cpf: "12345678901", phone: "(11) 99999-0000" },
+      payload: { name: "Joana Pereira Souza", cpf: "52998224725", phone: "(11) 99999-0000" },
     });
     expect(res.statusCode).toBe(200);
     const { customer } = res.json();
     expect(customer.name).toBe("Joana Pereira Souza");
-    expect(customer.cpf).toBe("12345678901");
+    expect(customer.cpf).toBe("52998224725");
     expect(customer.phone).toBe("(11) 99999-0000");
 
     const me = await app.inject({ method: "GET", url: "/api/auth/me", headers: auth(ownerToken) });
     expect(me.statusCode).toBe(200);
-    expect(me.json().customer.cpf).toBe("12345678901");
+    expect(me.json().customer.cpf).toBe("52998224725");
     const row = (await db.select().from(schema.customers).where(eq(schema.customers.id, ownerId)))[0];
     expect(row.name).toBe("Joana Pereira Souza");
     expect(row.phone).toBe("(11) 99999-0000");

@@ -17,7 +17,8 @@ const validValues: AuthValues = {
   name: "Maria Silva",
   email: "maria@loja.com.br",
   phone: "(19) 98450-4992",
-  cpf: "12345678901",
+  // CPF matematicamente válido (dígitos verificadores conferem).
+  cpf: "52998224725",
   password: "segredo123",
   confirm: "segredo123",
 };
@@ -77,8 +78,19 @@ describe("validateAuthField — senha e confirmação", () => {
 describe("validateAuthField — CPF e telefone (opcionais)", () => {
   it("CPF em branco é válido; fora de 11 dígitos, não", () => {
     expect(validateAuthField("cpf", "")).toBe("");
-    expect(validateAuthField("cpf", "12345678901")).toBe("");
+    expect(validateAuthField("cpf", "52998224725")).toBe("");
+    expect(validateAuthField("cpf", "529.982.247-25")).toBe("");
     expect(validateAuthField("cpf", "1234567890")).toBe("O CPF tem 11 dígitos — ou deixa em branco.");
+    // Tamanho vem primeiro: 10 dígitos repetidos ainda é erro de tamanho.
+    expect(validateAuthField("cpf", "1111111111")).toBe("O CPF tem 11 dígitos — ou deixa em branco.");
+  });
+
+  it("CPF com 11 dígitos mas verificadores errados (ou repetidos) é recusado", () => {
+    expect(validateAuthField("cpf", "111.111.111-11")).toBe("Esse CPF não é válido. Confere os dígitos.");
+    expect(validateAuthField("cpf", "11111111111")).toBe("Esse CPF não é válido. Confere os dígitos.");
+    // Mesmo base válida, último dígito trocado: verificador não confere.
+    expect(validateAuthField("cpf", "52998224724")).toBe("Esse CPF não é válido. Confere os dígitos.");
+    expect(validateAuthField("cpf", "12345678901")).toBe("Esse CPF não é válido. Confere os dígitos.");
   });
 
   it("telefone em branco é válido; mais de 11 dígitos, não", () => {
@@ -131,7 +143,10 @@ describe("máscaras progressivas", () => {
     expect(maskPhone("")).toBe("");
     expect(maskPhone("1")).toBe("(1");
     expect(maskPhone("199")).toBe("(19) 9");
-    expect(maskPhone("1933224455")).toBe("(19) 33224-455");
+    // Fixo (10 dígitos): 4+4 — "(19) 3222-1234", nunca "(19) 32221-234".
+    expect(maskPhone("1932221234")).toBe("(19) 3222-1234");
+    expect(maskPhone("1933224455")).toBe("(19) 3322-4455");
+    // Celular (11 dígitos): 5+4.
     expect(maskPhone("19984504992")).toBe("(19) 98450-4992");
   });
 });

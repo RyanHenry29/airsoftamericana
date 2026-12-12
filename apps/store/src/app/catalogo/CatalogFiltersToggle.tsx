@@ -4,8 +4,8 @@
 // mostra quantos filtros estão ativos.
 "use client";
 
-import { useState, type ReactNode } from "react";
-import { ChevronDown, SlidersHorizontal } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ChevronDown, SlidersHorizontal, X } from "lucide-react";
 
 export function CatalogFiltersToggle({
   activeCount,
@@ -15,9 +15,27 @@ export function CatalogFiltersToggle({
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+
+  // Fechar (X ou Escape) devolve o foco ao botão FILTROS, que continua montado.
+  function closePanel() {
+    setOpen(false);
+    toggleRef.current?.focus();
+  }
+
+  useEffect(() => {
+    if (!open) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") closePanel();
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open]);
+
   return (
     <>
       <button
+        ref={toggleRef}
         type="button"
         className="filters__toggle"
         aria-expanded={open}
@@ -33,6 +51,17 @@ export function CatalogFiltersToggle({
           aria-hidden="true"
         />
       </button>
+      {open && (
+        <button
+          type="button"
+          className="filters__close"
+          aria-label="Fechar filtros"
+          aria-controls="catalog-filters-groups"
+          onClick={closePanel}
+        >
+          <X size={20} aria-hidden="true" />
+        </button>
+      )}
       <div id="catalog-filters-groups" className={`catalog-filters__groups${open ? " is-open" : ""}`}>
         {children}
       </div>

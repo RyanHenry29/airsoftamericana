@@ -56,7 +56,6 @@ export function EsqueciForm() {
 
     const error = validateAuthField("email", email);
     if (error) {
-      setServerError(error);
       return;
     }
 
@@ -148,7 +147,10 @@ export function EsqueciForm() {
             required
             placeholder="seu@email.com"
             value={email}
-            onChange={(event) => setEmail(event.target.value)}
+            onChange={(event) => {
+              setEmail(event.target.value);
+              setServerError("");
+            }}
             onBlur={() => setTouched(true)}
             aria-invalid={Boolean(fieldError)}
             aria-describedby={fieldError ? "email-erro" : undefined}
@@ -161,7 +163,7 @@ export function EsqueciForm() {
         )}
       </div>
 
-      {serverError && (
+      {serverError && serverError !== fieldError && (
         <p role="alert" className="auth-error mb-5">
           <AlertTriangle size={15} strokeWidth={2.2} aria-hidden="true" />
           <span>{serverError}</span>

@@ -27,10 +27,23 @@ export const AUTH_MESSAGES = {
   confirmRequired: "Repete a senha pra gente conferir.",
   confirmMismatch: "As senhas não batem. Repete a segunda.",
   cpfInvalid: "O CPF tem 11 dígitos — ou deixa em branco.",
+  cpfInvalidDigits: "Esse CPF não é válido. Confere os dígitos.",
   phoneTooLong: "O telefone tem até 11 dígitos.",
 } as const;
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+/** Dígitos verificadores do CPF (11 dígitos). Sequências repetidas são recusadas à parte. */
+function isValidCpfDigits(digits: string): boolean {
+  if (/^(\d)\1{10}$/.test(digits)) return false;
+  const checkDigit = (length: number) => {
+    let sum = 0;
+    for (let i = 0; i < length; i++) sum += Number(digits[i]) * (length + 1 - i);
+    const rest = sum % 11;
+    return rest < 2 ? 0 : 11 - rest;
+  };
+  return checkDigit(9) === Number(digits[9]) && checkDigit(10) === Number(digits[10]);
+}
 
 /** Mensagem de erro do campo — string vazia quando o valor está válido. */
 export function validateAuthField(field: AuthField, value: string): string {
@@ -60,10 +73,13 @@ export function validateAuthField(field: AuthField, value: string): string {
       if (!value) return AUTH_MESSAGES.confirmRequired;
       return "";
 
-    case "cpf":
+    case "cpf": {
       if (!trimmed) return "";
-      if (!/^\d{11}$/.test(trimmed)) return AUTH_MESSAGES.cpfInvalid;
+      const digits = trimmed.replace(/\D/g, "");
+      if (digits.length !== 11) return AUTH_MESSAGES.cpfInvalid;
+      if (!isValidCpfDigits(digits)) return AUTH_MESSAGES.cpfInvalidDigits;
       return "";
+    }
 
     case "phone":
       if (!trimmed) return "";
@@ -143,7 +159,7 @@ export function maskPhone(value: string): string {
   if (digits.length <= 2) return `(${digits}`;
   if (digits.length <= 6) return `(${digits.slice(0, 2)}) ${digits.slice(2)}`;
   if (digits.length <= 10) {
-    return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
+    return `(${digits.slice(0, 2)}) ${digits.slice(2, 6)}-${digits.slice(6)}`;
   }
   return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
 }
