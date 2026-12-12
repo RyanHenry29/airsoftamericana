@@ -99,9 +99,6 @@ convites): sempre banco novo + seed antes de rodar (o `e2e-full.cmd` faz isso).
 
 - `.opencode/skills/reconstrucao-airsoftamericana/SKILL.md` — skill de execução do projeto (escopo, regras duras, critérios de aceitação)
 - `.opencode/skills/design-comercial-profissional/SKILL.md` — regras de design. Obrigatória antes de qualquer UI (ver `AGENTS.md`)
-- Cópias de segurança em `docs/legacy-zero-dep/*.bak` — uma única versão vale: a de `.opencode/skills/`
 - `docs/QA_CHECKLIST.md` — checklist de entrega visual/funcional/SEO
-- `docs/legacy-zero-dep/` — protótipo antigo zerado (zip + extração `loja/`); arquivado, sem build ativo
-- `scripts/patches/` — patches únicos aplicados à store (histórico)
 - `docs/brand/LOGO.png` — arte original da marca
 - `mirror/` — **removido da workspace em 2026-11-09** (era captura estática SaveWeb2Zip do site antigo; não é código do novo sistema). O inventário de capacidades observadas fica em `docs/FEATURES_INVENTORY.md` e `docs/AUDITORIA-FASE1-GMTATICO.md`. Regra permanece: nunca copiar código, texto, imagem ou nome de classe de sites de terceiros.
