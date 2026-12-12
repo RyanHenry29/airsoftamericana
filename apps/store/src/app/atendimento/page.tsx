@@ -116,7 +116,7 @@ export default async function AtendimentoPage() {
   ];
 
   return (
-    <main className="page-shell">
+    <main id="conteudo" className="page-shell">
       <Header />
 
       <section className="inst-hero">
@@ -131,7 +131,7 @@ export default async function AtendimentoPage() {
         <ul className="inst-facts">
           {channels.map((c) => (
             <li key={c.title}>
-              <c.icon size={20} />
+              <c.icon size={20} aria-hidden="true" />
               <strong>{c.title}</strong>
               <span>
                 {c.href.startsWith("http") || c.href.startsWith("mailto") ? (

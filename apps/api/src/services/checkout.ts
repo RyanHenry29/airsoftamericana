@@ -262,7 +262,12 @@ export async function handleCheckout(
     if (product.ageRestricted || categoryMap.get(product.categoryId)?.ageRestricted) {
       requiresAgeGate = true;
     }
-    const unitPriceCents = variant.promoPriceCents != null ? variant.promoPriceCents : variant.priceCents;
+    // PRE-04: preço promocional nunca acima do normal — dado sujo (promo >
+    // preço ou negativa) vale o preço normal, nunca uma cobrança maior.
+    const unitPriceCents =
+      variant.promoPriceCents != null && variant.promoPriceCents >= 0 && variant.promoPriceCents <= variant.priceCents
+        ? variant.promoPriceCents
+        : variant.priceCents;
     subtotalCents += unitPriceCents * item.quantity;
     totalWeightGrams += variant.weightGrams * item.quantity;
     snapshots.push({ variantId: variant.id, sku: variant.sku, name: variant.name, unitPriceCents, quantity: item.quantity });
@@ -321,6 +326,24 @@ export async function handleCheckout(
     }
   }
   if (amountCents < 0) amountCents = 0;
+
+  // PRE-03: parcelamento configurável é regra do servidor (PRI-02) — teto de
+  // parcelas e parcela mínima vêm das Configurações, nunca da intenção do
+  // cliente. Sem installments informado vale 1x (à vista) e nada muda.
+  if (input.paymentMethod === "cartao" && input.installments != null) {
+    const commercial = await getCommercialSettings(db);
+    const maxInstallments = Math.max(1, Math.floor(Number(commercial.installments) || 1));
+    const minInstallmentCents = Math.max(0, Math.floor(Number(commercial.min_installment_cents) || 0));
+    if (!Number.isInteger(input.installments) || input.installments < 1 || input.installments > maxInstallments) {
+      throw badRequest("invalid_installments", `Parcelamento disponível em até ${maxInstallments}x.`);
+    }
+    if (input.installments > 1 && minInstallmentCents > 0 && Math.ceil(amountCents / input.installments) < minInstallmentCents) {
+      throw badRequest(
+        "invalid_installments",
+        `Parcela mínima de R$ ${(minInstallmentCents / 100).toFixed(2)} — escolha menos parcelas.`,
+      );
+    }
+  }
 
   const volumeCheck = await checkOrderVolume(db, { customerId, totalCents: amountCents });
   if (!volumeCheck.allowed) {

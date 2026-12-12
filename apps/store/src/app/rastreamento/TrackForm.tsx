@@ -113,6 +113,19 @@ export function TrackForm() {
     }
   }
 
+  // Mensagem clara para os três estados que o cliente não sabe decifrar sozinho
+  // (aceite do backlog): problema na entrega, prazo estourado sem entrega e
+  // código de rastreio ainda não gerado. Deriva só do que a API já devolveu —
+  // problema já resolvido (entregue depois do evento) não gera aviso.
+  const shipmentInfo = result?.shipment ?? null;
+  const isDelivered = Boolean(shipmentInfo?.deliveredAt) || result?.order.status === "entregue";
+  const hasDeliveryProblem =
+    !isDelivered &&
+    (result?.timeline.some((ev) => ["exception", "delivery_exception", "problema", "failed"].includes(ev.status)) ?? false);
+  const estimatedAt = shipmentInfo?.estimatedDelivery ? new Date(shipmentInfo.estimatedDelivery) : null;
+  const isOverdue = !isDelivered && estimatedAt != null && estimatedAt.getTime() < Date.now();
+  const awaitingTrackingCode = Boolean(shipmentInfo) && !shipmentInfo!.trackingCode && !isDelivered;
+
   return (
     <>
       {loggedEmail && (
@@ -182,6 +195,21 @@ export function TrackForm() {
           </div>
 
           <OrderProgress status={result.order.status} />
+
+          {hasDeliveryProblem ? (
+            <p className="track__notice track__notice--problem" role="status">
+              Houve um problema na entrega. Acompanhe pelo link da transportadora acima ou fale com o atendimento — a gente resolve com você.
+            </p>
+          ) : isOverdue && shipmentInfo?.estimatedDelivery ? (
+            <p className="track__notice" role="status">
+              O prazo estimado era {dateBr(shipmentInfo.estimatedDelivery)} e ainda não consta como entregue. Se não chegar em até 1 dia útil, fale com o atendimento.
+            </p>
+          ) : null}
+          {awaitingTrackingCode ? (
+            <p className="track__notice" role="status">
+              O código de rastreio ainda não foi gerado. Assim que a transportadora receber o pacote, ele aparece aqui.
+            </p>
+          ) : null}
 
           {result.shipment && (
             <div className="track__shipment">

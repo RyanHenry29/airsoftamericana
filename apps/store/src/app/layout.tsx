@@ -57,6 +57,7 @@ const fetchSettings = cache(async () => {
   return storeGet<{
     pix_discount_percent?: number;
     installments?: number;
+    installment_interest_free?: boolean;
     free_shipping_from_cents?: number;
     address?: { street?: string; district?: string; city?: string; state?: string; zip?: string };
     service_hours?: string;
@@ -175,6 +176,26 @@ export default async function RootLayout({
       }
     : null;
   const waNumber = (settings?.social?.whatsapp || settings?.whatsapp || "").replace(/\D/g, "");
+  // Topbar do Header: o layout já busca settings (cacheado, sem custo extra);
+  // o texto pronto vai num script inline para o Header NÃO refazer o mesmo
+  // fetch no cliente a cada montagem. Mesma montagem de partes do efeito que
+  // vivia no Header — o default sem settings continua idêntico.
+  const topbarParts: string[] = ["Entrega para todo o Brasil"];
+  if ((settings?.free_shipping_from_cents ?? 0) > 0) {
+    topbarParts.push(`Frete grátis acima de ${formatBRL(settings!.free_shipping_from_cents!)}`);
+  }
+  if ((settings?.pix_discount_percent ?? 0) > 0) {
+    topbarParts.push(`${settings!.pix_discount_percent}% OFF no PIX`);
+  }
+  if ((settings?.installments ?? 1) > 1) {
+    topbarParts.push(`até ${settings!.installments}x${settings!.installment_interest_free ? " sem juros" : ""}`);
+  }
+  const topbarData = {
+    benefits: topbarParts.join(" · "),
+    place: settings?.address?.city
+      ? `Loja física · ${settings.address.city}${settings.address.state ? `/${settings.address.state}` : ""}`
+      : null,
+  };
   return (
     <html lang="pt-BR" suppressHydrationWarning>
       <body
@@ -199,6 +220,13 @@ export default async function RootLayout({
         <script
           dangerouslySetInnerHTML={{
             __html: `try{var t=localStorage.getItem("aa-theme");if(t==="light"||t==="dark"){document.documentElement.dataset.theme=t}}catch(e){}try{var v=localStorage.getItem("${COOKIE_CONSENT_KEY}");if(v==="accepted"||v==="rejected"){document.documentElement.classList.add("${COOKIE_DISMISSED_CLASS}")}}catch(e){}`,
+          }}
+        />
+        {/* Dados da topbar já calculados no servidor (settings em cache acima):
+            o Header lê daqui no mount em vez de refazer GET settings no cliente. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `window.__aaTopbar=${JSON.stringify(topbarData).replace(/</g, "\\u003c")}`,
           }}
         />
         <script

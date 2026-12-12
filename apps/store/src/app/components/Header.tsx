@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Menu, Search, ShoppingCart, User, X } from "lucide-react";
 import dynamic from "next/dynamic";
-import { API_URL, fetchWithTimeout, formatBRL, type StoreCategoryNode, type StoreSuggestion } from "../lib/store";
+import { API_URL, fetchWithTimeout, type StoreCategoryNode, type StoreSuggestion } from "../lib/store";
 import { ThemeToggle } from "./ThemeToggle";
 
 // As categorias só existem após o fetch no cliente (SSR renderiza vazio):
@@ -120,26 +120,26 @@ export function Header() {
 
   useEffect(() => {
     async function load() {
-      try {
-        const res = await fetchWithTimeout(`${API_URL}/api/cart`, {
-          credentials: "include",
-        });
-        const json = (await res.json().catch(() => ({}))) as { items?: { quantity: number }[] };
+      // Carrinho e sessão são independentes: em paralelo, sem o auth esperar
+      // o timeout do carrinho. Falha de um não bloqueia o outro (allSettled
+      // preserva a semântica dos dois try/catch anteriores).
+      const [cartRes, meRes] = await Promise.allSettled([
+        fetchWithTimeout(`${API_URL}/api/cart`, { credentials: "include" }),
+        fetchWithTimeout(`${API_URL}/api/auth/me`, { credentials: "include" }),
+      ]);
+      if (cartRes.status === "fulfilled") {
+        const json = (await cartRes.value.json().catch(() => ({}))) as { items?: { quantity: number }[] };
         setCount((json.items ?? []).reduce((a, i) => a + i.quantity, 0));
-      } catch {
-        /* offline */
       }
-      try {
-        const me = await fetchWithTimeout(`${API_URL}/api/auth/me`, {
-          credentials: "include",
-        });
-        if (me.ok) {
-          const json = (await me.json()) as { customer?: { name: string; email: string } };
+      /* cartRes rejeitado: offline — mantém o contador anterior, como antes */
+      if (meRes.status === "fulfilled" && meRes.value.ok) {
+        try {
+          const json = (await meRes.value.json()) as { customer?: { name: string; email: string } };
           setCustomer(json.customer ?? null);
-        } else {
+        } catch {
           setCustomer(null);
         }
-      } catch {
+      } else {
         setCustomer(null);
       }
     }
@@ -153,39 +153,16 @@ export function Header() {
     };
   }, []);
 
-  // Loja física + faixa de benefícios da topbar: tudo das configurações do backend.
+  // Loja física + faixa de benefícios da topbar: o layout (servidor) já busca
+  // settings e publica o texto pronto em window.__aaTopbar — sem refazer o
+  // GET no cliente a cada montagem. Sem o global (ex.: API fora no SSR), cai
+  // nos mesmos defaults de antes: benefício genérico e sem loja física.
   useEffect(() => {
-    let alive = true;
-    fetchWithTimeout(`${API_URL}/api/store/settings`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((json) => {
-        const s = json as {
-          address?: { city?: string; state?: string };
-          pix_discount_percent?: number;
-          installments?: number;
-          installment_interest_free?: boolean;
-          free_shipping_from_cents?: number;
-        } | null;
-        if (!alive || !s) return;
-        if (s.address?.city) {
-          setPlace(`Loja física · ${s.address.city}${s.address.state ? `/${s.address.state}` : ""}`);
-        }
-        const parts: string[] = ["Entrega para todo o Brasil"];
-        if ((s.free_shipping_from_cents ?? 0) > 0) {
-          parts.push(`Frete grátis acima de ${formatBRL(s.free_shipping_from_cents!)}`);
-        }
-        if ((s.pix_discount_percent ?? 0) > 0) {
-          parts.push(`${s.pix_discount_percent}% OFF no PIX`);
-        }
-        if ((s.installments ?? 1) > 1) {
-          parts.push(`até ${s.installments}x${s.installment_interest_free ? " sem juros" : ""}`);
-        }
-        setBenefits(parts.join(" · "));
-      })
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
+    const d = (
+      window as unknown as { __aaTopbar?: { benefits?: string; place?: string | null } }
+    ).__aaTopbar;
+    if (d?.benefits) setBenefits(d.benefits);
+    if (d?.place) setPlace(d.place);
   }, []);
 
   // Árvore de categorias da barra: dados reais de /api/store/categories.

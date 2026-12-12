@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { emailSchema, loginSchema, passwordSchema, registerSchema, updateProfileSchema, savedAddressSchema } from "./schemas.js";
+import { checkoutSchema, emailSchema, loginSchema, passwordSchema, registerSchema, reviewSchema, updateProfileSchema, savedAddressSchema } from "./schemas.js";
 import { formatBrazilianPhone, orderStatusLabel, maskCpf, maskPhone, decodeHtmlEntities, getProductReadiness } from "./domain.js";
 
 describe("rótulos e telefone compartilhados", () => {
@@ -153,6 +153,72 @@ describe("schemas de acesso", () => {
   it("no login basta a senha existir — a política vale na criação", () => {
     expect(loginSchema.safeParse({ email: "cliente@demo.com", password: "a" }).success).toBe(true);
     expect(loginSchema.safeParse({ email: "cliente@demo.com", password: "" }).success).toBe(false);
+  });
+});
+
+describe("checkoutSchema (installments)", () => {
+  const base = {
+    items: [{ variantId: "var-1", quantity: 1 }],
+    address: {
+      recipient: "Joana Pereira",
+      zip: "01310100",
+      street: "Avenida Paulista",
+      number: "1000",
+      neighborhood: "Bela Vista",
+      city: "São Paulo",
+      state: "SP",
+    },
+    paymentMethod: "cartao" as const,
+    acceptedTerms: true as const,
+  };
+
+  it("preserva installments válido (1 a 24) e aceita omitido (vale 1x no servidor)", () => {
+    for (const n of [1, 3, 24]) {
+      const parsed = checkoutSchema.safeParse({ ...base, installments: n });
+      expect(parsed.success).toBe(true);
+      if (parsed.success) expect(parsed.data.installments).toBe(n);
+    }
+    const omitted = checkoutSchema.safeParse(base);
+    expect(omitted.success).toBe(true);
+    if (omitted.success) expect(omitted.data.installments).toBeUndefined();
+  });
+
+  it("recusa installments 0, 25 ou fracionário com mensagem em português", () => {
+    for (const n of [0, 25, 2.5]) {
+      const parsed = checkoutSchema.safeParse({ ...base, installments: n });
+      expect(parsed.success).toBe(false);
+      if (!parsed.success) {
+        const issue = parsed.error.issues.find((i) => i.path[0] === "installments");
+        expect(issue?.message).toBe("Número de parcelas inválido (entre 1 e 24)");
+      }
+    }
+  });
+});
+
+describe("reviewSchema (avaliação com recomendação e foto opcional)", () => {
+  const base = { rating: 5, title: "Ótimo", body: "Recomendo este produto." };
+
+  it("aceita recommended e photo (base64 puro ou dataURL) sem quebrar rating/title/body", () => {
+    const pure = reviewSchema.safeParse({ ...base, recommended: true, photo: "aGVsbG8=" });
+    expect(pure.success).toBe(true);
+    if (pure.success) {
+      expect(pure.data.recommended).toBe(true);
+      expect(pure.data.photo).toBe("aGVsbG8=");
+      expect(pure.data.rating).toBe(5);
+    }
+    const dataUrl = reviewSchema.safeParse({ ...base, recommended: false, photo: "data:image/jpeg;base64,aGVsbG8=" });
+    expect(dataUrl.success).toBe(true);
+    // Sem os campos novos, continua válido (retrocompatível).
+    expect(reviewSchema.safeParse(base).success).toBe(true);
+  });
+
+  it("recusa photo gigante (teto ~2,8 mi de caracteres para 2 MB decodificados)", () => {
+    const parsed = reviewSchema.safeParse({ ...base, photo: "a".repeat(2_800_001) });
+    expect(parsed.success).toBe(false);
+  });
+
+  it("recusa recommended que não é boolean", () => {
+    expect(reviewSchema.safeParse({ ...base, recommended: "sim" }).success).toBe(false);
   });
 });
 

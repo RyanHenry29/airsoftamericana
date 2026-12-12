@@ -16,7 +16,7 @@
  * Idempotente: bloco a bloco, só insere se a tabela estiver vazia.
  */
 import crypto from "node:crypto";
-import bcrypt from "bcryptjs";
+import { hashPassword } from "../lib/crypto.js";
 import { pathToFileURL } from "node:url";
 import { sql } from "drizzle-orm";
 import type { AnyPgTable } from "drizzle-orm/pg-core";
@@ -85,7 +85,7 @@ async function seedProductionData(db: Db): Promise<{ adminPassword?: string }> {
     await db.insert(users).values([
       {
         email: "admin@airsoftamericana.com.br",
-        passwordHash: await bcrypt.hash(password, 12),
+        passwordHash: await hashPassword(password),
         name: "Admin",
         role: "admin",
         active: true,

@@ -62,8 +62,10 @@ export default async function BlogIndexPage({
       ...patch,
     });
 
+  const clearSearchHref = category ? `/blog?category=${encodeURIComponent(category)}` : "/blog";
+
   return (
-    <main className="page-shell">
+    <main id="conteudo" className="page-shell">
       <Header />
 
       <section className="inst-hero" style={{ paddingBottom: "1.5rem" }}>
@@ -73,6 +75,26 @@ export default async function BlogIndexPage({
           Artigos sobre equipamentos, segurança, manutenção e vida em campo — o mesmo conteúdo que a equipe
           explica no balcão, escrito para consultar quando precisar.
         </p>
+        <form className="blog-search" action="/blog" method="get" role="search">
+          <label className="sr-only" htmlFor="blog-search">Buscar artigo no blog</label>
+          {category ? <input type="hidden" name="category" value={category} /> : null}
+          <input
+            id="blog-search"
+            name="q"
+            type="search"
+            defaultValue={q}
+            placeholder="Buscar artigo…"
+            autoComplete="off"
+            spellCheck={false}
+            enterKeyHint="search"
+          />
+          <button type="submit" className="btn-primary">Buscar</button>
+        </form>
+        {q ? (
+          <Link href={clearSearchHref} className="sec-link">
+            Limpar busca “{q}”
+          </Link>
+        ) : null}
       </section>
 
       {categories.length > 0 && (
@@ -82,9 +104,10 @@ export default async function BlogIndexPage({
               <Link
                 href={hrefWith({})}
                 className={`blog-cats__chip${category === "" ? " is-active" : ""}`}
+                aria-current={category === "" ? "true" : undefined}
               >
                 Todos
-                <span>{categories.reduce((sum, c) => sum + c.total, 0)}</span>
+                <span>{categories.reduce((sum, c) => sum + c.total, 0)}<span className="sr-only"> artigos</span></span>
               </Link>
             </li>
             {categories.map((c) => (
@@ -92,9 +115,10 @@ export default async function BlogIndexPage({
                 <Link
                   href={hrefWith({ category: c.name })}
                   className={`blog-cats__chip${category === c.name ? " is-active" : ""}`}
+                  aria-current={category === c.name ? "true" : undefined}
                 >
                   {c.name}
-                  <span>{c.total}</span>
+                  <span>{c.total}<span className="sr-only"> artigos</span></span>
                 </Link>
               </li>
             ))}
@@ -114,17 +138,31 @@ export default async function BlogIndexPage({
         </div>
 
         {list.posts.length === 0 ? (
-          <div className="blog-empty">
-            <h3>Nenhum artigo publicado ainda</h3>
-            <p>
-              O blog está começando. Enquanto isso, os guias da loja estão completos e práticos — do primeiro
-              jogo à escolha da primeira réplica.
-            </p>
-            <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap", marginTop: "1.25rem" }}>
-              <Link href="/guia" className="btn-primary">Ver os guias</Link>
-              <Link href="/atendimento" className="btn-secondary">Falar com a equipe</Link>
+          q || category ? (
+            <div className="blog-empty">
+              <h3>Nenhum artigo encontrado{q ? ` para “${q}”` : ""}</h3>
+              <p>
+                {category ? `A categoria ${category} não tem artigos${q ? " para essa busca" : ""} publicados agora. ` : ""}
+                Limpe a busca ou veja os guias da loja, que estão completos e práticos.
+              </p>
+              <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap", marginTop: "1.25rem" }}>
+                <Link href="/blog" className="btn-primary">Limpar filtros</Link>
+                <Link href="/guia" className="btn-secondary">Ver os guias</Link>
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="blog-empty">
+              <h3>Nenhum artigo publicado ainda</h3>
+              <p>
+                O blog está começando. Enquanto isso, os guias da loja estão completos e práticos — do primeiro
+                jogo à escolha da primeira réplica.
+              </p>
+              <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap", marginTop: "1.25rem" }}>
+                <Link href="/guia" className="btn-primary">Ver os guias</Link>
+                <Link href="/atendimento" className="btn-secondary">Falar com a equipe</Link>
+              </div>
+            </div>
+          )
         ) : (
           <>
             <ul className="blog-grid">

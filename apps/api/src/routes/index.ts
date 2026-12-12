@@ -8,14 +8,15 @@ import { auditLogs, brands, cartItems, carts, categories, chargebacks, coupons, 
 import { authMiddleware, signJwt, verifyJwt, isCustomerTokenRevoked, isIssuedBeforePasswordChange } from "../middleware/auth.js";
 import { csrfGuard, customerOriginGuard } from "../lib/csrf.js";
 import { adminGuard, normalizeRole } from "../lib/rbac.js";
-import { createSession, adminSessionCookieOptions, ADMIN_SESSION_COOKIE, hashToken } from "../services/sessions.js";
+import { createSession, adminSessionCookieOptions, ADMIN_SESSION_COOKIE, hashToken, revokeAllUserSessions } from "../services/sessions.js";
 import { acceptInvite } from "../services/invites.js";
 import { isLocked, registerFailure, registerSuccess, lockoutKeys } from "../services/lockout.js";
 import { outboxNotify, loginNewDeviceBody } from "../services/outbox.js";
 import { sniffImageMime } from "../services/ai-assistant.js";
+import { transcodeToWebp } from "../lib/image-transcode.js";
 import { schema } from "../db/index.js";
 import { appendProductHistory, canSeeCost } from "../services/product-history.js";
-import { authRateLimit, adminLoginRateLimitRule, loginRateLimitRule, registerRateLimitRule, forgotRateLimitRule, couponRateLimitRule, checkoutRateLimitRule, newsletterRateLimitRule, shippingQuoteRateLimitRule, resetPasswordRateLimitRule, cartMutationRateLimitRule, reviewQuestionRateLimitRule, customerAccountRateLimitRule, avatarUploadRateLimitRule } from "../middleware/authRateLimit.js";
+import { authRateLimit, adminLoginRateLimitRule, loginRateLimitRule, registerRateLimitRule, forgotRateLimitRule, couponRateLimitRule, checkoutRateLimitRule, newsletterRateLimitRule, shippingQuoteRateLimitRule, resetPasswordRateLimitRule, cartMutationRateLimitRule, reviewQuestionRateLimitRule, customerAccountRateLimitRule, avatarUploadRateLimitRule, logoutRateLimitRule } from "../middleware/authRateLimit.js";
 import type { Config } from "../config.js";
 import { registerSchema, loginSchema, adminCustomerSchema, checkoutSchema, cartItemSchema, orderStatusSchema, stockMovementSchema, productSchema, orderVolumeLimitsSchema, gatewayConfigSchema, chargebackStatusSchema, updateProfileSchema, savedAddressSchema, emailSchema, passwordSchema } from "@airsoft/shared";
 import { createNotification, getRecentNotifications, markNotificationsRead, getUnreadCount, deleteNotification } from "../services/notifications.js";
@@ -45,6 +46,9 @@ import { registerAdminRoutes } from "./admin.js";
 import { registerAdminAiRoutes } from "./admin-ai.js";
 import { registerMelhorEnvioAdminRoutes } from "./melhor-envio-admin.js";
 import { registerUploadRoutes } from "./upload.js";
+import { registerMfaRoutes } from "./mfa.js";
+import { registerWebhookRoutes } from "./webhooks.js";
+import { registerHealthDetailed } from "../metrics/healthz-detailed.js";
 
 // Limite leve para leituras públicas (anti-scraping/DoS). Mesmo bucket das
 // demais leituras públicas da loja. Não altera contratos.
@@ -286,6 +290,12 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
   registerAdminAiRoutes(app, db, config);
   registerMelhorEnvioAdminRoutes(app, db);
   registerUploadRoutes(app, db);
+  // Registros completos num lugar só: quem monta só routes() não nasce sem
+  // MFA/webhooks/health. Em produção, parser de corpo cru (assinatura de
+  // webhook) e registerAuth onRequest seguem no bootstrap, antes daqui.
+  registerMfaRoutes(app, db);
+  await registerWebhookRoutes(app, db);
+  await registerHealthDetailed(app, db);
 
   // ---------------------------------------------------------- Carrinho (cookie aa_cart)
   function setCartCookie(reply: { setCookie: (n: string, v: string, o: object) => void }, sessionKey: string) {
@@ -343,7 +353,7 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
 
   app.patch("/api/cart/items/:variantId", { preHandler: authRateLimit(cartMutationRateLimitRule) }, async (request, reply) => {
     const { variantId } = request.params as { variantId: string };
-    const body = request.body as { quantity: number };
+    const body = (request.body ?? {}) as { quantity?: unknown };
     const quantity = Number(body.quantity);
     if (!Number.isInteger(quantity) || quantity < 0 || quantity > 999) {
       reply.status(400);
@@ -390,7 +400,7 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
   });
 
   app.post("/api/cart/coupon", { preHandler: authRateLimit(couponRateLimitRule) }, async (request, reply) => {
-    const { code } = request.body as { code: string };
+    const { code } = (request.body ?? {}) as { code?: string };
     const safeCode = (code ?? "").trim().toUpperCase().slice(0, 40);
     const { cart } = await getCart(db, request as never);
     const view = await cartView(db, cart.id);
@@ -413,7 +423,7 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
 
   // ---------------------------------------------------------- Frete + cupom
   app.post("/api/shipping/quote", { preHandler: authRateLimit(shippingQuoteRateLimitRule) }, async (request, reply) => {
-    const body = request.body as { zip: string; items?: { variantId: string; quantity: number }[]; subtotalCents?: number };
+    const body = (request.body ?? {}) as { zip?: string; items?: { variantId: string; quantity: number }[]; subtotalCents?: number };
     const zip = (body.zip ?? "").replace(/\D/g, "");
     if (zip.length !== 8) {
       reply.status(400);
@@ -469,7 +479,7 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
   // ---------------------------------------------------------- Checkout + pedidos cliente
   // ---------------------------------------------------------- Newsletter
   app.post("/api/newsletter", { preHandler: authRateLimit(newsletterRateLimitRule) }, async (request, reply) => {
-    const body = request.body as { email?: string; source?: string };
+    const body = (request.body ?? {}) as { email?: string; source?: string };
     const email = (body.email ?? "").trim().toLowerCase();
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email) || email.length > 254) {
       reply.status(400);
@@ -550,7 +560,7 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
     reply.send({ reviews, average: aggregate.average, count: aggregate.count });
   });
 
-  app.post("/api/store/products/:slug/reviews", { preHandler: authRateLimit(reviewQuestionRateLimitRule) }, async (request, reply) => {
+  app.post("/api/store/products/:slug/reviews", { bodyLimit: 3 * 1024 * 1024, preHandler: authRateLimit(reviewQuestionRateLimitRule) }, async (request, reply) => {
     const customer = await requireCustomer(request as never);
     if (!customer) {
       reply.status(401);
@@ -570,6 +580,42 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
       reply.send({ error: { code: "not_found", message: "Produto nÃƒÂ£o encontrado" } });
       return;
     }
+    // Foto opcional (base64 puro ou dataURL): decodificada máx. 2 MB, magic
+    // bytes jpeg/png/webp e transcode para WebP 1280x1280 q82 antes de gravar.
+    // Foto inválida é erro 400 da requisição (não derruba a avaliação sem foto).
+    const REVIEW_PHOTO_MAX_BYTES = 2 * 1024 * 1024;
+    let photoBuffer: Buffer | null = null;
+    let photoMime: string | null = null;
+    const rawPhoto = parsed.data.photo?.trim() ? parsed.data.photo : "";
+    if (rawPhoto) {
+      const b64 = rawPhoto.startsWith("data:") ? rawPhoto.slice(rawPhoto.indexOf(",") + 1) : rawPhoto;
+      if (!b64 || b64.length > Math.ceil((REVIEW_PHOTO_MAX_BYTES * 4) / 3) + 1024) {
+        reply.status(400);
+        reply.send({ error: { code: "image_too_large", message: `Foto excede ${Math.round(REVIEW_PHOTO_MAX_BYTES / 1024)} KB.` } });
+        return;
+      }
+      let buf: Buffer;
+      try {
+        buf = Buffer.from(b64, "base64");
+      } catch {
+        reply.status(400);
+        reply.send({ error: { code: "image_invalid", message: "Foto em base64 inválida." } });
+        return;
+      }
+      if (buf.length === 0 || buf.length > REVIEW_PHOTO_MAX_BYTES) {
+        reply.status(400);
+        reply.send({ error: { code: "image_too_large", message: `Foto excede ${Math.round(REVIEW_PHOTO_MAX_BYTES / 1024)} KB.` } });
+        return;
+      }
+      if (!sniffImageMime(buf)) {
+        reply.status(400);
+        reply.send({ error: { code: "image_type", message: "Formato não suportado: envie JPEG, PNG ou WebP." } });
+        return;
+      }
+      const transcoded = await transcodeToWebp(buf, { maxWidth: 1280, maxHeight: 1280, quality: 82 });
+      photoBuffer = transcoded.buffer;
+      photoMime = transcoded.mime;
+    }
     try {
       const review = await createReview(db, {
         productId: prod.id,
@@ -577,9 +623,21 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
         rating: parsed.data.rating,
         title: parsed.data.title,
         body: parsed.data.body,
+        recommended: parsed.data.recommended ?? null,
+        photoBuffer,
+        photoMime,
       });
       reply.status(201);
-      reply.send({ review: { id: review.id, status: review.status } });
+      // Nunca expor os bytes da foto no JSON — só a URL pública (após aprovação).
+      reply.send({
+        review: {
+          id: review.id,
+          status: review.status,
+          recommended: review.recommended ?? null,
+          hasPhoto: review.photoMime != null,
+          photoUrl: review.photoMime != null ? `/api/store/reviews/${review.id}/photo` : null,
+        },
+      });
     } catch (err) {
       const domain = domainError(err);
       if (domain) {
@@ -591,6 +649,30 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
         reply.send({ error: { code: "internal_error", message: "Erro interno" } });
       }
     }
+  });
+
+  // Foto pública da avaliação: só com status aprovado (pendente/rejeitada = 404).
+  app.get("/api/store/reviews/:reviewId/photo", { preHandler: authRateLimit(publicReadRateLimitRule) }, async (request, reply) => {
+    const { reviewId } = request.params as { reviewId: string };
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(reviewId)) {
+      reply.status(404);
+      reply.send({ error: { code: "not_found", message: "Foto da avaliação não encontrada" } });
+      return;
+    }
+    const [row] = await db
+      .select({ bytes: schema.productReviews.photoBytes, mime: schema.productReviews.photoMime })
+      .from(schema.productReviews)
+      .where(and(eq(schema.productReviews.id, reviewId), eq(schema.productReviews.status, "aprovado")))
+      .limit(1);
+    if (!row?.bytes || !row.mime) {
+      reply.status(404);
+      reply.send({ error: { code: "not_found", message: "Foto da avaliação não encontrada" } });
+      return;
+    }
+    reply.header("cache-control", "public, max-age=86400");
+    reply.header("x-content-type-options", "nosniff");
+    reply.type(row.mime);
+    reply.send(row.bytes);
   });
 
   // ---------------------------------------------------------- Perguntas (PDP-08)
@@ -1241,6 +1323,7 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
       return;
     }
     reply.header("cache-control", "private, max-age=600");
+    reply.header("x-content-type-options", "nosniff");
     reply.type(row.mime);
     reply.send(row.bytes);
   });
@@ -1332,7 +1415,7 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
     },
   );
 
-  app.post("/api/auth/admin-logout", async (request, reply) => {
+  app.post("/api/auth/admin-logout", { preHandler: authRateLimit(logoutRateLimitRule) }, async (request, reply) => {
     const presented = (request.cookies as any)?.[ADMIN_SESSION_COOKIE];
     if (presented) {
       try {
@@ -1349,7 +1432,7 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
     reply.send({ success: true });
   });
 
-  app.post("/api/auth/logout", async (request, reply) => {
+  app.post("/api/auth/logout", { preHandler: authRateLimit(logoutRateLimitRule) }, async (request, reply) => {
     reply.clearCookie("aa_customer", {
       path: "/",
       httpOnly: true,
@@ -1541,6 +1624,86 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
       mfaSetupRequired: !user.mfaEnabled,
     });
   });
+
+  // Troca de senha self-service do operador (SECURITY-PENDENCIAS). Sessão
+  // autenticada do painel: o authMiddleware só deixa passar quem concluiu o
+  // MFA nesta sessão (a rota não está nas allowlists de verify/setup), o hook
+  // global de CSRF cobre mutações de /api/admin e o rate limit do login do
+  // painel segura a adivinhação da senha atual. Ao trocar, TODAS as sessões
+  // são revogadas; a nova nasce sem MFA verificado e exige o segundo fator
+  // de novo. Senha/token nunca vão para a auditoria.
+  app.post(
+    "/api/admin/me/password",
+    { preHandler: [authRateLimit(adminLoginRateLimitRule(config)), authMiddleware, adminGuard("dashboard", "read")] },
+    async (request, reply) => {
+      const parsed = z
+        .object({
+          currentPassword: z.string().min(1).max(128),
+          newPassword: passwordSchema,
+          confirmPassword: z.string().min(1).max(128),
+        })
+        .refine((d) => d.newPassword === d.confirmPassword, {
+          message: "A confirmação não confere com a nova senha",
+          path: ["confirmPassword"],
+        })
+        .safeParse(request.body);
+      if (!parsed.success) {
+        reply.status(400);
+        reply.send({ error: { code: "invalid_input", message: "Dados inválidos", details: parsed.error.flatten() } });
+        return;
+      }
+      const { currentPassword, newPassword } = parsed.data;
+      if (newPassword === currentPassword) {
+        reply.status(400);
+        reply.send({ error: { code: "invalid_input", message: "A nova senha deve ser diferente da atual" } });
+        return;
+      }
+      const actor = (request as any).user as { sub: string; email?: string } | undefined;
+      if (!actor?.sub) {
+        reply.status(401);
+        reply.send({ error: { code: "unauthorized", message: "Não autenticado" } });
+        return;
+      }
+      const found = await db.select().from(users).where(eq(users.id, actor.sub)).limit(1);
+      const row = found[0];
+      if (!row) {
+        reply.status(401);
+        reply.send({ error: { code: "unauthorized", message: "Não autenticado" } });
+        return;
+      }
+      const { ok } = row.passwordHash
+        ? await verifyPasswordDetailed(currentPassword, row.passwordHash)
+        : { ok: false };
+      if (!ok) {
+        await writeAudit(db, request, {
+          action: "auth.admin.password.change_failed",
+          entity: "user",
+          entityId: row.id,
+          actorLabel: maskEmail(row.email),
+        });
+        reply.status(401);
+        reply.send({ error: { code: "unauthorized", message: "Senha atual incorreta" } });
+        return;
+      }
+      const passwordHash = await hashPassword(newPassword);
+      await db.update(users).set({ passwordHash }).where(eq(users.id, row.id));
+      await revokeAllUserSessions(db, row.id);
+      const session = await createSession(db, {
+        userId: row.id,
+        ip: request.ip,
+        userAgent: (request.headers["user-agent"] as string | undefined) ?? null,
+        mfaVerified: false,
+      });
+      reply.setCookie(ADMIN_SESSION_COOKIE, session.token, adminSessionCookieOptions(config.NODE_ENV === "production"));
+      await writeAudit(db, request, {
+        action: "auth.admin.password.change",
+        entity: "user",
+        entityId: row.id,
+        actorLabel: maskEmail(row.email),
+      });
+      reply.send({ ok: true });
+    },
+  );
 
   // ---------------------------------------------------------- Admin clientes
   app.get(
@@ -2204,7 +2367,8 @@ export async function routes(app: FastifyInstance, config: Config, db: Db) {
   app.get("/api/admin/notifications", { preHandler: [authMiddleware, adminGuard("dashboard", "read")] }, async (request, reply) => {
     const q = request.query as { unreadOnly?: string; limit?: string };
     const unreadOnly = q.unreadOnly === "true";
-    const limit = q.limit ? parseInt(q.limit, 10) : 50;
+    const parsedLimit = q.limit ? parseInt(q.limit, 10) : 50;
+    const limit = Number.isFinite(parsedLimit) ? Math.min(200, Math.max(1, parsedLimit)) : 50;
     const rows = await db.select().from(schema.notifications).where(unreadOnly ? isNull(schema.notifications.readAt) : undefined).orderBy(desc(schema.notifications.createdAt)).limit(limit);
     reply.send({ items: rows });
   });

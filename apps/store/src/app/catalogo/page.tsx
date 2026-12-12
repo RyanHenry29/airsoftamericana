@@ -242,7 +242,7 @@ export default async function CatalogPage({
     });
 
   return (
-    <main className="page-shell">
+    <main id="conteudo" className="page-shell">
       <Header />
 
       <nav className="crumbs" aria-label="Trilha de navegação">

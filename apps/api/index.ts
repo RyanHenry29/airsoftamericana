@@ -46,9 +46,6 @@ import { getOrderDetailForCustomer } from "./src/services/orders.js";
 import { trackingUrlFor } from "./src/services/shipping.js";
 import { resolveShippingOptions } from "./src/services/shipping/quote.js";
 import { routes as registerRoutes } from "./src/routes/index.js";
-import { registerMfaRoutes } from "./src/routes/mfa.js";
-import { registerWebhookRoutes } from "./src/routes/webhooks.js";
-import { registerHealthDetailed } from "./src/metrics/healthz-detailed.js";
 
 const SORTS: SortKey[] = [
   "featured_first",
@@ -113,6 +110,11 @@ function isDelegatedPath(path: string, method: string): boolean {
     // Blog: leitura pública e gestão do painel vivem nas rotas Fastify —
     // uma implementação só, delegada como os demais caminhos administrativos.
     path.startsWith("/api/store/blog") ||
+    // Avaliações/perguntas da PDP e perfil público do cliente (perfil + avatar)
+    // vivem nas rotas Fastify (routes/index + storefront) — o handler cru não
+    // os implementa; sem delegar respondiam 404 em produção.
+    /^\/api\/store\/products\/[^/]+\/(reviews|questions)$/.test(path) ||
+    path.startsWith("/api/store/customers/") ||
     // Perfil e endereços do cliente: implementação única nas rotas Fastify
     // (PUT /api/auth/me; GET/POST/PUT/DELETE abaixo). O GET /api/auth/me
     // continua no handler crudo — é chamado em toda página e não precisa
@@ -319,8 +321,6 @@ async function getFastifyApp() {
       });
       
       await registerRoutes(app, config as any, db);
-      try { registerMfaRoutes(app, db); } catch {}
-      try { await registerWebhookRoutes(app, db); } catch {}
 
       // Healthcheck no runtime Fastify (local, E2E, dev). O handler cru da
       // Vercel já respondia /healthz; sem esta rota o servidor Fastify
@@ -330,9 +330,6 @@ async function getFastifyApp() {
       app.get("/healthz", async (request, reply) => {
         return reply.status(200).send(healthPayload(request.headers as never));
       });
-
-      // Diagnóstico detalhado (ADM-06/OBS): banco, processo e gateways.
-      await registerHealthDetailed(app, db);
 
       // Recuperação no boot (AUD-15/ponto 1 e 8 da revisão): eventos
       // persistidos mas não aplicados (crash, corrida checkout×webhook) e

@@ -1,6 +1,6 @@
 ﻿import type { Db } from "./index.js";
 import { sql } from "drizzle-orm";
-import bcrypt from "bcryptjs";
+import { hashPassword } from "../lib/crypto.js";
 import { pathToFileURL } from "node:url";
 import {
   users, customers, categories, brands, products, productVariants,
@@ -40,7 +40,7 @@ export async function seed(db: Db) {
       await db.insert(users).values([
         {
           email: "admin@airsoftamericana.com.br",
-          passwordHash: await bcrypt.hash("Admin123!", 10),
+          passwordHash: await hashPassword("Admin123!"),
           name: "Admin",
           role: "admin",
           active: true,
@@ -164,7 +164,7 @@ export async function seed(db: Db) {
         {
           name: `${DEMO} Cliente`,
           email: "cliente@demo.com",
-          passwordHash: await bcrypt.hash("Cliente123!", 10),
+          passwordHash: await hashPassword("Cliente123!"),
           cpf: "12345678901",
           phone: "19999999999",
         },

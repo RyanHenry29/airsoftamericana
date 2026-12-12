@@ -428,6 +428,117 @@ describe("checkout service", () => {
     expect(payRow[0]!.amountCents).toBe(unitPrice + shippingCents);
   });
 
+  it("PRE-04: preço promocional acima do normal nunca é cobrado (vale o preço normal)", async () => {
+    const customerId = await getCustomerId();
+    const variant = await getPublishedVariantId();
+    await seedCommercial(0);
+    await db.insert(schema.gatewayConfigs).values({
+      id: crypto.randomUUID(),
+      provider: "sandbox",
+      enabled: true,
+      isDefault: true,
+      methods: ["pix", "cartao", "boleto"],
+      pixDiscountPercent: 0,
+    });
+    // Dado sujo: promo maior que o preço normal não pode virar cobrança maior.
+    await db.update(schema.productVariants).set({ promoPriceCents: variant.priceCents + 20000 } as any).where(eq(schema.productVariants.id, variant.id));
+
+    const result = await handleCheckout(
+      db,
+      {
+        items: [{ variantId: variant.id, quantity: 1 }],
+        address: addr("100"),
+        paymentMethod: "pix",
+        acceptedTerms: true,
+        ageConfirmed: true,
+      } as any,
+      { customerId, ip: "127.0.0.1", correlationId: "test-pre04" },
+    );
+
+    const shippingOptions = calculateShipping({
+      zip: "13000000",
+      subtotalCents: variant.priceCents,
+      totalWeightGrams: variant.weightGrams,
+      freeShippingFromCents: 0,
+    });
+    const shippingCents = shippingOptions[0]?.priceCents ?? 0;
+    const payRow = await db
+      .select()
+      .from(schema.payments)
+      .where(eq(schema.payments.orderId, result.orderId));
+    expect(payRow[0]!.amountCents).toBe(variant.priceCents + shippingCents);
+    const [item] = await db.select().from(schema.orderItems).where(eq(schema.orderItems.orderId, result.orderId));
+    expect(item!.unitPriceCents).toBe(variant.priceCents);
+  });
+
+  async function seedInstallments(installments: number, minInstallmentCents: number) {
+    await db.insert(schema.systemSettings).values({
+      key: "commercial",
+      value: {
+        pix_discount_percent: 0,
+        installments,
+        installment_interest_free: true,
+        min_installment_cents: minInstallmentCents,
+        free_shipping_from_cents: 0,
+        shipping_carriers: [],
+        whatsapp: "5511999999999",
+        email: "loja@t.local",
+        address: { street: "Rua da Loja", district: "Centro", city: "Americana", state: "SP", zip: "13466-060" },
+        service_hours: "",
+        social: { instagram: "", whatsapp: "" },
+        announcement: "",
+      } as any,
+    });
+  }
+
+  it("PRE-03: parcelas acima do máximo configurado são recusadas sem criar pedido", async () => {
+    const customerId = await getCustomerId();
+    const variant = await getPublishedVariantId();
+    await seedInstallments(3, 0);
+    await seedSandboxGateway();
+
+    await expect(
+      handleCheckout(
+        db,
+        {
+          items: [{ variantId: variant.id, quantity: 1 }],
+          address: addr("100"),
+          paymentMethod: "cartao",
+          installments: 12,
+          cardToken: "tok_teste",
+          acceptedTerms: true,
+          ageConfirmed: true,
+        } as any,
+        { customerId, ip: "127.0.0.1", correlationId: "test-pre03-max" },
+      ),
+    ).rejects.toMatchObject({ code: "invalid_installments", status: 400 });
+    expect((await db.select().from(schema.orders)).length).toBe(0);
+  });
+
+  it("PRE-03: parcela abaixo do mínimo configurado é recusada sem criar pedido", async () => {
+    const customerId = await getCustomerId();
+    const variant = await getPublishedVariantId();
+    await seedInstallments(3, 50000);
+    await seedSandboxGateway();
+
+    await expect(
+      handleCheckout(
+        db,
+        {
+          items: [{ variantId: variant.id, quantity: 1 }],
+          address: addr("100"),
+          paymentMethod: "cartao",
+          installments: 3,
+          cardToken: "tok_teste",
+          acceptedTerms: true,
+          ageConfirmed: true,
+        } as any,
+        { customerId, ip: "127.0.0.1", correlationId: "test-pre03-min" },
+      ),
+    ).rejects.toMatchObject({ code: "invalid_installments", status: 400 });
+    expect((await db.select().from(schema.orders)).length).toBe(0);
+  });
+
   it("antifraude alto bloqueia pagamento com status recusado", async () => {
     const customerId = await getCustomerId();
     const variant = await getPublishedVariantId();
@@ -636,6 +747,26 @@ describe("estoque transacional", () => {
     const invAfter = await db.select().from(schema.inventory).where(eq(schema.inventory.variantId, variant.id));
     expect(invAfter[0]!.physical).toBe(physicalBefore - 2);
     expect(invAfter[0]!.reserved).toBe(Math.max(0, reservedBefore - 2));
+  });
+
+  it("EST-04: alerta de estoque baixo usa o disponível (físico − reservado)", async () => {
+    const variant = await getPublishedVariantId();
+    // Físico 10, reservado 8, mínimo 3 → disponível 2 (baixo pelo critério EST-04).
+    await db.update(schema.inventory).set({ physical: 10, reserved: 8, minQuantity: 3 } as any).where(eq(schema.inventory.variantId, variant.id));
+    const before = (await db.select().from(schema.notifications).where(eq(schema.notifications.kind, "low_stock"))).length;
+
+    // Entrada de 1: físico 11 (acima do mínimo), disponível 3 (= mínimo) → alerta com "3 unidades".
+    await adjustStock(db, {
+      variantId: variant.id,
+      type: "entrada",
+      quantity: 1,
+      reason: "Entrada teste",
+      userId: null,
+    });
+
+    const alerts = await db.select().from(schema.notifications).where(eq(schema.notifications.kind, "low_stock"));
+    expect(alerts.length).toBe(before + 1);
+    expect(alerts[alerts.length - 1]!.body).toContain("3 unidades disponíveis");
   });
 
   it("ajuste de entrada aumenta estoque fisico", async () => {

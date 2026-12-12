@@ -310,6 +310,15 @@ h1, h2, h3, h4, p, a, li, span {
   .track__carrier-link,
   .conta-card-link,
   .footer__contact-row { display: inline-flex; align-items: center; min-height: 44px; }
+  /* Rodada mobile: alvos que ainda ficavam abaixo de 44px fora da lista acima
+     (chips/paginação do blog, copiar rastreio, ações do pedido e abas/fechar do modal). */
+  .blog-cats__chip,
+  .blog-pagination__btn,
+  .track__copy,
+  .conta-order__btn,
+  .omodal__tab { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; }
+  .omodal__close { min-width: 44px; min-height: 44px; }
+  .blog-article__crumbs a { display: inline-flex; align-items: center; min-height: 44px; }
 
   /* Total + ação sempre visíveis no checkout e na PDP (polegar, sem rolar). */
   .checkout-stickybar,

@@ -95,6 +95,17 @@ export const checkoutSchema = z.object({
   items: z.array(cartItemSchema).min(1).max(100),
   address: addressSchema,
   paymentMethod: z.enum(PAYMENT_METHODS),
+  /**
+   * Parcelas escolhidas no cartão (intenção do cliente). Limite genérico aqui;
+   * o teto e a parcela mínima das Configurações são validados no servidor
+   * (PRE-03 em services/checkout.ts). Omitido = 1x à vista.
+   */
+  installments: z
+    .number()
+    .int("Número de parcelas inválido (entre 1 e 24)")
+    .min(1, "Número de parcelas inválido (entre 1 e 24)")
+    .max(24, "Número de parcelas inválido (entre 1 e 24)")
+    .optional(),
   /** Serviço de frete escolhido pelo cliente (PAC, SEDEX, local). Recalculado no servidor. */
   shippingService: z.string().trim().max(20).optional(),
   couponCode: z.string().trim().max(40).optional(),
@@ -126,6 +137,14 @@ export const reviewSchema = z.object({
   rating: z.number().int().min(1).max(5),
   title: z.string().trim().max(120).optional(),
   body: z.string().trim().min(3).max(1000),
+  /** "Recomenda o produto?" (estilo ML/Shopee) — opcional; null quando não respondido. */
+  recommended: z.boolean().optional(),
+  /**
+   * Foto da avaliação em base64 puro ou dataURL. Teto de caracteres para caber
+   * 2 MB decodificados (ceil(2_097_152 * 4 / 3) ≈ 2_796_204 + prefixo dataURL);
+   * o tamanho decodificado é revalidado na rota.
+   */
+  photo: z.string().max(2_800_000).optional(),
 });
 
 /** Pergunta de cliente na PDP (PDP-08) — nasce pendente de moderação. */

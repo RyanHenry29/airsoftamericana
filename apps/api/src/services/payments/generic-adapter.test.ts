@@ -177,6 +177,34 @@ describe("GenericPaymentAdapter", () => {
     expect(postFetch).toHaveBeenCalledTimes(1);
   });
 
+  it("verifyWebhookSignature: aceita digest em base64 (além de hex), com tempo constante", () => {
+    const adapter = new GenericPaymentAdapter("gw", { ...CONFIG, webhookSecret: "wh-secret" });
+    const body = JSON.stringify({ id: "evt-b64" });
+    const b64 = crypto.createHmac("sha256", "wh-secret").update(body).digest("base64");
+    expect(adapter.verifyWebhookSignature(body, b64)).toBe(true);
+    expect(adapter.verifyWebhookSignature(body, `sha256=${b64}`)).toBe(true);
+    const wrong = crypto.createHmac("sha256", "outro").update(body).digest("base64");
+    expect(adapter.verifyWebhookSignature(body, wrong)).toBe(false);
+  });
+
+  it("createPayment: resposta 2xx SEM id da transação é ERRO (nunca id vazio silencioso)", async () => {
+    mockFetch(200, { status: "pending" });
+    const adapter = new GenericPaymentAdapter("gw", { ...CONFIG });
+    await expect(
+      adapter.createPayment({
+        orderId: "order-sem-id",
+        amountCents: 2590,
+        method: "pix",
+        customer: { name: "Cliente", email: "c@t.local" },
+      }),
+    ).rejects.toThrow(/identificador da transação/);
+  });
+
+  it("parseWebhook: payload sem id de evento é ERRO (eventId vazio colidiria na idempotência)", () => {
+    const adapter = new GenericPaymentAdapter("gw", { ...CONFIG });
+    expect(() => adapter.parseWebhook(JSON.stringify({ providerTransactionId: "tx-1" }))).toThrow(/identificador do evento/);
+  });
+
   it("parseWebhook: extrai id, transação e valor em centavos", () => {
     const adapter = new GenericPaymentAdapter("gw", { ...CONFIG });
     const event = adapter.parseWebhook(

@@ -10,7 +10,7 @@ Monólito modular em npm workspaces: `packages/shared` (domínio) + `apps/api` (
 - `presentation`: `routes/*` (fastify) — validação sempre via zod antes do serviço.
 
 ## Banco (resumo)
-~32 tabelas (ver `apps/api/src/db/schema.ts`): users/sessions, customers(+addresses), brands/categories/products(+variants/images), inventory(+movements), carts(+items), orders(+items/status_history), payments(+events/refunds), fraud-assessments/rules/watchlist, chargebacks(+evidence), shipments(+events), coupons/promotions, order_volume_limits, gateway_configs, audit_logs, notifications, daily_metrics, system_settings. Valores em centavos; histórico append-only.
+~60 tabelas — fonte única `apps/api/src/db/schema.ts` (exports `pgTable`: 60 conferidos, de `users` em `schema.ts:93` a `aiDrafts` em `schema.ts:1147`); não manter lista paralela de tabelas neste doc. Valores em centavos; para a qualificação de append-only por tabela, ver `docs/DATABASE_DESIGN.md`.
 
 ## Regras que nunca mudam
 1. Preço/desconto/frete/total recalculados no servidor.

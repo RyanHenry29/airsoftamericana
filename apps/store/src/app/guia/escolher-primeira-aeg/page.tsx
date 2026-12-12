@@ -101,7 +101,7 @@ export default async function EscolherPrimeiraAegPage() {
   const wa = waNumber ? `https://wa.me/${waNumber}` : "/atendimento";
 
   return (
-    <main className="page-shell">
+    <main id="conteudo" className="page-shell">
       <Header />
 
       <section className="inst-hero" style={{ paddingBottom: "1.5rem" }}>

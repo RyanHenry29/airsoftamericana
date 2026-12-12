@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import { and, asc, desc, eq, gte, inArray, lt, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import { appendProductHistory, canSeeCost } from "../services/product-history.js";
 import { createHash, randomUUID } from "node:crypto";
 import type { Db } from "../db/index.js";
@@ -15,6 +15,7 @@ import { getCommercialSettings } from "../services/settings.js";
 import { notifyStoreRevalidate } from "../services/revalidate-store.js";
 import { refundPayment, RefundError } from "../services/payments/refund.js";
 import { parseImageSize } from "../lib/image-dims.js";
+import { transcodeToWebp } from "../lib/image-transcode.js";
 import { listAudit } from "../lib/audit.js";
 import { validateAndPreview, confirmAndApply } from "../services/catalog-import.js";
 import { encryptCredentials, decryptCredentials, clearCredentialFailure, listAdapters, getCredentialFailure } from "../services/payments/types.js";
@@ -604,20 +605,24 @@ export function registerAdminRoutes(app: FastifyInstance, db: Db): void {
       reply.send({ error: { code: "image_type", message: "Formato não suportado: envie JPEG, PNG ou WebP." } });
       return;
     }
+    // Converte no servidor para WebP leve (independente do cliente): banner
+    // desktop é o formato natural — teto 1920 sem cortar proporção. Se o
+    // sharp falhar, o buffer original é gravado como antes (converted:false).
+    const transcoded = await transcodeToWebp(buf, { maxWidth: 1920, maxHeight: 1920 });
     // Tamanho real da arte pelo cabeçalho do arquivo — o formulário guarda
     // no banner para o palco nascer sem medir a imagem em runtime.
     const dims = parseImageSize(buf);
     const [row] = await db
       .insert(schema.bannerImages)
       .values({
-        mime,
-        bytes: buf,
-        sizeBytes: buf.length,
+        mime: transcoded.mime,
+        bytes: transcoded.buffer,
+        sizeBytes: transcoded.buffer.length,
       })
       .returning();
     await audit(request, "banner_image.uploaded", "banner_images", row?.id);
     reply.status(201);
-    reply.send({ uploadId: row?.id, mime: row?.mime, sizeBytes: row?.sizeBytes, width: dims?.width ?? null, height: dims?.height ?? null });
+    reply.send({ uploadId: row?.id, mime: row?.mime, sizeBytes: row?.sizeBytes, width: transcoded.width ?? dims?.width ?? null, height: transcoded.height ?? dims?.height ?? null });
   });
 
   // Upload de foto de produto (mesmo armazenamento de banner_images):
@@ -658,9 +663,13 @@ export function registerAdminRoutes(app: FastifyInstance, db: Db): void {
       reply.send({ error: { code: "image_type", message: "Formato não suportado: envie JPEG, PNG ou WebP." } });
       return;
     }
+    // Converte no servidor para WebP leve (independente do cliente), teto
+    // 1600x1600 sem ampliar nem cortar proporção. Se o sharp falhar, o
+    // buffer original é gravado como antes (converted:false).
+    const transcoded = await transcodeToWebp(buf, { maxWidth: 1600, maxHeight: 1600 });
     const [row] = await db
       .insert(schema.bannerImages)
-      .values({ mime, bytes: buf, sizeBytes: buf.length })
+      .values({ mime: transcoded.mime, bytes: transcoded.buffer, sizeBytes: transcoded.buffer.length })
       .returning();
     await audit(request, "product.image.uploaded", "banner_images", row?.id);
     reply.status(201);
@@ -1850,29 +1859,54 @@ await db.delete(schema.categories).where(eq(schema.categories.id, id));
       .filter((f): f is { provider: string; reason: string } => Boolean(f.reason));
     const emailOk = mailConfigured(config);
     const shippingTokenConfigured = Boolean(config.MELHOR_ENVIO_TOKEN?.trim());
+    // Falha de provedor com diagnóstico (backlog aceite): evento de pagamento
+    // em dead-letter = falha permanente já registrada (lastError no banco);
+    // webhook de frete com erro e ainda não aplicado = pendente de reconciliar.
+    // Sem este bloco a falha só aparecia abrindo o banco.
+    const [[deadLetterRow], [shippingFailRow]] = await Promise.all([
+      db
+        .select({ n: count() })
+        .from(schema.paymentEvents)
+        .where(eq(schema.paymentEvents.deadLetter, true)),
+      db
+        .select({ n: count() })
+        .from(schema.shippingWebhookEvents)
+        .where(and(isNull(schema.shippingWebhookEvents.processedAt), isNotNull(schema.shippingWebhookEvents.lastError))),
+    ]);
+    const deadLetterEvents = Number(deadLetterRow?.n ?? 0);
+    const failedShippingEvents = Number(shippingFailRow?.n ?? 0);
     reply.send({
       generatedAt: new Date().toISOString(),
       integrations: {
         database: { status: "ok", detail: "Banco respondendo a esta requisição" },
         gateway: {
-          status: credentialFailures.length > 0 ? "unhealthy" : "ok",
+          status: credentialFailures.length > 0 || deadLetterEvents > 0 ? "unhealthy" : "ok",
           detail:
-            credentialFailures.length > 0
+            (credentialFailures.length > 0
               ? `${credentialFailures.length} provedor(es) com credencial ilegível`
               : enabledProviders.length > 0
                 ? "Provedores habilitados carregados"
-                : "Nenhum provedor habilitado",
+                : "Nenhum provedor habilitado") +
+            (deadLetterEvents > 0
+              ? ` · ${deadLetterEvents} evento(s) de webhook em dead-letter (falha permanente — ver pedidos afetados)`
+              : ""),
           enabledProviders,
           registeredAdapters: listAdapters().map((a) => a.provider),
           credentialFailures,
+          deadLetterEvents,
         },
         email: {
           status: emailOk ? "ok" : "unhealthy",
           detail: emailOk ? "Resend configurado" : "RESEND_API_KEY ausente — e-mails transacionais não saem",
         },
         shipping: {
-          status: shippingTokenConfigured ? "ok" : "degraded",
-          detail: shippingTokenConfigured ? "Melhor Envio configurado" : "Sem token do Melhor Envio — tabela interna de frete",
+          status: shippingTokenConfigured && failedShippingEvents === 0 ? "ok" : "degraded",
+          detail:
+            (shippingTokenConfigured ? "Melhor Envio configurado" : "Sem token do Melhor Envio — tabela interna de frete") +
+            (failedShippingEvents > 0
+              ? ` · ${failedShippingEvents} evento(s) de webhook de frete com erro pendente`
+              : ""),
+          failedWebhookEvents: failedShippingEvents,
         },
       },
     });

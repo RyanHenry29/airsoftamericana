@@ -240,8 +240,10 @@ export async function adjustStockInTx(
     userId: input.userId,
   });
 
-  // Verificar notificação de estoque baixo
-  if (physical <= inv.minQuantity && physical > 0) {
+  // EST-04: o alerta olha o disponível (físico − reservado), não o físico —
+  // mesmo critério do dashboard (0 < disponível ≤ ponto de reposição).
+  const available = physical - inv.reserved;
+  if (available <= inv.minQuantity && available > 0) {
     const [variantRow] = await tx
       .select({ name: productVariants.name, productId: productVariants.productId })
       .from(productVariants)
@@ -256,7 +258,7 @@ export async function adjustStockInTx(
       tx as unknown as Db,
       prodRow?.name ?? "Produto",
       variantRow?.name ?? "Variante",
-      physical,
+      available,
       inv.minQuantity,
     );
   }

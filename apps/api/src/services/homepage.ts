@@ -14,7 +14,7 @@ export { DEFAULT_COMMERCIAL, getCommercialSettings, type CommercialSettings };
 
 async function hydrate(db: Db, ids: string[]) {
   if (ids.length === 0) return [];
-  const result = await listProducts(db, { ids, page: 1, limit: ids.length, sort: "featured_first" });
+  const result = await listProducts(db, { ids, page: 1, limit: ids.length, sort: "featured_first", skipFacets: true });
   const order = new Map(ids.map((id, index) => [id, index]));
   return result.products
     .slice()
@@ -113,7 +113,7 @@ export async function buildHome(db: Db) {
 
   // Vitrines comerciais: só novo e disponível. Seminovos/usados e esgotados
   // têm seções próprias mais abaixo — misturá-los no topo passa loja parada.
-  const inStockNew = { page: 1, limit: 8, onlyAvailable: true, condicao: "novo" as const };
+  const inStockNew = { page: 1, limit: 8, onlyAvailable: true, condicao: "novo" as const, skipFacets: true };
   const featured = await listProducts(db, { ...inStockNew, sort: "featured_first" });
   const news = await listProducts(db, { ...inStockNew, sort: "news" });
 
@@ -154,9 +154,9 @@ export async function buildHome(db: Db) {
   // Vitrines específicas pedidas pela auditoria: usados/seminovos com estoque
   // e esgotados separados, para não contaminar a vitrine principal.
   const [preownedNew, preownedUsed, soldOutCandidates] = await Promise.all([
-    listProducts(db, { page: 1, limit: 8, sort: "featured_first", onlyAvailable: true, condicao: "seminovo" }),
-    listProducts(db, { page: 1, limit: 8, sort: "featured_first", onlyAvailable: true, condicao: "usado" }),
-    listProducts(db, { page: 1, limit: 24, sort: "featured_first" }),
+    listProducts(db, { page: 1, limit: 8, sort: "featured_first", onlyAvailable: true, condicao: "seminovo", skipFacets: true }),
+    listProducts(db, { page: 1, limit: 8, sort: "featured_first", onlyAvailable: true, condicao: "usado", skipFacets: true }),
+    listProducts(db, { page: 1, limit: 24, sort: "featured_first", skipFacets: true }),
   ]);
   const preowned = [...preownedNew.products, ...preownedUsed.products].slice(0, 8);
   const soldOut = soldOutCandidates.products.filter((p) => p.available <= 0).slice(0, 8);

@@ -202,6 +202,7 @@ const KNOWN_HEADERS = new Set([
   "tags",
   "imagens",
   "imagem",
+  "images",
   "variacoes",
   "variations",
   "exige_18plus",
@@ -288,14 +289,24 @@ function parseBool(raw: string, def = false): boolean {
 
 const MAX_IMAGES_PER_PRODUCT = 20;
 
-/** Coluna `imagens`: URLs separadas por ` | ` (nosso) ou `, ` (export WooCommerce). Só http/https, dedupe, teto de 20. */
+/**
+ * URL de imagem aceita: absoluta http/https ou relativa à raiz da própria
+ * loja (`/produtos-migrados/...`, `/produtos/...` — mesmo formato gravado
+ * pelo rehost e pelo seed). Protocol-relative (`//host/...`) e esquemas
+ * (`javascript:` etc.) são recusados.
+ */
+function isValidImageUrl(u: string): boolean {
+  return /^https?:\/\/[^\s]+$/i.test(u) || /^\/(?!\/)[^\s"'<>]+$/.test(u);
+}
+
+/** Coluna `imagens`: URLs separadas por ` | ` (nosso) ou `, ` (export WooCommerce). Dedupe, teto de 20. */
 function parseImages(raw: string): string[] {
   if (!raw) return [];
   const out: string[] = [];
   for (const part of raw.split(/[|,]/)) {
     const u = part.trim();
     if (!u) continue;
-    if (!/^https?:\/\/[^\s]+$/i.test(u)) continue;
+    if (!isValidImageUrl(u)) continue;
     if (out.includes(u)) continue;
     out.push(u);
     if (out.length >= MAX_IMAGES_PER_PRODUCT) break;
@@ -345,7 +356,7 @@ function parseVariations(raw: string): ParsedVariations {
       }
     }
     const imageRaw = e.imagem ?? e.image_url;
-    const imageUrl = typeof imageRaw === "string" && /^https?:\/\/[^\s]+$/i.test(imageRaw.trim()) ? imageRaw.trim() : null;
+    const imageUrl = typeof imageRaw === "string" && isValidImageUrl(imageRaw.trim()) ? imageRaw.trim() : null;
     items.push({
       sku: String(e.sku ?? "").trim(),
       name: variationName,
@@ -781,14 +792,21 @@ export async function confirmAndApply(
         if (r.brandSlug && !brandId) { applyErrors.push({ line: r.line, field: "brand_slug", code: "brand_not_found", message: `Marca não encontrada: ${r.brandSlug}` }); throw new Error("rollback"); }
 
         // Campos do produto: só escreve o que veio no arquivo (coluna ausente = preserva).
+        // Marca e condição são opcionais no CSV: sem a coluna, o update não pode
+        // apagar a marca nem voltar a condição para o default "novo" — coluna
+        // presente (mesmo vazia) é comando explícito e continua sendo aplicada.
         const productValues: Record<string, unknown> = {
           name: r.name,
           slug: r.slug,
           categoryId,
-          brandId,
-          condicao: r.condicao,
           updatedAt: new Date(),
         };
+        if (r.present.includes("brand_slug") || r.present.includes("marca_slug") || r.present.includes("brandslug")) {
+          productValues.brandId = brandId;
+        }
+        if (r.present.includes("condicao") || r.present.includes("condition")) {
+          productValues.condicao = r.condicao;
+        }
         if (r.present.includes("descricao") || r.present.includes("description")) productValues.shortDescription = r.shortDescription;
         if (r.present.includes("descricao_tecnica") || r.present.includes("technical_description")) productValues.description = r.description;
         if (r.present.includes("tags")) productValues.tags = r.tags;
@@ -802,7 +820,7 @@ export async function confirmAndApply(
         if (r.present.includes("destaque") || r.present.includes("featured")) productValues.featured = r.featured;
         if (r.present.includes("exige_18plus") || r.present.includes("exige18plus")) productValues.ageRestricted = r.ageRestricted;
 
-        const hasImagesColumn = r.present.includes("imagens") || r.present.includes("imagem");
+        const hasImagesColumn = r.present.includes("imagens") || r.present.includes("imagem") || r.present.includes("images");
         const hasStockColumn = r.present.includes("estoque") || r.present.includes("stock");
         const hasStockMinColumn = r.present.includes("estoque_minimo") || r.present.includes("stock_min");
         const hasPromoColumn = r.present.includes("preco_promocional") || r.present.includes("promo_cents") || r.present.includes("promo") || r.present.includes("sale_price");
@@ -871,17 +889,23 @@ export async function confirmAndApply(
             if (!("featured" in insertValues)) insertValues.featured = false;
             if (!("ageRestricted" in insertValues)) insertValues.ageRestricted = false;
             if (!("tags" in insertValues)) insertValues.tags = "";
+            if (!("brandId" in insertValues)) insertValues.brandId = null;
+            if (!("condicao" in insertValues)) insertValues.condicao = r.condicao;
             if (!("garantia_dias" in insertValues)) insertValues.garantia_dias = 30;
             [product] = await tx.insert(schema.products).values(insertValues as any).returning();
           } else {
             // slug já existe: vínculo explícito por slug — atualizar metadados básicos (não silencioso, é a regra de resolução)
             await tx.update(schema.products).set(productValues as any).where(eq(schema.products.id, product.id));
           }
-          if (hasImagesColumn && r.images.length) {
+          // Mesma regra do caminho por SKU: coluna presente substitui a lista
+          // (presente e vazia limpa); coluna ausente preserva o que já existe.
+          if (hasImagesColumn) {
             await tx.delete(schema.productImages).where(eq(schema.productImages.productId, product!.id));
-            await tx.insert(schema.productImages).values(r.images.map((url, i) => ({
-              productId: product!.id, url, alt: r.name.slice(0, 200), kind: "image", position: i,
-            })));
+            if (r.images.length) {
+              await tx.insert(schema.productImages).values(r.images.map((url, i) => ({
+                productId: product!.id, url, alt: r.name.slice(0, 200), kind: "image", position: i,
+              })));
+            }
           }
           if (r.variations.length) {
             // matriz completa: uma variante por item, cada uma com estoque próprio

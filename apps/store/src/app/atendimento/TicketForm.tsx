@@ -43,8 +43,8 @@ export function TicketForm() {
 
   if (done) {
     return (
-      <div className="ticket__done">
-        <CheckCircle2 size={22} />
+      <div className="ticket__done" role="status">
+        <CheckCircle2 size={22} aria-hidden="true" />
         <div>
           <strong>Chamado aberto</strong>
           <span>Recebemos seu contato e respondemos pelo e-mail informado.</span>
@@ -57,12 +57,14 @@ export function TicketForm() {
   }
 
   return (
-    <form onSubmit={submit} className="ticket">
+    <form onSubmit={submit} className="ticket" aria-busy={busy}>
       <div className="ticket__row">
         <div>
           <label htmlFor="t-name">Nome</label>
           <input
             id="t-name"
+            name="name"
+            autoComplete="name"
             value={form.name}
             onChange={(e) => update("name", e.target.value)}
             required
@@ -72,7 +74,11 @@ export function TicketForm() {
           <label htmlFor="t-email">E-mail</label>
           <input
             id="t-email"
+            name="email"
             type="email"
+            inputMode="email"
+            autoComplete="email"
+            spellCheck={false}
             value={form.email}
             onChange={(e) => update("email", e.target.value)}
             required
@@ -83,6 +89,7 @@ export function TicketForm() {
         <label htmlFor="t-subject">Assunto</label>
         <input
           id="t-subject"
+          name="subject"
           value={form.subject}
           onChange={(e) => update("subject", e.target.value)}
           placeholder="Dúvida sobre frete, troca, pagamento…"
@@ -93,16 +100,17 @@ export function TicketForm() {
         <label htmlFor="t-message">Mensagem</label>
         <textarea
           id="t-message"
+          name="message"
           value={form.message}
           onChange={(e) => update("message", e.target.value)}
           rows={5}
           required
         />
       </div>
-      {error && <p className="track__error">{error}</p>}
-      <button type="submit" className="btn-primary" disabled={busy}>
-        {busy ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
-        Abrir chamado
+      {error && <p className="track__error" role="alert">{error}</p>}
+      <button type="submit" className="btn-primary" disabled={busy} aria-label={busy ? "Abrindo chamado" : undefined}>
+        {busy ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Send size={16} aria-hidden="true" />}
+        {busy ? "Abrindo chamado…" : "Abrir chamado"}
       </button>
     </form>
   );

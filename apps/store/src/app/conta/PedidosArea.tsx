@@ -10,8 +10,15 @@ import { useEffect, useState } from "react";
 import { AlertTriangle, ArrowRight, Eye, Package, ShoppingCart } from "lucide-react";
 import { API_URL, fetchWithTimeout } from "../lib/store";
 import { ContaShell } from "./ContaShell";
+import dynamic from "next/dynamic";
 import { logoutAccount, type Customer } from "./conta-menu";
-import { OrderDetailModal } from "./OrderDetailModal";
+
+// O detalhe do pedido só monta após o clique (espiar/comprar): o modal sai
+// do JS inicial de /conta/pedidos e carrega na primeira abertura.
+const OrderDetailModal = dynamic(
+  () => import("./OrderDetailModal").then((m) => m.OrderDetailModal),
+  { ssr: false },
+);
 import { OrderProgress } from "./OrderProgress";
 import { PAY_LABEL, STATUS_LABEL, brl, dateBr } from "./order-labels";
 

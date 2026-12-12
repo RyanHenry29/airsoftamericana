@@ -19,7 +19,7 @@ export default async function CheckoutPage() {
     address: { street: "", district: "", city: "Americana", state: "SP", zip: "" }, service_hours: "",
   } as CommercialSettings);
   return (
-    <main className="min-h-screen bg-background text-foreground">
+    <main id="conteudo" className="min-h-screen bg-background text-foreground">
       <Header />
 
       <div className="mx-auto max-w-6xl px-5 pb-24 pt-6">

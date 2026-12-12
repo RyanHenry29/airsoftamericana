@@ -16,6 +16,11 @@ export interface PublicReview {
   customerName: string;
   customerId: string;
   createdAt: Date;
+  /** "Recomenda o produto?" — null quando o cliente não respondeu. */
+  recommended: boolean | null;
+  hasPhoto: boolean;
+  /** URL pública da foto (só com avaliação aprovada); bytes nunca vão para JSON. */
+  photoUrl: string | null;
 }
 
 function firstName(full: string): string {
@@ -32,6 +37,9 @@ export async function listApprovedReviews(db: Db, productId: string): Promise<Pu
       createdAt: schema.productReviews.createdAt,
       customerName: schema.customers.name,
       customerId: schema.productReviews.customerId,
+      recommended: schema.productReviews.recommended,
+      // Só o mime — os bytes da foto nunca entram na listagem pública.
+      photoMime: schema.productReviews.photoMime,
     })
     .from(schema.productReviews)
     .innerJoin(schema.customers, eq(schema.customers.id, schema.productReviews.customerId))
@@ -46,6 +54,9 @@ export async function listApprovedReviews(db: Db, productId: string): Promise<Pu
     customerName: firstName(r.customerName),
     customerId: r.customerId,
     createdAt: r.createdAt,
+    recommended: r.recommended ?? null,
+    hasPhoto: r.photoMime != null,
+    photoUrl: r.photoMime != null ? `/api/store/reviews/${r.id}/photo` : null,
   }));
 }
 
@@ -63,7 +74,17 @@ export async function getReviewAggregate(db: Db, productId: string): Promise<{ c
 
 export async function createReview(
   db: Db,
-  input: { productId: string; customerId: string; rating: number; title?: string; body: string },
+  input: {
+    productId: string;
+    customerId: string;
+    rating: number;
+    title?: string;
+    body: string;
+    recommended?: boolean | null;
+    /** Foto já validada/transcodada pela rota (magic bytes + tamanho). */
+    photoBuffer?: Buffer | null;
+    photoMime?: string | null;
+  },
 ) {
   if (!Number.isInteger(input.rating) || input.rating < 1 || input.rating > 5) {
     throw badRequest("review_rating", "A nota precisa ser de 1 a 5.");
@@ -99,6 +120,9 @@ export async function createReview(
       rating: input.rating,
       title,
       body,
+      recommended: input.recommended ?? null,
+      photoBytes: input.photoBuffer ?? null,
+      photoMime: input.photoBuffer ? (input.photoMime ?? null) : null,
       status: "pendente",
     })
     .onConflictDoNothing({ target: [schema.productReviews.customerId, schema.productReviews.productId] })

@@ -30,6 +30,7 @@ import {
   type CreatePaymentResult,
   type NormalizedWebhookEvent,
   type PaymentAdapter,
+  type QueryPaymentResult,
   type RefundResult,
   type WebhookSignatureContext,
 } from "./types.js";
@@ -87,6 +88,9 @@ export class MercadoPagoAdapter implements PaymentAdapter {
         "X-Idempotency-Key": crypto.randomUUID(),
       },
       body: body ? JSON.stringify(body) : undefined,
+      // Timeout explícito (mesmo padrão do adapter genérico): provedor
+      // travado não pode pendurar checkout/webhook até o limite da plataforma.
+      signal: AbortSignal.timeout(15_000),
     });
     const json = (await res.json().catch(() => ({}))) as T;
     if (!res.ok) {
@@ -107,6 +111,7 @@ export class MercadoPagoAdapter implements PaymentAdapter {
         payer: { email: input.customer.email, identification: input.customer.cpf ? { type: "CPF", number: input.customer.cpf } : undefined },
         external_reference: input.orderId,
       });
+      if (!data.id) throw new Error("Mercado Pago: resposta sem identificador da transação (id ausente).");
       return {
         providerTransactionId: String(data.id),
         status: "pendente",
@@ -125,6 +130,7 @@ export class MercadoPagoAdapter implements PaymentAdapter {
           external_reference: input.orderId,
         },
       );
+      if (!data.id) throw new Error("Mercado Pago: resposta sem identificador da transação (id ausente).");
       return {
         providerTransactionId: String(data.id),
         status: "pendente",
@@ -148,6 +154,7 @@ export class MercadoPagoAdapter implements PaymentAdapter {
       },
       external_reference: input.orderId,
     });
+    if (!data.id) throw new Error("Mercado Pago: resposta sem identificador da transação (id ausente).");
     const status =
       data.status === "approved"
         ? "aprovado"
@@ -178,6 +185,42 @@ export class MercadoPagoAdapter implements PaymentAdapter {
       return { providerRefundId: String(data.id), status: "estornado" };
     }
     return { providerRefundId: String(data.id), status: "recusado" };
+  }
+
+  /**
+   * Consulta o pagamento no provedor — fonte da verdade usada por
+   * webhook-events.ts (evento pending, valor ausente, contradição de
+   * status). Sem isto, webhook MP sem valor nunca aprova
+   * (gateway_query_unavailable) e evento pending nunca resolve.
+   * Não-encontrado LANÇA (contrato de PaymentAdapter.queryPayment):
+   * o `request` já traduz HTTP não-2xx em exceção com o status.
+   */
+  async queryPayment(providerTransactionId: string): Promise<QueryPaymentResult> {
+    const data = await this.request<{
+      status?: string;
+      transaction_amount?: number;
+      currency_id?: string;
+    }>("GET", `/v1/payments/${providerTransactionId}`);
+    const status = String(data.status ?? "").toLowerCase();
+    const mapped: QueryPaymentResult["status"] =
+      status === "approved"
+        ? "aprovado"
+        : status === "rejected"
+          ? "recusado"
+          : status === "cancelled" || status === "voided"
+            ? "expirado"
+            : status === "refunded" || status === "charged_back"
+              ? "estornado"
+              : status === "authorized"
+                ? "autorizado"
+                : "pendente";
+    return {
+      status: mapped,
+      amountCents:
+        typeof data.transaction_amount === "number" ? Math.round(data.transaction_amount * 100) : undefined,
+      currency: data.currency_id ? String(data.currency_id).toUpperCase() : undefined,
+      raw: data,
+    };
   }
 
   verifyWebhookSignature(
@@ -233,6 +276,9 @@ export class MercadoPagoAdapter implements PaymentAdapter {
     const type = String(body.type ?? "").toLowerCase();
     const data = body.data ?? {};
     const id = String(data.id ?? body.id ?? "");
+    // Sem id, o eventId ("mp:payment:") colidiria com o de todo evento
+    // seguinte na idempotência — recusar em vez de estacionar errado.
+    if (!id) throw new Error("Notificação Mercado Pago sem identificador do pagamento (data.id/id).");
 
     if (type === "chargeback" || type === "dispute") {
       return {

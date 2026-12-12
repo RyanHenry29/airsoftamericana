@@ -39,7 +39,7 @@ export default async function AuthCallbackPage() {
   const s = home.settings ?? EMPTY_SETTINGS;
 
   return (
-    <main className="page-shell">
+    <main id="conteudo" className="page-shell">
       <Header />
       <section className="block" style={{ maxWidth: 720, margin: "0 auto", paddingTop: "3rem", paddingBottom: "3rem" }}>
         <span className="auth-title-bar" aria-hidden="true" />

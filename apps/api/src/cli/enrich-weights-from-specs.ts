@@ -7,6 +7,7 @@
  */
 import { pathToFileURL } from "node:url";
 import { eq, sql } from "drizzle-orm";
+import { decodeHtmlEntities } from "@airsoft/shared";
 import { getDb, closeDb, schema } from "../db/index.js";
 
 const APPLY = process.argv.includes("--apply");
@@ -49,12 +50,16 @@ const WEIGHT_PATTERNS: Array<{ re: RegExp; unit: WeightUnit }> = [
 ];
 
 export function extractWeightGrams(text: string): { grams: number; matched: string } | null {
+  // Fichas legadas trazem entidades HTML ("Peso &#8211; 392g"): os dígitos da
+  // entidade quebravam o [^0-9] entre "peso" e o número. Decodificar antes
+  // (mesma fonte única do catálogo) sem tocar nos valores já extraídos.
+  const clean = decodeHtmlEntities(text);
   for (const { re, unit } of WEIGHT_PATTERNS) {
-    const m = text.match(re);
+    const m = clean.match(re);
     if (!m || m.index == null) continue;
     // Guardas anti-falso-positivo: peso do gatilho (arrasto) e peso unitário ("(cada)").
     if (/gatilho/i.test(m[0])) continue;
-    if (/\bcada\b/i.test(text.slice(m.index, m.index + m[0].length + 24))) continue;
+    if (/\bcada\b/i.test(clean.slice(m.index, m.index + m[0].length + 24))) continue;
     const value = parseWeightNumber(m[1]!, unit === "kg");
     if (value == null) continue;
     const grams = Math.round(unit === "kg" ? value * 1000 : unit === "oz" ? value * 28.349523125 : value);

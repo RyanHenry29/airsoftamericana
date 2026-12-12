@@ -386,7 +386,7 @@ export default function OrderDetailPage() {
     if (!data || meBusy || meBuyingId !== null) return;
     if (
       !window.confirm(
-        `Comprar a etiqueta ${quoteOptionTitle(option)} por ${brl(option.priceCents)}? O valor é debitado da carteira Melhor Envio.`,
+        `Comprar a etiqueta ${quoteOptionTitle(option)} por ${brl(option.priceCents)} (prazo: ${quoteOptionDeadline(option)})? O valor é debitado da carteira Melhor Envio.`,
       )
     ) {
       return;

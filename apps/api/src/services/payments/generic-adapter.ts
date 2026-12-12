@@ -190,9 +190,16 @@ export class GenericPaymentAdapter implements PaymentAdapter {
     const data = (await response.json()) as Record<string, unknown>;
     const mappedData = this.mapResponse(data);
     const transactionId = mappedData.transactionId ?? mappedData.id;
+    // Sem id, o checkout gravaria um pagamento com providerTransactionId ""
+    // (inconciliável). Falha clara aqui — o lojista corrige o responseMapping.
+    if (transactionId == null || String(transactionId) === '') {
+      throw new Error(
+        `${this.provider}: resposta de criação sem identificador da transação — confira baseUrl/responseMapping do gateway.`,
+      );
+    }
 
     return {
-      providerTransactionId: String(transactionId ?? ''),
+      providerTransactionId: String(transactionId),
       status: this.toFlowStatus(this.mapStatus(mappedData)),
       payload: JSON.stringify(mappedData),
       expiresAt: mappedData.expiresAt ? new Date(mappedData.expiresAt as string) : undefined,
@@ -252,14 +259,27 @@ export class GenericPaymentAdapter implements PaymentAdapter {
     const secret = this.config.webhookSecret ?? '';
     if (!secret) return false;
 
-    const expectedSignature = crypto
+    const expected = crypto
       .createHmac('sha256', secret)
       .update(rawBody)
-      .digest('hex');
+      .digest();
 
-    const a = Buffer.from(signature.trim().replace(/^sha256=/i, ''));
-    const b = Buffer.from(expectedSignature);
-    return a.length === b.length && crypto.timingSafeEqual(a, b);
+    // Aceita hex (padrão) ou base64 — mesmo critério do webhook do Melhor
+    // Envio (services/shipping/melhor-envio.ts): provedores genéricos usam
+    // os dois formatos. A comparação é sobre os BYTES do digest, em tempo
+    // constante; qualquer outro formato/tamanho é recusa.
+    const received = signature.trim().replace(/^sha256=/i, '');
+    let given: Buffer;
+    if (/^[0-9a-fA-F]{64}$/.test(received)) {
+      given = Buffer.from(received, 'hex');
+    } else {
+      try {
+        given = Buffer.from(received, 'base64');
+      } catch {
+        return false;
+      }
+    }
+    return given.length === expected.length && crypto.timingSafeEqual(given, expected);
   }
 
   parseWebhook(rawBody: string): NormalizedWebhookEvent {
@@ -276,8 +296,17 @@ export class GenericPaymentAdapter implements PaymentAdapter {
     const asStr = (v: unknown): string | undefined =>
       v == null ? undefined : typeof v === 'string' ? v : String(v);
 
+    // eventId vazio colidiria na idempotência (routes/webhooks.ts chaveia por
+    // provider+eventId): todo evento sem id viraria "duplicata" do anterior.
+    const eventId = String(mapped.eventId ?? mapped.id ?? '');
+    if (!eventId) {
+      throw new Error(
+        `${this.provider}: webhook sem identificador do evento (id/eventId ausente) — confira webhookPayloadTemplate do gateway.`,
+      );
+    }
+
     return {
-      eventId: String(mapped.eventId ?? mapped.id ?? ''),
+      eventId,
       type,
       providerTransactionId: asStr(mapped.providerTransactionId ?? mapped.transactionId ?? mapped.id),
       amountCents: mapped.amount ? Math.round(Number(mapped.amount) * 100) : undefined,

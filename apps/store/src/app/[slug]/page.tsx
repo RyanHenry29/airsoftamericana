@@ -2,9 +2,10 @@
 // PDP comercial: galeria com foto real, preço, PIX, parcelamento, frete por CEP,
 // ficha técnica, produtos relacionados e breadcrumb de navegação.
 import Link from "next/link";
+import Image from "next/image";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { ChevronRight, MessageCircle, ShieldCheck, Truck, Zap } from "lucide-react";
+import { ChevronRight, MessageCircle, ShieldCheck, ThumbsDown, ThumbsUp, Truck, Zap } from "lucide-react";
 import { Header } from "../components/Header";
 import { ProductCard } from "../components/ProductCard";
 import { SiteFooter } from "../components/SiteFooter";
@@ -133,7 +134,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       settings: EMPTY_SETTINGS,
       totals: { products: 0 },
     }),
-    storeGet<{ reviews: Array<{ id: string; rating: number; title: string | null; body: string; customerName: string; customerId: string; createdAt: string }>; average: number; count: number }>(
+    storeGet<{ reviews: Array<{ id: string; rating: number; title: string | null; body: string; customerName: string; customerId: string; createdAt: string; recommended: boolean | null; hasPhoto: boolean; photoUrl: string | null }>; average: number; count: number }>(
       `${API_URL}/api/store/products/${encodeURIComponent(slug)}/reviews`,
       { reviews: [], average: 0, count: 0 },
     ),
@@ -245,7 +246,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   };
 
   return (
-    <main className="page-shell">
+    <main id="conteudo" className="page-shell">
       <Header />
       <script
         type="application/ld+json"
@@ -422,6 +423,34 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                     {r.title ? <> — {r.title}</> : null}
                   </p>
                   <p className="pdp__review-body">{r.body}</p>
+                  {r.recommended != null && (
+                    <p className="pdp__review-meta">
+                      <span className={`pdp__rec-badge${r.recommended ? " is-yes" : " is-no"}`}>
+                        {r.recommended ? <ThumbsUp size={12} aria-hidden="true" /> : <ThumbsDown size={12} aria-hidden="true" />}
+                        {r.recommended ? "Recomenda" : "Não recomenda"}
+                      </span>
+                    </p>
+                  )}
+                  {r.hasPhoto && r.photoUrl && (
+                    <a
+                      href={r.photoUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="pdp__review-photo-link"
+                      aria-label={`Ampliar foto enviada por ${r.customerName} nesta avaliação`}
+                    >
+                      <Image
+                        className="pdp__review-photo"
+                        src={r.photoUrl}
+                        alt={`Foto do produto enviada por ${r.customerName}`}
+                        width={160}
+                        height={120}
+                        sizes="160px"
+                        loading="lazy"
+                        unoptimized
+                      />
+                    </a>
+                  )}
                 </li>
               ))}
             </ul>

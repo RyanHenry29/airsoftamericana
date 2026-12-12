@@ -1,5 +1,7 @@
 # Plano de implementação (executado)
 
+> Histórico datado: este plano foi superado pelo estado atual do código — manter apenas como registro do que foi executado; não usar como fonte de status presente.
+
 | Fase | Entregável |
 |---|---|
 | 1 Inventário | `docs/ARCHITECTURE.md`, `FEATURES_INVENTORY.md`, `DATABASE_DESIGN.md`, `SECURITY_AUDIT.md`, `IMPLEMENTATION_PLAN.md` |

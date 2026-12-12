@@ -22,7 +22,11 @@ const BASE_URLS = {
 
 export class MelhorEnvioNotConfiguredError extends Error {
   constructor() {
-    super("Melhor Envio não configurado: defina MELHOR_ENVIO_TOKEN (ou CLIENT_ID/SECRET) no ambiente.");
+    super(
+      "Melhor Envio não configurado: defina MELHOR_ENVIO_TOKEN no ambiente " +
+        "(CLIENT_ID/SECRET sozinhos não autenticam — o client secret só é usado como " +
+        "segredo do webhook quando MELHOR_ENVIO_WEBHOOK_SECRET está vazio).",
+    );
     this.name = "MelhorEnvioNotConfiguredError";
   }
 }
@@ -98,6 +102,9 @@ async function apiFetch<T>(
       "User-Agent": runtime.userAgent,
     },
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
+    // Timeout explícito (mesmo padrão dos adapters de pagamento): provedor
+    // travado não pode pendurar cotação/sync até o limite da plataforma.
+    signal: AbortSignal.timeout(15_000),
   });
   const text = await res.text();
   let parsed: unknown = null;

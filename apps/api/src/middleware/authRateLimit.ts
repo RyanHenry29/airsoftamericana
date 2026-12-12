@@ -311,3 +311,16 @@ export function adminLoginRateLimitRule(config: Config): AuthRateLimitRule {
     message: `Muitas tentativas de acesso ao painel. Espera ${humanizeWait(config.AUTH_ADMIN_BLOCK_MS)} antes de tentar de novo.`,
   };
 }
+
+/**
+ * Logout (cliente e painel). Sem limite, os dois endpoints viram vetor de
+ * flood de auditoria (writeAudit incondicional) e de update de sessão.
+ * 30/min cobre o uso legítimo com folga sem travar quem entra e sai seguido.
+ */
+export const logoutRateLimitRule: AuthRateLimitRule = {
+  scope: "auth.logout",
+  max: 30,
+  windowMs: 60_000,
+  blockMs: 5 * 60_000,
+  message: "Muitas tentativas de sair em pouco tempo. Aguarde alguns minutos e tente de novo.",
+};

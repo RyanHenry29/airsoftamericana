@@ -28,7 +28,7 @@ export default async function ComoComprarPage() {
   const installments = settings?.installments ?? 1;
 
   return (
-    <main className="min-h-screen bg-background text-foreground">
+    <main id="conteudo" className="min-h-screen bg-background text-foreground">
       <Header />
       <div className="mx-auto max-w-3xl px-4 md:px-8 py-16 md:py-20">
         <span className="sec-kicker">PASSO A PASSO</span>

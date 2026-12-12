@@ -97,6 +97,10 @@ export type CatalogQuery = {
   specValue?: string;
   ids?: string[];
   condicao?: "novo" | "usado" | "seminovo";
+  // Chamadores internos que só usam products/total (home, relacionados,
+  // departamentos) não pagam as 6 queries de facetas — o contrato público
+  // (rota de listagem) mantém facets calculados por padrão.
+  skipFacets?: boolean;
 };
 
 type VariantRow = {
@@ -493,7 +497,11 @@ export async function listProducts(db: Db, input: CatalogQuery) {
   });
 
   // Facetas calculadas sobre o conjunto filtrado (sem pagina??o), dados reais.
-  const facetRows = await db
+  const facetData = await (async () => {
+    if (input.skipFacets) {
+      return { brandFacets: [], categoryFacets: [], priceRows: [], condicaoFacets: [], specFacets: [] };
+    }
+    const facetRows = await db
     .select({
       brandId: schema.products.brandId,
       count: sql`count(*)::int`,
@@ -576,18 +584,21 @@ export async function listProducts(db: Db, input: CatalogQuery) {
     specFacets = [];
   }
 
+    return { brandFacets, categoryFacets, priceRows, condicaoFacets, specFacets };
+  })();
+
   return {
     products: items,
     total,
     facets: {
-      brands: brandFacets.filter((b): b is NonNullable<typeof b> => b !== null),
-      categories: categoryFacets,
+      brands: facetData.brandFacets.filter((b): b is NonNullable<typeof b> => b !== null),
+      categories: facetData.categoryFacets,
       price: {
-        minCents: priceRows[0]?.min ?? 0,
-        maxCents: priceRows[0]?.max ?? 0,
+        minCents: facetData.priceRows[0]?.min ?? 0,
+        maxCents: facetData.priceRows[0]?.max ?? 0,
       },
-      conditions: condicaoFacets,
-      specs: specFacets,
+      conditions: facetData.condicaoFacets,
+      specs: facetData.specFacets,
     },
   };
 }

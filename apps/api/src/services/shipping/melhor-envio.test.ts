@@ -5,6 +5,7 @@ import { describe, it, expect } from "vitest";
 import crypto from "node:crypto";
 import {
   MELHOR_ENVIO_PROVIDER,
+  MelhorEnvioNotConfiguredError,
   melhorEnvioEventId,
   melhorEnvioFromConfig,
   mapMelhorEnvioEvent,
@@ -181,6 +182,12 @@ describe("melhorEnvioFromConfig", () => {
     const cfg = melhorEnvioFromConfig({ MELHOR_ENVIO_ENV: "sandbox", MELHOR_ENVIO_TOKEN: "tok", MELHOR_ENVIO_USER_AGENT: "Loja (x@y.z)" })!;
     expect(cfg.baseUrl).toBe("https://sandbox.melhorenvio.com.br");
     expect(cfg.userAgent).toBe("Loja (x@y.z)");
+  });
+
+  it("erro de não-configuração nomeia só o TOKEN (CLIENT_ID/SECRET sozinhos não autenticam)", () => {
+    const err = new MelhorEnvioNotConfiguredError();
+    expect(err.message).toContain("MELHOR_ENVIO_TOKEN");
+    expect(err.message).toContain("sozinhos não autenticam");
   });
 
   it("provider constante estável", () => {

@@ -63,7 +63,7 @@ export default async function FaqPage() {
     : [];
 
   return (
-    <main className="min-h-screen bg-background text-foreground">
+    <main id="conteudo" className="min-h-screen bg-background text-foreground">
       <Header />
       <div className="mx-auto max-w-3xl px-4 md:px-8 py-16 md:py-20">
         <span className="sec-kicker">AJUDA</span>
@@ -79,7 +79,7 @@ export default async function FaqPage() {
           <div className="flex flex-col gap-3">
             {faqs.map((item) => (
               <details key={item.q} className="border border-[var(--border)] bg-[var(--card)] p-4">
-                <summary className="font-display uppercase text-base text-foreground cursor-pointer">{item.q}</summary>
+                <summary className="font-display uppercase text-base text-foreground cursor-pointer py-3">{item.q}</summary>
                 <p className="text-sm text-muted-foreground leading-relaxed mt-3">{item.a}</p>
               </details>
             ))}

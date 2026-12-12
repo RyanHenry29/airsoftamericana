@@ -26,6 +26,13 @@ const SORTS: SortKey[] = [
   "bestsellers",
 ];
 
+// Cache HTTP das leituras públicas: mesma tolerância de stale que a loja já
+// aceita no Data Cache (60 s) — preço/estoque da vitrine refletem em até 1 min,
+// e o save no painel purga o cache da loja. Catálogo/detalhe ficam mais
+// curtos (preço/estoque voláteis); nada de cache em rotas com sessão/PII.
+const PUBLIC_CACHE_60 = "public, max-age=60, s-maxage=60, stale-while-revalidate=300";
+const PUBLIC_CACHE_CATALOG = "public, max-age=0, s-maxage=30, stale-while-revalidate=60";
+
 // Limite leve para leituras públicas (anti-scraping/DoS). Não altera contratos.
 const publicReadRateLimitRule = {
   scope: "store.publicRead",
@@ -48,6 +55,7 @@ function intParam(value: string | undefined): number | undefined {
 export function registerStorefrontRoutes(app: FastifyInstance, db: Db): void {
   // ---------------------------------------------------------------- Home
   app.get("/api/store/home", { preHandler: authRateLimit(publicReadRateLimitRule) }, async (_request, reply) => {
+    reply.header("cache-control", PUBLIC_CACHE_60);
     reply.send(await buildHome(db));
   });
 
@@ -80,6 +88,7 @@ export function registerStorefrontRoutes(app: FastifyInstance, db: Db): void {
       condicao,
     });
 
+    reply.header("cache-control", PUBLIC_CACHE_CATALOG);
     reply.send({
       items: result.products,
       total: result.total,
@@ -107,12 +116,12 @@ export function registerStorefrontRoutes(app: FastifyInstance, db: Db): void {
     const relatedIds = found.related.map((r) => r.id);
     const compatibleIds = (found.compatibleIds ?? []) as string[];
     const [relatedInit, compatibleFull] = await Promise.all([
-      relatedIds.length ? (await listProducts(db, { ids: relatedIds, page: 1, limit: relatedIds.length })).products : Promise.resolve([]),
-      compatibleIds.length ? (await listProducts(db, { ids: compatibleIds, page: 1, limit: compatibleIds.length })).products : Promise.resolve([]),
+      relatedIds.length ? (await listProducts(db, { ids: relatedIds, page: 1, limit: relatedIds.length, skipFacets: true })).products : Promise.resolve([]),
+      compatibleIds.length ? (await listProducts(db, { ids: compatibleIds, page: 1, limit: compatibleIds.length, skipFacets: true })).products : Promise.resolve([]),
     ]);
     let relatedFull = relatedInit;
     if (!relatedFull.length && found.product.categorySlug) {
-      const fb = await listProducts(db, { category: found.product.categorySlug, sort: "featured_first", page: 1, limit: 5 });
+      const fb = await listProducts(db, { category: found.product.categorySlug, sort: "featured_first", page: 1, limit: 5, skipFacets: true });
       relatedFull = fb.products.filter((p) => p.slug !== slug).slice(0, 4);
     }
     const orderR = new Map(relatedIds.map((id, index) => [id, index]));
@@ -120,6 +129,7 @@ export function registerStorefrontRoutes(app: FastifyInstance, db: Db): void {
     const orderC = new Map(compatibleIds.map((id, index) => [id, index]));
     compatibleFull.sort((a, b) => (orderC.get(a.id) ?? 0) - (orderC.get(b.id) ?? 0));
 
+    reply.header("cache-control", PUBLIC_CACHE_CATALOG);
     reply.send({ ...found.product, related: relatedFull, compatible: compatibleFull });
   });
 
@@ -157,6 +167,7 @@ export function registerStorefrontRoutes(app: FastifyInstance, db: Db): void {
           })),
       }));
 
+    reply.header("cache-control", PUBLIC_CACHE_60);
     reply.send(tree);
   });
 
@@ -185,6 +196,7 @@ export function registerStorefrontRoutes(app: FastifyInstance, db: Db): void {
       description: brand.description ? decodeHtmlEntities(brand.description) : brand.description,
       productCount: countByBrand.get(brand.id) ?? 0,
     }));
+    reply.header("cache-control", PUBLIC_CACHE_60);
     reply.send(items);
   });
 
@@ -211,6 +223,7 @@ export function registerStorefrontRoutes(app: FastifyInstance, db: Db): void {
       page: 1,
       limit: 12,
       sort: "featured_first",
+      skipFacets: true,
     });
 
     const counts = await countProductsByCategory(db, subtree.map((n) => n.id));
@@ -230,6 +243,7 @@ export function registerStorefrontRoutes(app: FastifyInstance, db: Db): void {
       };
     });
 
+    reply.header("cache-control", PUBLIC_CACHE_60);
     reply.send({
       id: node.id,
       name: decodeHtmlEntities(node.name),
@@ -250,19 +264,22 @@ export function registerStorefrontRoutes(app: FastifyInstance, db: Db): void {
 
   // ---------------------------------------------------------------- Condições comerciais
   app.get("/api/store/settings", { preHandler: authRateLimit(publicReadRateLimitRule) }, async (_request, reply) => {
+    reply.header("cache-control", PUBLIC_CACHE_60);
     reply.send(await getCommercialSettings(db));
   });
 
   // ---------------------------------------------------------------- Dados da empresa (CNPJ do rodapé)
   app.get("/api/store/company", { preHandler: authRateLimit(publicReadRateLimitRule) }, async (_request, reply) => {
+    reply.header("cache-control", PUBLIC_CACHE_60);
     reply.send({ company: await getCompanyData(db) });
   });
 
   // ---------------------------------------------------------- Perfil público do cliente
-  // Foto + avaliações públicas de quem avaliou. NUNCA: e-mail, CPF, telefone,
-  // endereço ou lista de compras — compras são privadas da conta; o perfil
-  // mostra só estatísticas (total de avaliações aprovadas) e as avaliações
-  // que já são públicas nas PDPs.
+  // Foto + avaliações/perguntas públicas de quem avaliou/perguntou. NUNCA:
+  // e-mail, CPF, telefone, endereço ou lista de compras — compras são privadas
+  // da conta; o perfil mostra só estatísticas (totais aprovados) e o conteúdo
+  // que já é público nas PDPs (avaliação/pergunta com status "aprovado",
+  // nunca pendente).
   app.get("/api/store/customers/:id/profile", { preHandler: authRateLimit(publicReadRateLimitRule) }, async (request, reply) => {
     const { id } = request.params as { id: string };
     const [customer] = await db
@@ -294,11 +311,30 @@ export function registerStorefrontRoutes(app: FastifyInstance, db: Db): void {
       .select({ n: sql<number>`count(*)::int` })
       .from(schema.productReviews)
       .where(and(eq(schema.productReviews.customerId, id), eq(schema.productReviews.status, "aprovado")));
+    const questionRows = await db
+      .select({
+        id: schema.productQuestions.id,
+        question: schema.productQuestions.question,
+        answer: schema.productQuestions.answer,
+        createdAt: schema.productQuestions.createdAt,
+        productName: schema.products.name,
+        productSlug: schema.products.slug,
+      })
+      .from(schema.productQuestions)
+      .innerJoin(schema.products, eq(schema.products.id, schema.productQuestions.productId))
+      .where(and(eq(schema.productQuestions.customerId, id), eq(schema.productQuestions.status, "aprovado")))
+      .orderBy(sql`${schema.productQuestions.createdAt} DESC`)
+      .limit(20);
+    const [questionCountRow] = await db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(schema.productQuestions)
+      .where(and(eq(schema.productQuestions.customerId, id), eq(schema.productQuestions.status, "aprovado")));
     reply.send({
       id: customer.id,
       firstName: decodeHtmlEntities(customer.name).trim().split(/\s+/)[0] ?? "Cliente",
       memberSince: customer.createdAt,
       reviewCount: Number(countRow?.n ?? 0),
+      questionCount: Number(questionCountRow?.n ?? 0),
       reviews: reviewRows.map((r) => ({
         id: r.id,
         rating: r.rating,
@@ -307,6 +343,14 @@ export function registerStorefrontRoutes(app: FastifyInstance, db: Db): void {
         createdAt: r.createdAt,
         productName: r.productName,
         productSlug: r.productSlug,
+      })),
+      questions: questionRows.map((q) => ({
+        id: q.id,
+        question: decodeHtmlEntities(q.question),
+        answer: q.answer ? decodeHtmlEntities(q.answer) : null,
+        createdAt: q.createdAt,
+        productName: q.productName,
+        productSlug: q.productSlug,
       })),
     });
   });
@@ -497,6 +541,7 @@ export function registerStorefrontRoutes(app: FastifyInstance, db: Db): void {
   app.get("/api/store/search/suggestions", { preHandler: authRateLimit(searchRateLimitRule) }, async (request, reply) => {
     const q = request.query as Record<string, string | undefined>;
     const term = (q.q ?? "").trim().slice(0, 80);
+    reply.header("cache-control", PUBLIC_CACHE_60);
     reply.send(await searchSuggestions(db, term));
   });
 

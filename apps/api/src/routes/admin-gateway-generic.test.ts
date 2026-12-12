@@ -152,4 +152,40 @@ describe("PUT /api/admin/gateways/:provider — provedor genérico", () => {
     expect(["ok", "degraded"]).toContain(body.integrations.shipping.status);
     expect(typeof body.integrations.shipping.detail).toBe("string");
   });
+
+  it("saúde expõe falha de provedor: dead-letter de pagamento e erro pendente de frete (aceite backlog)", async () => {
+    const provider = `healthdiag${RUN.replace(/[^a-z0-9]/gi, "").slice(-8).toLowerCase()}`;
+    try {
+      await db.insert(schema.paymentEvents).values([
+        { provider, eventId: `evt-dl-1-${RUN}`, type: "pagamento_aprovado", payload: {}, deadLetter: true, lastError: "gateway_status_mismatch" },
+        { provider, eventId: `evt-dl-2-${RUN}`, type: "pagamento_aprovado", payload: {}, deadLetter: true, lastError: "external_reference_mismatch" },
+        { provider, eventId: `evt-ok-${RUN}`, type: "pagamento_aprovado", payload: {}, deadLetter: false },
+      ]);
+      await db.insert(schema.shippingWebhookEvents).values([
+        { provider, eventId: `ship-err-${RUN}`, type: "posted", payload: {}, lastError: "shipment_not_found", attempts: 1 },
+        { provider, eventId: `ship-ok-${RUN}`, type: "delivered", payload: {}, lastError: "shipment_not_found", attempts: 1, processedAt: new Date() },
+      ]);
+      const res = await app.inject({
+        method: "GET",
+        url: "/api/admin/integrations/health",
+        headers: headers(),
+      });
+      expect(res.statusCode).toBe(200);
+      const body = res.json() as {
+        integrations: {
+          gateway: { status: string; detail: string; deadLetterEvents: number };
+          shipping: { status: string; detail: string; failedWebhookEvents: number };
+        };
+      };
+      // processedAt preenchido (ship-ok) não conta como pendente.
+      expect(body.integrations.shipping.failedWebhookEvents).toBeGreaterThanOrEqual(1);
+      expect(body.integrations.shipping.detail).toContain("webhook de frete com erro pendente");
+      expect(body.integrations.gateway.deadLetterEvents).toBeGreaterThanOrEqual(2);
+      expect(body.integrations.gateway.status).toBe("unhealthy");
+      expect(body.integrations.gateway.detail).toContain("dead-letter");
+    } finally {
+      await db.delete(schema.paymentEvents).where(eq(schema.paymentEvents.provider, provider));
+      await db.delete(schema.shippingWebhookEvents).where(eq(schema.shippingWebhookEvents.provider, provider));
+    }
+  });
 });

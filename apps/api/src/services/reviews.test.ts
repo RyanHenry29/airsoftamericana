@@ -104,6 +104,46 @@ describe("avaliações de compradores (PDP-04)", () => {
     ).rejects.toMatchObject({ code: "already_reviewed" });
   });
 
+  it("grava recommended e foto: lista pública expõe hasPhoto/photoUrl sem bytes", async () => {
+    const { prod, buyer } = await seedBuyer();
+    const fakeJpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+    const created = await createReview(db, {
+      productId: prod.id,
+      customerId: buyer.id,
+      rating: 5,
+      body: "Recomendo, chegou certinho.",
+      recommended: true,
+      photoBuffer: fakeJpeg,
+      photoMime: "image/jpeg",
+    });
+    expect(created.recommended).toBe(true);
+    expect(created.photoMime).toBe("image/jpeg");
+
+    await db.update(schema.productReviews).set({ status: "aprovado" }).where(eq(schema.productReviews.id, created.id));
+    const list = await listApprovedReviews(db, prod.id);
+    expect(list).toHaveLength(1);
+    expect(list[0]!.recommended).toBe(true);
+    expect(list[0]!.hasPhoto).toBe(true);
+    expect(list[0]!.photoUrl).toBe(`/api/store/reviews/${created.id}/photo`);
+    expect(list[0]).not.toHaveProperty("photoBytes");
+  });
+
+  it("sem recomendação/foto: lista pública expõe recommended null, hasPhoto false, photoUrl null", async () => {
+    const { prod, buyer } = await seedBuyer();
+    const created = await createReview(db, {
+      productId: prod.id,
+      customerId: buyer.id,
+      rating: 4,
+      body: "Produto conforme o anunciado.",
+    });
+    await db.update(schema.productReviews).set({ status: "aprovado" }).where(eq(schema.productReviews.id, created.id));
+    const list = await listApprovedReviews(db, prod.id);
+    expect(list).toHaveLength(1);
+    expect(list[0]!.recommended).toBeNull();
+    expect(list[0]!.hasPhoto).toBe(false);
+    expect(list[0]!.photoUrl).toBeNull();
+  });
+
   it("após aprovação, entra na lista (só primeiro nome) e no agregado", async () => {
     const { prod, buyer } = await seedBuyer();
     const created = await createReview(db, {

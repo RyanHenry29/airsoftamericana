@@ -876,6 +876,28 @@ address.footer__line { font-style: normal; }
 .cookie-consent__btn--ghost:hover { color: var(--foreground); border-color: var(--primary-strong); }
 .cookie-consent__btn--primary { background: var(--primary-strong); color: #ffffff; border-color: var(--primary-strong); }
 .cookie-consent__btn--primary:hover { background: var(--primary); border-color: var(--primary); }
+/* Painel granular (C9): categorias lado a lado no desktop, empilhadas no mobile. */
+.cookie-consent__custom {
+  flex-basis: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem 1.5rem;
+  flex-wrap: wrap;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--border);
+}
+.cookie-consent__cat {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  min-height: 44px;
+  cursor: pointer;
+  font-size: 0.82rem;
+  color: var(--foreground);
+}
+.cookie-consent__cat input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--primary-strong); flex: none; }
+.cookie-consent__cat strong { display: block; font-weight: 600; }
+.cookie-consent__cat small { display: block; margin-top: 0.15rem; font-size: 0.75rem; line-height: 1.45; color: var(--muted-foreground); max-width: 42ch; }
 @media (max-width: 640px) { .cookie-consent { padding: 0.5rem 0.75rem calc(0.5rem + env(safe-area-inset-bottom, 0px)); } .cookie-consent__desc { font-size: 0.75rem; } .cookie-consent__actions { width: 100%; } .cookie-consent__btn { flex: 1; text-align: center; padding: 0.55rem 0.5rem; } }
 
 /* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•

@@ -35,6 +35,12 @@ describe("extractWeightGrams", () => {
     expect(extractWeightGrams("Weight: 8 oz")?.grams).toBe(227);
   });
 
+  it("entidade HTML entre 'peso' e o número não quebra o padrão (ficha legada real)", () => {
+    // Snippet real do legado: mira Armadillo "Peso &#8211; 392g (com montagem)".
+    expect(extractWeightGrams("Peso &#8211; 392g (com montagem)")?.grams).toBe(392);
+    expect(extractWeightGrams("Peso&#8211; 850 gramas")?.grams).toBe(850);
+  });
+
   it("valores absurdos continuam fora (typos 400Kg/2340kg)", () => {
     expect(extractWeightGrams("Peso: 400Kg")).toBeNull();
     expect(extractWeightGrams("Peso: 2340kg")).toBeNull();

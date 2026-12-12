@@ -7,7 +7,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { Copy, ExternalLink, Eye, ShoppingCart, X } from "lucide-react";
 import { API_URL, fetchWithTimeout } from "../lib/store";
 import { PAY_LABEL, STATUS_LABEL, brl, dateBr } from "./order-labels";
@@ -61,6 +61,31 @@ const PAY_STATUS_LABEL: Record<string, string> = {
   recusado: "Pagamento recusado",
   chargeback: "Estorno em disputa",
 };
+
+// APG Tabs/Dialog: ordem das abas, painel único (as duas abas mostram o mesmo
+// detalhe; COMPRAR só acrescenta controles/rodapé) e foco inicial/fechamento.
+const TAB_ORDER = ["espiar", "comprar"] as const;
+type OrderTab = (typeof TAB_ORDER)[number];
+const ORDER_TABPANEL_ID = "order-detail-tabpanel";
+
+const FOCUSABLE_SELECTOR = [
+  'a[href]',
+  "button:not([disabled])",
+  "textarea:not([disabled])",
+  'input:not([disabled]):not([type="hidden"])',
+  "select:not([disabled])",
+  '[tabindex]:not([tabindex="-1"])',
+].join(",");
+
+function focusableElements(container: HTMLElement): HTMLElement[] {
+  return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+    (el) =>
+      el.tabIndex >= 0 &&
+      !el.hasAttribute("disabled") &&
+      el.getAttribute("aria-hidden") !== "true" &&
+      el.getClientRects().length > 0,
+  );
+}
 
 function PaymentBlock({ payment }: { payment: NonNullable<OrderPayment> }) {
   const [copied, setCopied] = useState(false);
@@ -180,7 +205,15 @@ export function OrderDetailModal({
   onClose: () => void;
 }) {
   const router = useRouter();
-  const [tab, setTab] = useState<"espiar" | "comprar">(mode);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const returnFocusRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
+  const [tab, setTab] = useState<OrderTab>(mode);
   const [detail, setDetail] = useState<OrderDetail | null>(null);
   const [payment, setPayment] = useState<OrderPayment>(null);
   const [loading, setLoading] = useState(true);
@@ -240,10 +273,46 @@ export function OrderDetailModal({
     return () => window.clearInterval(t);
   }, [paymentStatus, loadDetail]);
 
-  // Esc fecha; trava o scroll do fundo enquanto o modal está aberto.
+  // Dialog (APG): foco inicial no fechar, Tab preso no painel, Esc fecha,
+  // scroll do fundo travado e foco devolvido a quem abriu ao fechar.
+  // Montagem única via onCloseRef: um onClose novo do pai não re-dispara isto.
   useEffect(() => {
+    if (returnFocusRef.current === null) {
+      const active = document.activeElement;
+      returnFocusRef.current = active instanceof HTMLElement ? active : null;
+    }
+    closeRef.current?.focus({ preventScroll: true });
+
     function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") {
+        onCloseRef.current();
+        return;
+      }
+      if (e.key !== "Tab") return;
+      const panel = panelRef.current;
+      if (!panel) return;
+      const focusables = focusableElements(panel);
+      if (focusables.length === 0) {
+        e.preventDefault();
+        return;
+      }
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (!first || !last) {
+        e.preventDefault();
+        return;
+      }
+      const active = document.activeElement;
+      const inside = active instanceof Node && panel.contains(active);
+      if (e.shiftKey) {
+        if (!inside || active === first) {
+          e.preventDefault();
+          last.focus();
+        }
+      } else if (!inside || active === last) {
+        e.preventDefault();
+        first.focus();
+      }
     }
     document.addEventListener("keydown", onKey);
     const prev = document.body.style.overflow;
@@ -251,8 +320,12 @@ export function OrderDetailModal({
     return () => {
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = prev;
+      const target = returnFocusRef.current;
+      returnFocusRef.current = null;
+      if (target?.isConnected) target.focus();
     };
-  }, [onClose]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const setVariant = useCallback((itemId: string, variantId: string) => {
     setChoices((c) => ({ ...c, [itemId]: { variantId, qty: c[itemId]?.qty ?? 1 } }));
@@ -264,6 +337,34 @@ export function OrderDetailModal({
       ...c,
       [itemId]: { variantId: c[itemId]?.variantId ?? "", qty: clamped },
     }));
+  }, []);
+
+  // APG Tabs: ←/→ ciclam, Home/End vão às pontas; ativação automática e o
+  // foco acompanha a aba (roving tabindex via tabIndex no JSX).
+  const onTabKeyDown = useCallback((e: ReactKeyboardEvent<HTMLButtonElement>, current: OrderTab) => {
+    const idx = TAB_ORDER.indexOf(current);
+    let nextIdx: number;
+    switch (e.key) {
+      case "ArrowRight":
+        nextIdx = (idx + 1) % TAB_ORDER.length;
+        break;
+      case "ArrowLeft":
+        nextIdx = (idx - 1 + TAB_ORDER.length) % TAB_ORDER.length;
+        break;
+      case "Home":
+        nextIdx = 0;
+        break;
+      case "End":
+        nextIdx = TAB_ORDER.length - 1;
+        break;
+      default:
+        return;
+    }
+    e.preventDefault();
+    const next = TAB_ORDER[nextIdx];
+    if (!next) return;
+    setTab(next);
+    tabRefs.current[nextIdx]?.focus();
   }, []);
 
   async function addAll() {
@@ -352,7 +453,7 @@ export function OrderDetailModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="omodal__panel" role="dialog" aria-modal="true" aria-label={`Pedido ${orderNumber}`}>
+      <div ref={panelRef} className="omodal__panel" role="dialog" aria-modal="true" aria-label={`Pedido ${orderNumber}`}>
         <header className="omodal__head">
           <div className="omodal__head-text">
             <span className="omodal__kicker">PEDIDO {orderNumber}</span>
@@ -371,31 +472,51 @@ export function OrderDetailModal({
           <div className="omodal__head-actions">
             <div className="omodal__tabs" role="tablist" aria-label="Modo do pedido">
               <button
+                ref={(el) => {
+                  tabRefs.current[0] = el;
+                }}
+                id="order-tab-espiar"
                 type="button"
                 role="tab"
                 aria-selected={tab === "espiar"}
+                aria-controls={ORDER_TABPANEL_ID}
+                tabIndex={tab === "espiar" ? 0 : -1}
                 className={`omodal__tab ${tab === "espiar" ? "omodal__tab--on" : ""}`}
                 onClick={() => setTab("espiar")}
+                onKeyDown={(e) => onTabKeyDown(e, "espiar")}
               >
                 <Eye size={13} strokeWidth={2} aria-hidden="true" /> ESPIAR
               </button>
               <button
+                ref={(el) => {
+                  tabRefs.current[1] = el;
+                }}
+                id="order-tab-comprar"
                 type="button"
                 role="tab"
                 aria-selected={tab === "comprar"}
+                aria-controls={ORDER_TABPANEL_ID}
+                tabIndex={tab === "comprar" ? 0 : -1}
                 className={`omodal__tab ${tab === "comprar" ? "omodal__tab--on" : ""}`}
                 onClick={() => setTab("comprar")}
+                onKeyDown={(e) => onTabKeyDown(e, "comprar")}
               >
                 <ShoppingCart size={13} strokeWidth={2} aria-hidden="true" /> COMPRAR
               </button>
             </div>
-            <button type="button" className="omodal__close" onClick={onClose} aria-label="Fechar">
+            <button ref={closeRef} type="button" className="omodal__close" onClick={onClose} aria-label="Fechar">
               <X size={18} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
         </header>
 
-        <div className="omodal__body">
+        <div
+          className="omodal__body"
+          role="tabpanel"
+          id={ORDER_TABPANEL_ID}
+          aria-labelledby={tab === "espiar" ? "order-tab-espiar" : "order-tab-comprar"}
+          tabIndex={0}
+        >
           {loading && (
             <div className="omodal__loading" aria-live="polite">
               <span className="omodal__skeleton omodal__skeleton--title" />

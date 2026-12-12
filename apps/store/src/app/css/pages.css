@@ -262,6 +262,19 @@
   font-size: 0.75rem;
   color: #dc2626;
 }
+/* Aviso claro de atraso/exceção/sem código (aceite do backlog): texto corrido,
+   sem inventar classe nova de tema — borda de alerta reaproveita --warn se houver. */
+.track__notice {
+  margin: 0;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--primary);
+  background: var(--panel);
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: var(--foreground);
+}
+.track__notice--problem { border-left-color: #dc2626; }
 .track__result {
   border: 1px solid var(--line);
   background: var(--panel);
@@ -602,6 +615,33 @@
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--dim);
+}
+
+/* ———— Blog: busca (GET ?q=, mesma casa visual dos forms de rastreio/chamado) ———— */
+.blog-search {
+  display: flex;
+  gap: 0.5rem;
+  max-width: 36rem;
+  margin-top: 1.25rem;
+}
+.blog-search input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  background: var(--secondary);
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  color: var(--foreground);
+  padding: 0.6rem 0.8rem;
+  font-size: 0.95rem;
+  font-family: inherit;
+}
+.blog-search input:focus { border-color: var(--primary); }
+.blog-search input::placeholder { color: #6f766f; }
+.blog-search .btn-primary { flex: none; min-height: 44px; }
+/* ≤900px: 16px evita zoom automático do iOS ao focar (mesmo padrão de .ticket/.track__form). */
+@media (max-width: 900px) {
+  .blog-search input { font-size: 16px; }
 }
 
 /* ———— Blog: artigo ———— */

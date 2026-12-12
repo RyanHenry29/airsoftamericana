@@ -4,6 +4,7 @@ import { csrfGuard } from "../lib/csrf.js";
 import { adminGuard } from "../lib/rbac.js";
 import { authMiddleware } from "../middleware/auth.js";
 import { parseImageSize } from "../lib/image-dims.js";
+import { transcodeToWebp } from "../lib/image-transcode.js";
 import { sniffImageMime } from "../services/ai-assistant.js";
 import { authRateLimit, type AuthRateLimitRule } from "../middleware/authRateLimit.js";
 
@@ -137,10 +138,16 @@ export function registerUploadRoutes(_app: FastifyInstance, db: Db) {
         return reply.send({ error: { code: parsed.error.code, message: parsed.error.message } });
       }
 
-      const { buf, mime, sizeBytes, width, height } = parsed.value;
+      const { buf, width, height } = parsed.value;
+      // Transcodifica no servidor para WebP leve (independente do cliente).
+      // Perfil produto (guard products:create acima): teto 1600x1600, sem
+      // ampliar nem cortar proporção. `parseAndValidateImagePayload` segue
+      // síncrono e com a assinatura atual — a conversão entra só aqui, no
+      // handler. Se o sharp falhar, o buffer original é gravado como antes.
+      const transcoded = await transcodeToWebp(buf, { maxWidth: 1600, maxHeight: 1600 });
       const [row] = await db
         .insert(schema.bannerImages)
-        .values({ mime, bytes: buf, sizeBytes })
+        .values({ mime: transcoded.mime, bytes: transcoded.buffer, sizeBytes: transcoded.buffer.length })
         .returning();
 
       await audit(db, request, "image.uploaded", "banner_images", row?.id ?? null);
@@ -148,10 +155,10 @@ export function registerUploadRoutes(_app: FastifyInstance, db: Db) {
       reply.status(201);
       return reply.send({
         uploadId: row?.id ?? null,
-        mime: row?.mime ?? mime,
-        sizeBytes: row?.sizeBytes ?? sizeBytes,
-        width,
-        height,
+        mime: row?.mime ?? transcoded.mime,
+        sizeBytes: row?.sizeBytes ?? transcoded.buffer.length,
+        width: transcoded.width ?? width,
+        height: transcoded.height ?? height,
       });
     },
   );

@@ -145,7 +145,12 @@ export function CheckoutForm() {
   const zipDone = useRef("");
   // Condições comerciais para descrever o pagamento (PIX/parcelas) com o número real.
   const [pixPct, setPixPct] = useState(0);
-  const [installments, setInstallments] = useState(1);
+  // Teto de parcelas configurado (settings.installments) — não é a escolha do cliente.
+  const [maxInstallments, setMaxInstallments] = useState(1);
+  // Parcela mínima configurada (settings.min_installment_cents), em centavos.
+  const [minInstallmentCents, setMinInstallmentCents] = useState(0);
+  // Escolha no seletor; null até o cliente escolher (vale o maior nº viável).
+  const [selectedInstallments, setSelectedInstallments] = useState<number | null>(null);
   const [interestFree, setInterestFree] = useState(true);
   // Frete cotado para o CEP (mesma engine do servidor); a escolha vai no pedido.
   const [shipOptions, setShipOptions] = useState<ShipOption[]>([]);
@@ -176,7 +181,8 @@ export function CheckoutForm() {
       .then((j) => {
         if (!j) return;
         setPixPct(Number(j.pix_discount_percent ?? 0));
-        setInstallments(Number(j.installments ?? 1));
+        setMaxInstallments(Math.max(1, Math.floor(Number(j.installments ?? 1)) || 1));
+        setMinInstallmentCents(Math.max(0, Math.floor(Number(j.min_installment_cents ?? 0)) || 0));
         setInterestFree(j.installment_interest_free !== false);
       })
       .catch(() => {});
@@ -304,12 +310,25 @@ export function CheckoutForm() {
 
   const payOptions: { id: Pay; name: string; desc: string }[] = [
     { id: "pix", name: "PIX", desc: pixPct > 0 ? `−${pixPct}% à vista` : "À vista no PIX" },
-    { id: "cartao", name: "Cartão", desc: installments > 1 ? `em até ${installments}x${interestFree ? " sem juros" : ""}` : "Cartão de crédito" },
+    { id: "cartao", name: "Cartão", desc: maxInstallments > 1 ? `em até ${maxInstallments}x${interestFree ? " sem juros" : ""}` : "Cartão de crédito" },
     { id: "boleto", name: "Boleto", desc: "Compensa em 1–2 dias úteis" },
   ];
   const ship = shipOptions.find((o) => o.service === shipService) ?? null;
   const pixDiscount = pay === "pix" && pixPct > 0 ? Math.floor((subtotalCents * pixPct) / 100) : 0;
   const totalEst = subtotalCents - pixDiscount + (ship ? ship.priceCents : 0);
+  // Parcelas viáveis no cartão: 1..teto sem parcela abaixo do mínimo — mesma
+  // regra do servidor (ceil(total/n) >= min_installment_cents; 1x sempre vale).
+  const installmentOptions = Array.from({ length: maxInstallments }, (_, i) => i + 1).filter(
+    (n) => n === 1 || minInstallmentCents <= 0 || Math.ceil(totalEst / n) >= minInstallmentCents,
+  );
+  const maxViableInstallments = installmentOptions[installmentOptions.length - 1] ?? 1;
+  // Sem escolha do cliente — ou escolha que ficou inviável quando o total muda
+  // (frete) — vale o maior nº viável. Derivado no render, sem efeito de ajuste:
+  // o payload nunca leva parcela inviável e não há loop de efeitos.
+  const chosenInstallments =
+    selectedInstallments != null && installmentOptions.includes(selectedInstallments)
+      ? selectedInstallments
+      : maxViableInstallments;
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -375,6 +394,7 @@ export function CheckoutForm() {
             country: "BR",
           },
           paymentMethod: pay,
+          ...(pay === "cartao" ? { installments: chosenInstallments } : {}),
           ...(shipService ? { shippingService: shipService } : {}),
           couponCode: data.coupon.trim().toUpperCase() || undefined,
           customerNotes: data.notes.trim() || undefined,
@@ -574,6 +594,32 @@ export function CheckoutForm() {
               </button>
             ))}
           </div>
+          {pay === "cartao" && maxInstallments > 1 && (
+            <div className="checkout-field">
+              <label htmlFor="installments" className="checkout-label">Parcelas</label>
+              <select
+                id="installments"
+                className="checkout-input min-h-[44px] text-[1rem]!"
+                value={chosenInstallments}
+                onChange={(e) => setSelectedInstallments(Number(e.target.value))}
+                aria-describedby={totalEst > 0 && maxViableInstallments < maxInstallments ? "installments-min-hint" : undefined}
+              >
+                {installmentOptions.map((n) => {
+                  const valueCents = Math.ceil(totalEst / n);
+                  return (
+                    <option key={n} value={n}>
+                      {valueCents > 0 ? `${n}x de ${formatBRL(valueCents)}` : `${n}x`}
+                    </option>
+                  );
+                })}
+              </select>
+              {totalEst > 0 && maxViableInstallments < maxInstallments && (
+                <span id="installments-min-hint" className="checkout-note" role="status">
+                  Parcela mínima de {formatBRL(minInstallmentCents)} neste pedido.
+                </span>
+              )}
+            </div>
+          )}
         </section>
 
         <section className="checkout-section" aria-labelledby="extras-title">

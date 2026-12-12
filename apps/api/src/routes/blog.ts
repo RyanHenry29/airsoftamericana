@@ -119,6 +119,7 @@ export function registerBlogRoutes(app: FastifyInstance, db: Db): void {
     ]);
 
     const total = totals[0]?.value ?? 0;
+    reply.header("cache-control", "public, max-age=60, s-maxage=60, stale-while-revalidate=300");
     reply.send({
       posts: rows.map(toView),
       total,
@@ -135,6 +136,7 @@ export function registerBlogRoutes(app: FastifyInstance, db: Db): void {
       .where(eq(blogPosts.published, true))
       .groupBy(blogPosts.category)
       .orderBy(asc(blogPosts.category));
+    reply.header("cache-control", "public, max-age=60, s-maxage=60, stale-while-revalidate=300");
     reply.send({ categories: rows.map((r) => ({ name: r.category, total: r.total })) });
   });
 
@@ -166,6 +168,7 @@ export function registerBlogRoutes(app: FastifyInstance, db: Db): void {
       .orderBy(desc(blogPosts.publishedAt))
       .limit(3);
 
+    reply.header("cache-control", "public, max-age=60, s-maxage=60, stale-while-revalidate=300");
     reply.send({ post: toView(post), related: related.map(toView) });
   });
 

@@ -16,7 +16,7 @@
 - Security audit automático
 - TypeCheck em todos os workspaces
 - Testes unitários
-- Build Docker automatizado (só em main branch)
+- Sem build Docker: não há Dockerfile no repo e o CI registra que deploy é via Vercel (job docker anterior foi removido)
 ```
 
 ### 2. OpenTelemetry + Observabilidade
@@ -28,6 +28,8 @@
 - Resource attributes (service name, version, namespace)
 - Graceful shutdown
 ```
+
+> Escopo real: OpenTelemetry roda **só no runtime local** (`cli.ts` importa o SDK fora de `test` e com `OTEL_ENABLED≠false`). O entry serverless da Vercel (`apps/api/index.ts`) não importa o SDK — ou seja, sem exporter Prometheus/`/metrics` no serverless.
 
 ### 3. Health Check Detalhado
 ```http
@@ -50,24 +52,6 @@ Checks: {
 - Suporta PIX, cartão, boleto
 ```
 
-### 5. PagBank Adapter Especializado
-```typescript
-// apps/api/src/services/payments/pagbank-adapter.ts
-- Integração completa com API PagBank 2.0
-- Webhook com verificação HMAC-SHA256
-- Suporte a PIX, cartão, boleto
-- 3DS e captura pós-análise
-```
-
-### 6. Gateway Registry Centralizado
-```typescript
-// apps/api/src/services/payments/gateway-registry.ts
-- Registro automático de adapters
-- Templates pré-configurados para gateways comuns
-- Suporte a múltiplos gateways
-- Circuit breaker por gateway
-```
-
 ---
 
 ## 📊 Arquivos Criados
@@ -78,8 +62,6 @@ Checks: {
 | `apps/api/src/opentelemetry.ts` | ~100 | Observabilidade completa |
 | `apps/api/src/metrics/healthz-detailed.ts` | ~120 | Health check detalhado |
 | `apps/api/src/services/payments/generic-adapter.ts` | ~350 | Adapter universal qualquer gateway |
-| `apps/api/src/services/payments/pagbank-adapter.ts` | ~280 | Adapter PagBank especializado |
-| `apps/api/src/services/payments/gateway-registry.ts` | ~120 | Registro de gateways |
 | `apps/api/src/services/payments/gateway-config-schema.ts` | ~140 | Schema de validação |
 | `apps/api/src/db/gateway-templates.ts` | ~130 | Templates de seed |
 | `apps/api/src/services/payments/gateway-openapi.json` | ~250 | Documentação OpenAPI |
@@ -187,7 +169,7 @@ O Airsoft Americana agora possui:
 1. **Maturidade Enterprise:** Infraestrutura robusta
 2. **Flexibilidade:** Qualquer gateway funciona sem código
 3. **Observabilidade:** Monitoramento completo
-4. **Resiliência:** Health checks e circuit breakers
+4. **Resiliência:** Health checks e disjuntor (breaker) de conexão/retry do Postgres (`db-retry.ts`) — não há circuit breaker por gateway
 5. **Deploy automatizado:** CI/CD confiável
 6. **Documentação:** Swagger + documentação técnica
 

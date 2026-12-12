@@ -50,15 +50,20 @@ export default async function InstitucionalPage() {
   });
   const s = home.settings;
 
+  // Sem settings da API, os campos vêm vazios — nada de ", /" ou span vazio na tela.
+  const streetLine = [s.address.street, s.address.district].filter(Boolean).join(" — ");
+  const cityLine = s.address.city && s.address.state ? `${s.address.city}/${s.address.state}` : "";
+  const addressLine = [streetLine, cityLine].filter(Boolean).join(", ");
+
   const facts = [
-    { icon: MapPin, title: "Loja física", body: `${s.address.street}${s.address.district ? ` — ${s.address.district}` : ""}, ${s.address.city}/${s.address.state}` },
-    { icon: Clock, title: "Atendimento", body: s.service_hours },
+    { icon: MapPin, title: "Loja física", body: addressLine || "Endereço em atualização" },
+    { icon: Clock, title: "Atendimento", body: s.service_hours || "Consulte a página de atendimento" },
     { icon: Truck, title: "Envio", body: s.shipping_carriers.join(" e ") || "Correios" },
     { icon: Package, title: "Frete grátis", body: s.free_shipping_from_cents > 0 ? `Acima de R$ ${(s.free_shipping_from_cents / 100).toFixed(0)}` : "Calculado por CEP" },
   ];
 
   return (
-    <main className="page-shell">
+    <main id="conteudo" className="page-shell">
       <Header />
 
       <section className="inst-hero">
@@ -76,7 +81,7 @@ export default async function InstitucionalPage() {
         <ul className="inst-facts">
           {facts.map((f) => (
             <li key={f.title}>
-              <f.icon size={20} />
+              <f.icon size={20} aria-hidden="true" />
               <strong>{f.title}</strong>
               <span>{f.body}</span>
             </li>
@@ -95,8 +100,8 @@ export default async function InstitucionalPage() {
             <li>
               <strong>Pague como preferir</strong>
               <span>
-                PIX com {s.pix_discount_percent}% de desconto, cartão em até {s.installments}x sem juros ou
-                boleto bancário.
+                {s.pix_discount_percent > 0 ? `PIX com ${s.pix_discount_percent}% de desconto, ` : "PIX, "}
+                cartão em até {s.installments}x{s.installment_interest_free ? " sem juros" : ""} ou boleto bancário.
               </span>
             </li>
             <li>
@@ -116,7 +121,7 @@ export default async function InstitucionalPage() {
           <h2 className="sec-title">Políticas</h2>
           <ul className="policy-list">
             <li>
-              <ShieldCheck size={18} />
+              <ShieldCheck size={18} aria-hidden="true" />
               <div>
                 <strong>Idade mínima</strong>
                 <span>
@@ -125,7 +130,7 @@ export default async function InstitucionalPage() {
               </div>
             </li>
             <li>
-              <Package size={18} />
+              <Package size={18} aria-hidden="true" />
               <div>
                 <strong>Trocas e devoluções</strong>
                 <span>
@@ -135,7 +140,7 @@ export default async function InstitucionalPage() {
               </div>
             </li>
             <li>
-              <Truck size={18} />
+              <Truck size={18} aria-hidden="true" />
               <div>
                 <strong>Envio</strong>
                 <span>

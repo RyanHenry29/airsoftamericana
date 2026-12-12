@@ -6,6 +6,9 @@ import {
   COOKIE_CONSENT_KEY,
   COOKIE_DISMISSED_CLASS,
   COOKIE_PREFS_EVENT,
+  categoriesForChoice,
+  choiceForCategories,
+  parseCookieChoice,
   type CookieChoice,
 } from "../lib/cookie-consent";
 
@@ -13,8 +16,7 @@ type Choice = CookieChoice;
 
 function storedChoice(): Choice | null {
   try {
-    const v = localStorage.getItem(COOKIE_CONSENT_KEY);
-    return v === "accepted" || v === "rejected" ? v : null;
+    return parseCookieChoice(localStorage.getItem(COOKIE_CONSENT_KEY));
   } catch {
     return null;
   }
@@ -26,6 +28,11 @@ export function CookieConsent() {
   // pintava aos 4,4 s e virava o LCP da página. O script inline do layout
   // esconde, antes da primeira pintura, quem já registrou a escolha.
   const [visible, setVisible] = useState(true);
+  // Painel granular (backlog C9): essenciais sempre ativos; medição de uso é a
+  // única categoria opcional com código hoje (analytics próprio, sem script
+  // de terceiro). Salvar grava accepted/rejected — mesmo formato de sempre.
+  const [customizing, setCustomizing] = useState(false);
+  const [analytics, setAnalytics] = useState(false);
   const boxRef = useRef<HTMLDivElement | null>(null);
 
   // A altura real do aviso varia com a largura e com o texto que quebra.
@@ -52,6 +59,8 @@ export function CookieConsent() {
     if (storedChoice()) setVisible(false);
     const reopen = () => {
       document.documentElement.classList.remove(COOKIE_DISMISSED_CLASS);
+      setAnalytics(categoriesForChoice(storedChoice()).analytics);
+      setCustomizing(false);
       setVisible(true);
     };
     window.addEventListener(COOKIE_PREFS_EVENT, reopen);
@@ -87,9 +96,47 @@ export function CookieConsent() {
             <Link href="/privacidade" className="cookie-consent__link">Privacidade</Link>.
           </p>
         </div>
+        {customizing ? (
+          <div className="cookie-consent__custom">
+            <label className="cookie-consent__cat">
+              <input type="checkbox" checked disabled readOnly aria-label="Cookies essenciais, sempre ativos" />
+              <span>
+                <strong>Essenciais (sempre ativos)</strong>
+                <small>Sessão, carrinho e segurança. Sem eles a loja não funciona.</small>
+              </span>
+            </label>
+            <label className="cookie-consent__cat" htmlFor="cookie-analytics">
+              <input
+                id="cookie-analytics"
+                type="checkbox"
+                checked={analytics}
+                onChange={(e) => setAnalytics(e.target.checked)}
+              />
+              <span>
+                <strong>Medição de uso</strong>
+                <small>Dados de navegação para entender a loja. Nenhum script de terceiro é carregado.</small>
+              </span>
+            </label>
+            <button
+              type="button"
+              className="cookie-consent__btn cookie-consent__btn--primary"
+              onClick={() => choose(choiceForCategories({ analytics }))}
+            >
+              Salvar escolhas
+            </button>
+          </div>
+        ) : null}
         <div className="cookie-consent__actions">
           <button type="button" className="cookie-consent__btn cookie-consent__btn--ghost" onClick={() => choose("rejected")}>
             Recusar não essenciais
+          </button>
+          <button
+            type="button"
+            className="cookie-consent__btn cookie-consent__btn--ghost"
+            aria-expanded={customizing}
+            onClick={() => setCustomizing((v) => !v)}
+          >
+            Personalizar
           </button>
           <button type="button" className="cookie-consent__btn cookie-consent__btn--primary" onClick={() => choose("accepted")}>
             Aceitar

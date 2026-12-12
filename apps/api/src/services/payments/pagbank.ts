@@ -29,6 +29,7 @@ import {
   type CreatePaymentResult,
   type NormalizedWebhookEvent,
   type PaymentAdapter,
+  type QueryPaymentResult,
   type RefundResult,
 } from "./types.js";
 import crypto from "node:crypto";
@@ -71,6 +72,9 @@ export class PagBankAdapter implements PaymentAdapter {
         "Content-Type": "application/json",
       },
       body: body ? JSON.stringify(body) : undefined,
+      // Timeout explícito (mesmo padrão do adapter genérico): provedor
+      // travado não pode pendurar checkout/webhook até o limite da plataforma.
+      signal: AbortSignal.timeout(15_000),
     });
     const json = (await res.json().catch(() => ({}))) as T;
     if (!res.ok) throw new Error(`PagBank ${res.status}: ${JSON.stringify(json)}`);
@@ -107,6 +111,7 @@ export class PagBankAdapter implements PaymentAdapter {
           charges: [{ amount: { value: input.amountCents, currency: "BRL" }, payment_method: { type: "PIX" } }],
         },
       );
+      if (!data.id) throw new Error("PagBank: resposta sem identificador da transação (id ausente).");
       return {
         providerTransactionId: data.id,
         status: "pendente",
@@ -121,6 +126,7 @@ export class PagBankAdapter implements PaymentAdapter {
         reference_id: input.orderId,
         charges: [{ amount: { value: input.amountCents, currency: "BRL" }, payment_method: { type: "BOLETO" } }],
       });
+      if (!data.id) throw new Error("PagBank: resposta sem identificador da transação (id ausente).");
       return { providerTransactionId: data.id, status: "pendente" };
     }
 
@@ -143,6 +149,7 @@ export class PagBankAdapter implements PaymentAdapter {
         },
       ],
     });
+    if (!data.id) throw new Error("PagBank: resposta sem identificador da transação (id ausente).");
     return { providerTransactionId: data.id, status: "autorizado" };
   }
 
@@ -171,6 +178,45 @@ export class PagBankAdapter implements PaymentAdapter {
       return { providerRefundId: String(data.id), status: "estornado" };
     }
     return { providerRefundId: String(data.id), status: "recusado" };
+  }
+
+  /**
+   * Consulta o pedido no provedor — fonte da verdade usada por
+   * webhook-events.ts (evento pending, valor ausente, contradição de
+   * status). Mesma forma da resposta de captura/criação: o status vale é
+   * o da COBRANÇA (`charges[0].status`). Não-encontrado LANÇA (contrato
+   * de PaymentAdapter.queryPayment) via `request`.
+   */
+  async queryPayment(providerTransactionId: string): Promise<QueryPaymentResult> {
+    const data = await this.request<{
+      id?: string;
+      amount?: { summary?: { total?: number } };
+      charges?: { id?: string; status?: string; amount?: { value?: number; currency?: string } }[];
+    }>("GET", `/orders/${providerTransactionId}`);
+    const charge = Array.isArray(data.charges) && data.charges.length > 0 ? data.charges[0] : undefined;
+    const status = String(charge?.status ?? "").toUpperCase();
+    const mapped: QueryPaymentResult["status"] =
+      status === "PAID"
+        ? "aprovado"
+        : status === "AUTHORIZED"
+          ? "autorizado"
+          : status === "DECLINED"
+            ? "recusado"
+            : status === "CANCELED"
+              ? "expirado"
+              : "pendente";
+    const amountCents =
+      typeof charge?.amount?.value === "number"
+        ? charge.amount.value
+        : typeof data.amount?.summary?.total === "number"
+          ? data.amount.summary.total
+          : undefined;
+    return {
+      status: mapped,
+      amountCents,
+      currency: charge?.amount?.currency ? String(charge.amount.currency).toUpperCase() : "BRL",
+      raw: data,
+    };
   }
 
   verifyWebhookSignature(rawBody: string, signature: string | undefined): boolean {
@@ -221,11 +267,16 @@ export class PagBankAdapter implements PaymentAdapter {
           ? body.amount.summary.total
           : undefined;
 
+    // Sem id do pedido nem da cobrança, o eventId ("pg:") colidiria com o
+    // de todo evento seguinte na idempotência — recusar em vez disso.
+    const orderId = body.id ? String(body.id) : charge.id ? String(charge.id) : "";
+    if (!orderId) throw new Error("PagBank: notificação sem identificador do pedido/cobrança (id).");
+
     return {
-      eventId: `pg:${String(body.id ?? charge.id ?? "")}`,
+      eventId: `pg:${orderId}`,
       type: mapped,
       // O id do PEDIDO é o que o checkout grava como providerTransactionId.
-      providerTransactionId: body.id ? String(body.id) : charge.id ? String(charge.id) : undefined,
+      providerTransactionId: orderId,
       amountCents,
       currency: charge.amount?.currency ? String(charge.amount.currency).toUpperCase() : "BRL",
       externalReference: body.reference_id ? String(body.reference_id) : undefined,

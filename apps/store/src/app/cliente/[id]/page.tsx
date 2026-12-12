@@ -1,7 +1,8 @@
 // language: TSX, file: apps/store/src/app/cliente/[id]/page.tsx, target: Next.js App Router
 // Perfil público do cliente: foto, nome, antiguidade, total de avaliações e
-// as avaliações públicas (as mesmas da PDP). Compras NÃO são públicas — o
-// perfil mostra estatísticas, nunca a lista do que a pessoa comprou.
+// as avaliações públicas (as mesmas da PDP), mais as perguntas aprovadas que
+// o cliente fez. Compras NÃO são públicas — o perfil mostra estatísticas,
+// nunca a lista do que a pessoa comprou.
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -17,11 +18,20 @@ type PublicProfile = {
   firstName: string;
   memberSince: string;
   reviewCount: number;
+  questionCount: number;
   reviews: Array<{
     id: string;
     rating: number;
     title: string | null;
     body: string;
+    createdAt: string;
+    productName: string;
+    productSlug: string;
+  }>;
+  questions: Array<{
+    id: string;
+    question: string;
+    answer: string | null;
     createdAt: string;
     productName: string;
     productSlug: string;
@@ -99,31 +109,76 @@ export default async function ClienteProfilePage({ params }: { params: Promise<{
             <p className="inst-hero__lead">
               Cliente desde {sinceLabel} · {profile.reviewCount}{" "}
               {profile.reviewCount === 1 ? "avaliação pública" : "avaliações públicas"}
+              {profile.questionCount > 0 ? (
+                <>
+                  {" "}· {profile.questionCount} {profile.questionCount === 1 ? "pergunta" : "perguntas"}
+                </>
+              ) : null}
             </p>
           </div>
         </div>
 
         {profile.reviews.length > 0 ? (
-          <ul className="pdp__reviews" aria-label="Avaliações públicas deste cliente">
-            {profile.reviews.map((r) => (
-              <li key={r.id} className="pdp__review">
-                <p className="pdp__review-head">
-                  <span className="sr-only">Nota {r.rating} de 5</span>
-                  <span aria-hidden="true">{"★".repeat(r.rating)}{"☆".repeat(5 - r.rating)}</span>{" "}
-                  <Link href={`/${r.productSlug}`} className="pdp__author-link">
-                    <strong>{r.productName}</strong>
-                  </Link>
-                  {r.title ? <> — {r.title}</> : null}
-                </p>
-                <p className="pdp__review-body">{r.body}</p>
-                <p className="pdp__lead" style={{ fontSize: "0.8rem" }}>
-                  {new Date(r.createdAt).toLocaleDateString("pt-BR")}
-                </p>
-              </li>
-            ))}
-          </ul>
+          <>
+            <ul className="pdp__reviews" aria-label="Avaliações públicas deste cliente">
+              {profile.reviews.map((r) => (
+                <li key={r.id} className="pdp__review">
+                  <p className="pdp__review-head">
+                    <span className="sr-only">Nota {r.rating} de 5</span>
+                    <span aria-hidden="true">{"★".repeat(r.rating)}{"☆".repeat(5 - r.rating)}</span>{" "}
+                    <Link href={`/${r.productSlug}`} className="pdp__author-link">
+                      <strong>{r.productName}</strong>
+                    </Link>
+                    {r.title ? <> — {r.title}</> : null}
+                  </p>
+                  <p className="pdp__review-body">{r.body}</p>
+                  <p className="pdp__lead" style={{ fontSize: "0.8rem" }}>
+                    {new Date(r.createdAt).toLocaleDateString("pt-BR")}
+                  </p>
+                </li>
+              ))}
+            </ul>
+            {profile.reviewCount > profile.reviews.length ? (
+              <p className="pdp__lead" style={{ fontSize: "0.8rem" }}>
+                Mostrando as 20 mais recentes de {profile.reviewCount} avaliações.
+              </p>
+            ) : null}
+          </>
         ) : (
           <p className="inst-hero__lead">Este cliente ainda não tem avaliações públicas.</p>
+        )}
+
+        <h2 className="pdp__specs-title" id="perguntas-feitas">Perguntas feitas</h2>
+        {profile.questions.length > 0 ? (
+          <>
+            <ul className="pdp__reviews" aria-label="Perguntas públicas deste cliente">
+              {profile.questions.map((q) => (
+                <li key={q.id} className="pdp__review">
+                  <p className="pdp__review-head">
+                    <Link href={`/${q.productSlug}`} className="pdp__author-link">
+                      <strong>{q.productName}</strong>
+                    </Link>
+                  </p>
+                  <p className="pdp__review-body">{q.question}</p>
+                  {q.answer ? (
+                    <p className="pdp__review-body pdp__answer">
+                      <strong>Resposta da loja:</strong> {q.answer}
+                    </p>
+                  ) : null}
+                  <p className="pdp__lead" style={{ fontSize: "0.8rem" }}>
+                    {new Date(q.createdAt).toLocaleDateString("pt-BR")}
+                  </p>
+                </li>
+              ))}
+            </ul>
+            {profile.questionCount > profile.questions.length ? (
+              <p className="pdp__lead" style={{ fontSize: "0.8rem" }}>
+                Mostrando as 20 mais recentes de {profile.questionCount} perguntas.
+              </p>
+            ) : null}
+          </>
+        ) : (
+          <p className="inst-hero__lead">Este cliente ainda não fez perguntas públicas.</p>
         )}
       </section>
 

@@ -2,10 +2,10 @@
 
 Base: `http://localhost:4000` (dev). Todas as rotas em `/api`. Erros: `{ "error": { "code": string, "message": string, "details"?: any } }` com status 400/401/403/404/409/429. Sucesso: JSON direto ou `{ data: ... }`.
 
-Auth: cookie `aa_session` (httpOnly) OU header `Authorization: Bearer <jwt>`. JWT carrega `{ sub, role, type: "access" }`. Papéis: `admin | manager | operator | viewer`. Rotas `/api/admin/**` exigem papel; `viewer` é somente leitura.
+Auth: cookie `aa_session` (httpOnly) OU header `Authorization: Bearer <jwt>`. JWT carrega `{ sub, role, type: "access" }`. Papéis (7, fonte única `ROLES` em `apps/api/src/lib/rbac.ts`): `superadmin | gerente | estoque | atendimento | marketing | financeiro | somente-leitura`. Rotas `/api/admin/**` exigem papel; `somente-leitura` é somente leitura. (`admin|manager|operator|viewer` são apenas legados mapeados em `rbac.ts`.)
 
 ## Público / Loja
-- `GET /api/store/home` → `{ featured[], news[], sale[], banners[] }`
+- `GET /api/store/home` → `{ banners[], sections[], departments[], brands[], featured[], news[], sale[], bestsellers[], preowned[], soldOut[], settings, totals{products} }` (payload de `buildHome` em `apps/api/src/services/homepage.ts`)
 - `GET /api/store/products?category=&brand=&q=&sort=&page=&limit=` → paginado
 - `GET /api/store/products/:slug` → produto + variants + images + relacionados
 - `GET /api/store/categories` · `GET /api/store/brands`
@@ -55,8 +55,8 @@ Auth: cookie `aa_session` (httpOnly) OU header `Authorization: Bearer <jwt>`. JW
 - **Volume:** `GET /api/admin/volume-limits`, `PUT /api/admin/volume-limits` (`orderVolumeLimitsSchema`), `GET /api/admin/volume-usage` → `{ ordersToday, revenueTodayCents, limits }`.
 - **Gateways:** `GET /api/admin/gateways` → lista adaptadores `{ provider, configured, enabled, isDefault, methods }`; `PUT /api/admin/gateways/:provider` (`gatewayConfigSchema`; credenciais cifradas, NUNCA retornadas); `POST /api/admin/gateways/:provider/test`.
 - **Antifraude:** `GET /api/admin/fraud/rules` + `PATCH /:id` (peso/limiar/enabled); `GET /api/admin/fraud/assessments`, `POST /api/admin/fraud/assessments/:id/review` `{ level, reason }`; `GET/POST /api/admin/watchlist`, `DELETE /api/admin/watchlist/:id`.
-- **Chargebacks:** `GET /api/admin/chargebacks?status=&due=7d`, `GET /api/admin/chargebacks/:id` (com evidências). `due=7d` = disputa em aberto com `respondBy` nos próximos 7 dias ou já vencido (mesmo filtro do cartão do painel)
-- **Melhor Envio (etiqueta/expedição):** `POST /api/admin/orders/:id/melhor-envio/quote` (cotação, não muta), `POST /api/admin/orders/:id/melhor-envio/buy` (compra a etiqueta: recota no servidor → carrinho → checkout → generate; exige pedido em `pagamento_aprovado|separacao|preparando_envio`; recusa se já há expedição), `POST /api/admin/orders/:id/melhor-envio/sync` (consulta o rastreio e atualiza status/código/timeline; `delivered` move o pedido para `entregue`). Sem `MELHOR_ENVIO_TOKEN` → 503 rotulado. Detalhes em `docs/MELHOR-ENVIO.md`., `PATCH /api/admin/chargebacks/:id` (`chargebackStatusSchema`), `POST /api/admin/chargebacks/:id/evidence`, `GET /api/admin/chargebacks/:id/export` → PDF com evidências.
+- **Chargebacks:** `GET /api/admin/chargebacks?status=&due=7d`, `GET /api/admin/chargebacks/:id` (com evidências). `due=7d` = disputa em aberto com `respondBy` nos próximos 7 dias ou já vencido (mesmo filtro do cartão do painel); `PATCH /api/admin/chargebacks/:id` (`chargebackStatusSchema`), `POST /api/admin/chargebacks/:id/evidence`, `GET /api/admin/chargebacks/:id/export` → PDF com evidências.
+- **Melhor Envio (etiqueta/expedição):** `POST /api/admin/orders/:id/melhor-envio/quote` (cotação, não muta), `POST /api/admin/orders/:id/melhor-envio/buy` (compra a etiqueta: recota no servidor → carrinho → checkout → generate; exige pedido em `pagamento_aprovado|separacao|preparando_envio`; recusa se já há expedição), `POST /api/admin/orders/:id/melhor-envio/sync` (consulta o rastreio e atualiza status/código/timeline; `delivered` move o pedido para `entregue`). Sem `MELHOR_ENVIO_TOKEN` → 503 rotulado. Detalhes em `docs/MELHOR-ENVIO.md`.
 - **Clientes:** `GET /api/admin/customers?q=`, `GET /api/admin/customers/:id` (pedidos, pagamentos, ocorrências).
 - **Cupons:** `GET/POST /api/admin/coupons`, `PATCH /api/admin/coupons/:id`.
 - **Usuários:** `GET/POST /api/admin/users`, `PATCH /api/admin/users/:id` (papel/ativo/reset senha).
@@ -65,7 +65,7 @@ Auth: cookie `aa_session` (httpOnly) OU header `Authorization: Bearer <jwt>`. JW
 - **Saúde:** `GET /api/admin/health` (autenticado) → `{ status }`.
 
 ## Health
-- `GET /healthz` → `{ ok, db, version }` · `GET /metrics` (só rede local/loopback) → contadores Prometheus-formatted simples.
+- `GET /healthz` → `{ ok, db, version }` · `/metrics` → contadores Prometheus-formatted simples **só no runtime local**: exporter Prometheus em loopback (`127.0.0.1:<OTEL_PROMETHEUS_PORT>`, default 9090; `apps/api/src/opentelemetry.ts`), iniciado apenas pelo `cli.ts` local (`apps/api/src/cli.ts`) — **não** sobe no entry serverless/Vercel (`apps/api/index.ts`), que não importa o SDK OTEL.
 
 ## Convenções
 - Datas ISO-8601 UTC. Dinheiro sempre em centavos (`*Cents`). Paginação `{ items, total, page, limit }`.

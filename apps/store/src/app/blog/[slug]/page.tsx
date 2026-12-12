@@ -50,7 +50,7 @@ export default async function BlogPostPage({ params }: Props) {
   const published = formatPostDate(post.publishedAt);
 
   return (
-    <main className="page-shell">
+    <main id="conteudo" className="page-shell">
       <Header />
 
       <article className="blog-article">
@@ -63,7 +63,7 @@ export default async function BlogPostPage({ params }: Props) {
               <span aria-hidden>/</span>
             </>
           ) : null}
-          <span className="is-current">{post.title}</span>
+          <span className="is-current" aria-current="page">{post.title}</span>
         </nav>
 
         <header className="blog-article__head">

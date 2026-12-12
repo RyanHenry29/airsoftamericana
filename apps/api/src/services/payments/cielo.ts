@@ -143,6 +143,9 @@ export class CieloAdapter implements PaymentAdapter {
         "Content-Type": "application/json",
       },
       body: body ? JSON.stringify(body) : undefined,
+      // Timeout explícito (mesmo padrão do adapter genérico): provedor
+      // travado não pode pendurar checkout/webhook até o limite da plataforma.
+      signal: AbortSignal.timeout(15_000),
     });
     const json = (await res.json().catch(() => ({}))) as T;
     if (!res.ok) throw new Error(`Cielo ${res.status}: ${JSON.stringify(json)}`);
@@ -179,10 +182,13 @@ export class CieloAdapter implements PaymentAdapter {
         },
       },
     });
+    if (!data.PaymentId) {
+      throw new Error("Cielo: resposta sem identificador da transação (PaymentId ausente).");
+    }
     const status = cieloStatus(data);
     const outcome = status?.outcome ?? "pendente";
     const created: CreatePaymentResult = {
-      providerTransactionId: String(data.PaymentId ?? ""),
+      providerTransactionId: String(data.PaymentId),
       status: outcome === "aprovado" ? "aprovado" : outcome === "recusado" ? "recusado" : "autorizado",
     };
     return created;

@@ -977,6 +977,11 @@ export const productReviews = pgTable(
     rating: integer("rating").notNull(),
     title: varchar("title", { length: 120 }),
     body: text("body").notNull(),
+    /** "Recomenda o produto?" — null quando o cliente não respondeu. */
+    recommended: boolean("recommended"),
+    /** Foto opcional da avaliação (bytea como banner_images/customer_avatars); nunca exposta em JSON. */
+    photoBytes: bytea("photo_bytes"),
+    photoMime: varchar("photo_mime", { length: 64 }),
     status: varchar("status", { length: 20 }).notNull().default("pendente"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().default(sql`now()`),
     moderatedAt: timestamp("moderated_at", { withTimezone: true }),

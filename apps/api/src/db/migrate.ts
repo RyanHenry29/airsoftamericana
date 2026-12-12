@@ -1495,6 +1495,16 @@ export const MIGRATION_STEPS: MigrationStep[] = [
       `ALTER TABLE "customers" ADD COLUMN IF NOT EXISTS "password_changed_at" timestamptz;`,
     ],
   },
+  {
+    name: "046_review_recommended_photo",
+    description:
+      "Avaliação estilo ML/Shopee: product_reviews ganha recommended (boolean null = sem resposta) e foto opcional em bytea (photo_bytes + photo_mime, mesmo padrão de banner_images/customer_avatars). Foto só é servida publicamente com a avaliação aprovada, via /api/store/reviews/:id/photo.",
+    statements: [
+      `ALTER TABLE "product_reviews" ADD COLUMN IF NOT EXISTS "recommended" boolean;`,
+      `ALTER TABLE "product_reviews" ADD COLUMN IF NOT EXISTS "photo_bytes" bytea;`,
+      `ALTER TABLE "product_reviews" ADD COLUMN IF NOT EXISTS "photo_mime" varchar(64);`,
+    ],
+  },
 ];
 
 /**

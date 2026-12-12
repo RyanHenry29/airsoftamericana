@@ -92,7 +92,7 @@ export default async function BrandPage({ params }: { params: Promise<{ slug: st
   const settings = home.settings;
 
   return (
-    <main className="page-shell">
+    <main id="conteudo" className="page-shell">
       <Header />
 
       <nav className="crumbs" aria-label="Trilha de navegação">

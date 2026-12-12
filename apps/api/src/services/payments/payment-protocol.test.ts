@@ -188,6 +188,54 @@ describe("Mercado Pago — captura só aprova com confirmação do provedor", ()
   });
 });
 
+describe("Mercado Pago — queryPayment (fonte da verdade p/ webhook-events)", () => {
+  const adapter = new MercadoPagoAdapter("token", "segredo");
+
+  it("status approved → aprovado, com valor em centavos e moeda", async () => {
+    fakeFetch({ id: "999888", status: "approved", transaction_amount: 123.45, currency_id: "BRL" });
+    const remote = await adapter.queryPayment?.("999888");
+    expect(remote).toMatchObject({ status: "aprovado", amountCents: 12345, currency: "BRL" });
+  });
+
+  it("status pending/in_process → pendente (nunca aprovado); rejected → recusado", async () => {
+    fakeFetch({ id: "1", status: "in_process", transaction_amount: 10, currency_id: "BRL" });
+    expect((await adapter.queryPayment?.("1"))?.status).toBe("pendente");
+    fakeFetch({ id: "2", status: "rejected", transaction_amount: 10, currency_id: "BRL" });
+    expect((await adapter.queryPayment?.("2"))?.status).toBe("recusado");
+  });
+
+  it("404 do provedor é EXCEÇÃO (contrato queryPayment), não null", async () => {
+    fakeFetch({ message: "not found" }, 404);
+    await expect(adapter.queryPayment?.("inexistente")).rejects.toThrow(/404/);
+  });
+
+  it("createPayment PIX sem id na resposta é ERRO (nada de id 'undefined')", async () => {
+    fakeFetch({ status: "pending" });
+    await expect(
+      adapter.createPayment({
+        orderId: "pedido-1",
+        amountCents: 1000,
+        method: "pix",
+        customer: { name: "C", email: "c@t.local" },
+      }),
+    ).rejects.toThrow(/identificador da transação/);
+  });
+
+  it("parseWebhook de pagamento SEM id é ERRO (eventId vazio colidiria)", () => {
+    expect(() =>
+      adapter.parseWebhook(JSON.stringify({ type: "payment", data: { status: "approved" } })),
+    ).toThrow(/identificador/);
+  });
+
+  it("requisições saem com timeout (AbortSignal) — provedor travado não pendura o checkout", async () => {
+    const fn = vi.fn(async () => new Response(JSON.stringify({ status: "approved" }), { status: 200 }));
+    globalThis.fetch = fn as unknown as typeof fetch;
+    await adapter.capture("tx", 1000);
+    const calls = fn.mock.calls as unknown as Array<[string, RequestInit | undefined]>;
+    expect(calls[0]?.[1]?.signal).toBeInstanceOf(AbortSignal);
+  });
+});
+
 describe("PagBank — assinatura sha256({token}-{payload})", () => {
   const token = "token-da-conta-pagbank";
   const adapter = new PagBankAdapter(token);
@@ -286,6 +334,57 @@ describe("PagBank — captura só aprova com PAID explícito", () => {
   it("resposta sem status → pendente (nunca aprovado)", async () => {
     fakeFetch({ id: "ORDE_1" });
     expect(await adapter.capture("ORDE_1", 5000)).toEqual({ status: "pendente", amountCents: 5000 });
+  });
+});
+
+describe("PagBank — queryPayment (fonte da verdade p/ webhook-events)", () => {
+  const adapter = new PagBankAdapter("token");
+
+  it("charges[0].status PAID → aprovado, com valor e moeda", async () => {
+    fakeFetch({ id: "ORDE_1", charges: [{ id: "CHAR_1", status: "PAID", amount: { value: 5000, currency: "BRL" } }] });
+    const remote = await adapter.queryPayment?.("ORDE_1");
+    expect(remote).toMatchObject({ status: "aprovado", amountCents: 5000, currency: "BRL" });
+  });
+
+  it("DECLINED → recusado; IN_ANALYSIS/desconhecido → pendente (nunca aprovado)", async () => {
+    fakeFetch({ id: "ORDE_2", charges: [{ status: "DECLINED", amount: { value: 5000, currency: "BRL" } }] });
+    expect((await adapter.queryPayment?.("ORDE_2"))?.status).toBe("recusado");
+    fakeFetch({ id: "ORDE_3", charges: [{ status: "IN_ANALYSIS", amount: { value: 5000, currency: "BRL" } }] });
+    expect((await adapter.queryPayment?.("ORDE_3"))?.status).toBe("pendente");
+  });
+
+  it("createPayment PIX sem id na resposta é ERRO", async () => {
+    fakeFetch({ qr_codes: [{ id: "qr", content: "pix" }] });
+    await expect(
+      adapter.createPayment({
+        orderId: "pedido-1",
+        amountCents: 5000,
+        method: "pix",
+        customer: { name: "C", email: "c@t.local" },
+      }),
+    ).rejects.toThrow(/identificador da transação/);
+  });
+
+  it("parseWebhook com cobrança sem nenhum id é ERRO (eventId vazio colidiria)", () => {
+    expect(() =>
+      adapter.parseWebhook(JSON.stringify({ charges: [{ status: "PAID", amount: { value: 5000, currency: "BRL" } }] })),
+    ).toThrow(/identificador/);
+  });
+});
+
+describe("Cielo — createPayment sem PaymentId é ERRO", () => {
+  it("resposta sem PaymentId não vira transação de id vazio", async () => {
+    fakeFetch({ Status: 1, Amount: 5000 });
+    const adapter = new CieloAdapter("merchant-id", "merchant-key", "sandbox");
+    await expect(
+      adapter.createPayment({
+        orderId: "pedido-1",
+        amountCents: 5000,
+        method: "cartao",
+        cardToken: "tok",
+        customer: { name: "C", email: "c@t.local" },
+      }),
+    ).rejects.toThrow(/identificador da transação/);
   });
 });
 
